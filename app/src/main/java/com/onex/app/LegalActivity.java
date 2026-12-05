@@ -1,0 +1,157 @@
+package com.onex.app;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.snackbar.Snackbar;
+
+public class LegalActivity extends AppCompatActivity {
+    public static final String EXTRA_DOCUMENT = "document";
+    public static final String EXTRA_DOCUMENT_VERSION = "document_version";
+    public static final String EXTRA_DOCUMENT_LANGUAGE = "document_language";
+
+    private WebView web;
+    private MaterialButton confirmButton;
+    private ProgressBar progress;
+    private View root;
+    private boolean pageLoaded;
+    private String documentType;
+    private String documentVersion = "";
+    private String documentLanguage = "en";
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_legal);
+
+        root = findViewById(R.id.legalRoot);
+        String requestedDocument = getIntent().getStringExtra(EXTRA_DOCUMENT);
+        if (!"terms".equals(requestedDocument) && !"privacy".equals(requestedDocument)) {
+            finish();
+            return;
+        }
+        documentType = requestedDocument;
+
+        TextView title = findViewById(R.id.tvLegalTitle);
+        title.setText("terms".equals(documentType) ? R.string.terms_title : R.string.privacy_title);
+        web = findViewById(R.id.webLegal);
+        progress = findViewById(R.id.legalProgress);
+        confirmButton = findViewById(R.id.btnConfirmLegal);
+        confirmButton.setEnabled(false);
+        confirmButton.setOnClickListener(view -> confirmReadDocument());
+
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(false);
+        settings.setDomStorageEnabled(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setLoadsImagesAutomatically(true);
+        settings.setBlockNetworkLoads(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setSupportMultipleWindows(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                // The legal reader is display-only: do not allow the document to navigate away.
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageLoaded = true;
+                progress.setVisibility(View.GONE);
+                web.post(LegalActivity.this::updateConfirmButton);
+            }
+        });
+        web.setOnScrollChangeListener((view, scrollX, scrollY, oldScrollX, oldScrollY) -> updateConfirmButton());
+
+        documentLanguage = resolveLegalLanguage();
+        loadDocument();
+    }
+
+    private String resolveLegalLanguage() {
+        String language = AppCompatDelegate.getApplicationLocales().isEmpty()
+                ? java.util.Locale.getDefault().getLanguage()
+                : AppCompatDelegate.getApplicationLocales().get(0).getLanguage();
+        return "fr".equalsIgnoreCase(language) ? "fr" : "en";
+    }
+
+    private void loadDocument() {
+        if (!ApiClient.isConfigured()) {
+            progress.setVisibility(View.GONE);
+            showError(getString(R.string.server_not_configured));
+            return;
+        }
+        confirmButton.setEnabled(false);
+        progress.setVisibility(View.VISIBLE);
+        String path = "/app/privacy-terms-info?l=" + documentLanguage + "&r=" + documentType;
+        new Thread(() -> {
+            try {
+                ApiClient.LegalDocument result = ApiClient.getLegalDocument(path, documentLanguage);
+                runOnUiThread(() -> {
+                    documentVersion = result.version;
+                    web.loadDataWithBaseURL(
+                            BuildConfig.ONEX_API_BASE_URL,
+                            result.html,
+                            "text/html",
+                            "UTF-8",
+                            null
+                    );
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    progress.setVisibility(View.GONE);
+                    pageLoaded = false;
+                    confirmButton.setEnabled(false);
+                    showError(getString(R.string.legal_load_failed));
+                });
+            }
+        }, "onex-legal-loader").start();
+    }
+
+    private void updateConfirmButton() {
+        if (confirmButton == null || web == null) return;
+        boolean reachedEnd = pageLoaded && !web.canScrollVertically(1) && documentVersion.matches("[a-f0-9]{64}");
+        confirmButton.setEnabled(reachedEnd);
+    }
+
+    private void confirmReadDocument() {
+        if (!pageLoaded || web.canScrollVertically(1) || !documentVersion.matches("[a-f0-9]{64}")) {
+            showError(getString(R.string.legal_scroll_to_end));
+            return;
+        }
+        Intent result = new Intent();
+        result.putExtra(EXTRA_DOCUMENT, documentType);
+        result.putExtra(EXTRA_DOCUMENT_VERSION, documentVersion);
+        result.putExtra(EXTRA_DOCUMENT_LANGUAGE, documentLanguage);
+        setResult(RESULT_OK, result);
+        finish();
+    }
+
+    private void showError(String message) {
+        Snackbar.make(root, message, Snackbar.LENGTH_LONG).show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            web.stopLoading();
+            web.loadUrl("about:blank");
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+}

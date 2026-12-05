@@ -1,0 +1,10 @@
+<resources>
+    <color name="onex_primary">#8DB4FF</color>
+    <color name="onex_primary_dark">#B5CCFF</color>
+    <color name="onex_secondary">#65D8C2</color>
+    <color name="onex_surface_light">#171B24</color>
+    <color name="onex_background_light">#0E1118</color>
+    <color name="onex_text_light">#EEF2FA</color>
+    <color name="onex_muted_light">#A8B1C2</color>
+    <color name="onex_outline_light">#343C4B</color>
+</resources>

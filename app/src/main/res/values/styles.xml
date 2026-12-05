@@ -1,0 +1,27 @@
+<resources>
+    <style name="Theme.OneX" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/onex_primary</item>
+        <item name="colorSecondary">@color/onex_secondary</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:navigationBarColor">?attr/colorSurface</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightNavigationBar">?attr/isLightTheme</item>
+    </style>
+
+    <style name="ThemeOverlay.OneX.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.OneX.BottomSheet</item>
+    </style>
+
+    <style name="Widget.OneX.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="android:background">?attr/colorSurface</item>
+    </style>
+
+    <style name="OneX.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
+    </style>
+</resources>
