@@ -74,7 +74,7 @@
             android:layout_marginTop="12dp"
             android:hint="@string/birth_date"
             app:endIconMode="custom"
-            app:endIconDrawable="@android:drawable/ic_menu_my_calendar">
+            app:endIconDrawable="@drawable/calendar_edit">
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etBirthDate"
                 android:layout_width="match_parent"
