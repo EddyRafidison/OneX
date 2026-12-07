@@ -7,4 +7,6 @@
     <color name="onex_text_light">#172033</color>
     <color name="onex_muted_light">#667085</color>
     <color name="onex_outline_light">#D9E0EC</color>
+     <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="splash_background">#FFFFFF</color>
 </resources>

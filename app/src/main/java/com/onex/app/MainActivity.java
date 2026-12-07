@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.core.content.ContextCompat;
 
 import com.google.android.material.button.MaterialButton;
@@ -42,8 +43,8 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        SplashScreen.installSplashScreen(this);
         SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
-        AppCompatDelegate.setDefaultNightMode(preferences.getInt(PREF_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM));
         String language = preferences.getString(PREF_LANGUAGE, "en");
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language));
         super.onCreate(savedInstanceState);
@@ -87,7 +88,7 @@ public class MainActivity extends AppCompatActivity {
     private void toggleTheme() {
         int next = isDarkMode() ? AppCompatDelegate.MODE_NIGHT_NO : AppCompatDelegate.MODE_NIGHT_YES;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt(PREF_NIGHT_MODE, next).apply();
-        AppCompatDelegate.setDefaultNightMode(next);
+        OneXApp.applyNightMode(getApplicationContext(), next);
     }
 
     private void toggleLanguage() {

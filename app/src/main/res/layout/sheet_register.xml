@@ -95,8 +95,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textPostalAddress|textMultiLine"
-                android:maxLength="100"
-                android:minLines="2" />
+                android:maxLines="2"
+                android:maxLength="100"/>
         </com.google.android.material.textfield.TextInputLayout>
 
         <LinearLayout

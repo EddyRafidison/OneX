@@ -8,6 +8,7 @@ vectordrawable = "1.2.0"
 lifecycleLivedata = "2.9.4"
 lifecycleViewmodel = "2.9.4"
 navigationFragment = "2.9.5"
+splashscreen = "1.0.1"
 navigationUi = "2.9.5"
 
 [plugins]
@@ -22,4 +23,5 @@ androidx-vectordrawable = { group = "androidx.vectordrawable", name = "vectordra
 androidx-lifecycle-livedata = { group = "androidx.lifecycle", name = "lifecycle-livedata", version.ref = "lifecycleLivedata" }
 androidx-lifecycle-viewmodel = { group = "androidx.lifecycle", name = "lifecycle-viewmodel", version.ref = "lifecycleViewmodel" }
 androidx-navigation-fragment = { group = "androidx.navigation", name = "navigation-fragment", version.ref = "navigationFragment" }
+androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
 androidx-navigation-ui = { group = "androidx.navigation", name = "navigation-ui", version.ref = "navigationUi" }
