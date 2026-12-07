@@ -3,6 +3,7 @@
         <item name="colorPrimary">@color/onex_primary</item>
         <item name="colorSecondary">@color/onex_secondary</item>
         <item name="android:fontFamily">sans</item>
+        <!-- System bars are styled declaratively; avoid deprecated Window color setters. -->
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>

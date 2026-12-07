@@ -106,4 +106,9 @@
     <string name="device_signal_verified_boot_modified">Verified Boot indique une vérification modifiée ou désactivée.</string>
     <string name="device_signal_debug_properties">Les propriétés de débogage/sécurité Android ne correspondent pas à une configuration de production habituelle.</string>
     <string name="device_signal_writable_system_partition">Une partition système Android protégée semble montée en lecture-écriture.</string>
+    <string name="nationality_country">Nationalité / citoyenneté</string>
+    <string name="residence_country">Pays de résidence</string>
+    <string name="country_iso_code">Code ISO</string>
+    <string name="country_list_unavailable">La liste des pays n’a pas pu être chargée. Veuillez réinstaller ou mettre à jour OneX.</string>
+    <string name="country_pair_invalid">Sélectionnez un pays et son code ISO à deux lettres correspondant.</string>
 </resources>

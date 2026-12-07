@@ -95,6 +95,12 @@ public final class SplashActivity extends AppCompatActivity {
         title.setTextColor(primaryText);
         tagline.setTextColor(secondaryText);
         status.setTextColor(secondaryText);
+
+        // System-bar backgrounds and icon contrast are declared in Theme.OneX
+        // (styles.xml). Do not call Window.setStatusBarColor() or
+        // Window.setNavigationBarColor(): both are deprecated on recent Android.
+        // OneXApp applies the saved AppCompat night mode before this Activity starts,
+        // so the DayNight theme resolves these bar attributes using OneX's choice.
     }
 
     private void handleIntegrityResult(DeviceIntegrityChecker.Result result) {

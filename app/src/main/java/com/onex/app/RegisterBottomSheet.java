@@ -31,6 +31,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 
 import org.json.JSONObject;
 
@@ -39,11 +40,12 @@ import java.util.Locale;
 
 public class RegisterBottomSheet extends DialogFragment {
     // Declare state before launchers: their callbacks reference these fields.
-    private TextInputEditText name, email, birth, address, nationality, residenceCountry;
+    private TextInputEditText name, email, birth, address;
+    private MaterialAutoCompleteTextView nationality, residenceCountry;
+    private MaterialAutoCompleteTextView nationalityCountryName, residenceCountryName;
     private TextInputEditText identityNumber, wallet, password, seed;
     private AutoCompleteTextView identityType;
     private TextView frontImageName, backImageName;
-    private TextView nationalityCountryName, residenceCountryName;
     private MaterialButton chooseFrontImage, chooseBackImage, submit;
     private android.widget.CheckBox legalConsent;
     private TextView termsLink;
@@ -61,6 +63,9 @@ public class RegisterBottomSheet extends DialogFragment {
     private boolean termsOpened;
     private boolean privacyOpened;
     private String pendingLegalDocument = "";
+    private CountryCatalog countryCatalog;
+    private String countryLanguage = "en";
+    private boolean syncingCountryFields;
 
     private final ActivityResultLauncher<String[]> frontImagePicker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> handleImagePicked(uri, true));
@@ -110,6 +115,8 @@ public class RegisterBottomSheet extends DialogFragment {
         address = view.findViewById(R.id.etAddress);
         nationality = view.findViewById(R.id.etNationality);
         residenceCountry = view.findViewById(R.id.etResidenceCountry);
+        nationalityCountryName = view.findViewById(R.id.actNationalityCountryName);
+        residenceCountryName = view.findViewById(R.id.actResidenceCountryName);
         identityType = view.findViewById(R.id.actIdentityType);
         identityNumber = view.findViewById(R.id.etIdentityNumber);
         wallet = view.findViewById(R.id.etWalletAddress);
@@ -119,8 +126,6 @@ public class RegisterBottomSheet extends DialogFragment {
         backImageName = view.findViewById(R.id.tvBackImageName);
         chooseFrontImage = view.findViewById(R.id.btnChooseFrontImage);
         chooseBackImage = view.findViewById(R.id.btnChooseBackImage);
-        nationalityCountryName = view.findViewById(R.id.tvNationalityCountryName);
-        residenceCountryName = view.findViewById(R.id.tvResidenceCountryName);
         submit = view.findViewById(R.id.btnSubmitRegistration);
         legalConsent = view.findViewById(R.id.cbLegalConsent);
 
@@ -135,9 +140,7 @@ public class RegisterBottomSheet extends DialogFragment {
         chooseBackImage.setOnClickListener(v -> pickIdentityImage(false));
         submit.setOnClickListener(v -> submitRegistration());
 
-        addCountryNameWatcher(nationality, nationalityCountryName);
-        addCountryNameWatcher(residenceCountry, residenceCountryName);
-        suggestResidenceCountry();
+        initializeCountrySelectors();
 
         termsLink = view.findViewById(R.id.tvTermsLink);
         privacyLink = view.findViewById(R.id.tvPrivacyLink);
@@ -151,24 +154,118 @@ public class RegisterBottomSheet extends DialogFragment {
         });
     }
 
-    private void suggestResidenceCountry() {
+    private void initializeCountrySelectors() {
+        countryLanguage = requireContext()
+                .getSharedPreferences("onex_app_preferences", android.content.Context.MODE_PRIVATE)
+                .getString("language", "en");
+        countryLanguage = "fr".equalsIgnoreCase(countryLanguage) ? "fr" : "en";
+
+        try {
+            countryCatalog = CountryCatalog.load(requireContext());
+        } catch (java.io.IOException | org.json.JSONException error) {
+            countryCatalog = null;
+            showMessage(getString(R.string.country_list_unavailable));
+            return;
+        }
+
+        configureCountryPair(nationalityCountryName, nationality);
+        configureCountryPair(residenceCountryName, residenceCountry);
+
+        // Keep native Android detection as the first suggestion for residence only.
         String detectedCode = CountryDetector.detectResidenceCountryCode(requireContext());
-        if (!detectedCode.isEmpty() && TextUtils.isEmpty(value(residenceCountry))) {
-            residenceCountry.setText(detectedCode);
-            residenceCountry.setSelection(residenceCountry.length());
+        CountryCatalog.Country detectedCountry = countryCatalog.findByCode(detectedCode);
+        if (detectedCountry != null
+                && TextUtils.isEmpty(value(residenceCountry))
+                && TextUtils.isEmpty(value(residenceCountryName))) {
+            applyCountry(residenceCountryName, residenceCountry, detectedCountry);
         }
     }
 
-    private void addCountryNameWatcher(TextInputEditText codeField, TextView countryNameView) {
+    private void configureCountryPair(MaterialAutoCompleteTextView nameField,
+                                      MaterialAutoCompleteTextView codeField) {
+        ArrayAdapter<String> namesAdapter = new ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_dropdown_item_1line,
+                countryCatalog.getNames(countryLanguage));
+        nameField.setAdapter(namesAdapter);
+        nameField.setThreshold(0);
+        nameField.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus && nameField.length() > 0) nameField.selectAll();
+        });
+        nameField.setOnClickListener(view -> nameField.showDropDown());
+        nameField.setOnItemClickListener((parent, row, position, id) -> {
+            Object selected = parent.getItemAtPosition(position);
+            CountryCatalog.Country country = countryCatalog.findByName(
+                    selected == null ? "" : selected.toString());
+            if (country != null) applyCountry(nameField, codeField, country);
+        });
+
+        ArrayAdapter<String> codesAdapter = new ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_dropdown_item_1line, countryCatalog.getCodes());
+        codeField.setAdapter(codesAdapter);
+        codeField.setThreshold(0);
+        codeField.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus && codeField.length() > 0) codeField.selectAll();
+        });
+        codeField.setOnClickListener(view -> codeField.showDropDown());
+        codeField.setOnItemClickListener((parent, row, position, id) -> {
+            Object selected = parent.getItemAtPosition(position);
+            CountryCatalog.Country country = countryCatalog.findByCode(
+                    selected == null ? "" : selected.toString());
+            if (country != null) applyCountry(nameField, codeField, country);
+        });
+
+        nameField.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable editable) {
+                if (syncingCountryFields) return;
+                CountryCatalog.Country country = countryCatalog.findByName(
+                        editable == null ? "" : editable.toString());
+                syncingCountryFields = true;
+                codeField.setText(country == null ? "" : country.getCode(), false);
+                syncingCountryFields = false;
+            }
+        });
+
         codeField.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                String countryName = CountryDetector.displayCountryName(requireContext(), s == null ? "" : s.toString());
-                countryNameView.setText(countryName.isEmpty()
-                        ? getString(R.string.country_name_placeholder) : countryName);
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable editable) {
+                if (syncingCountryFields) return;
+                String rawCode = editable == null ? "" : editable.toString().trim();
+                String normalizedCode = rawCode.toUpperCase(Locale.ROOT);
+                CountryCatalog.Country country = countryCatalog.findByCode(normalizedCode);
+                syncingCountryFields = true;
+                if (!rawCode.equals(normalizedCode)) {
+                    codeField.setText(normalizedCode, false);
+                    codeField.setSelection(codeField.length());
+                }
+                nameField.setText(country == null ? "" : country.getName(countryLanguage), false);
+                syncingCountryFields = false;
             }
-            @Override public void afterTextChanged(Editable s) { }
         });
+    }
+
+    private void applyCountry(MaterialAutoCompleteTextView nameField,
+                              MaterialAutoCompleteTextView codeField,
+                              CountryCatalog.Country country) {
+        if (country == null) return;
+        syncingCountryFields = true;
+        nameField.setText(country.getName(countryLanguage), false);
+        codeField.setText(country.getCode(), false);
+        syncingCountryFields = false;
+    }
+
+    /** Returns a code only when the visible country name and ISO code match the catalog. */
+    private String selectedCountryCode(MaterialAutoCompleteTextView nameField,
+                                       MaterialAutoCompleteTextView codeField) {
+        if (countryCatalog == null) return "";
+        CountryCatalog.Country byName = countryCatalog.findByName(value(nameField));
+        CountryCatalog.Country byCode = countryCatalog.findByCode(value(codeField));
+        if (byName == null || byCode == null || !byName.getCode().equals(byCode.getCode())) {
+            return "";
+        }
+        return byCode.getCode();
     }
 
     private void expandSheet(BottomSheetDialog dialog) {
@@ -297,8 +394,8 @@ public class RegisterBottomSheet extends DialogFragment {
         String mail = value(email).toLowerCase(Locale.ROOT);
         String date = value(birth);
         String homeAddress = value(address);
-        String nation = value(nationality).toUpperCase(Locale.ROOT);
-        String residence = value(residenceCountry).toUpperCase(Locale.ROOT);
+        String nation = selectedCountryCode(nationalityCountryName, nationality);
+        String residence = selectedCountryCode(residenceCountryName, residenceCountry);
         String type = identityType.getText() == null ? "" : identityType.getText().toString();
         String idNumber = value(identityNumber);
         String walletAddress = value(wallet);
@@ -306,7 +403,7 @@ public class RegisterBottomSheet extends DialogFragment {
         String recoverySeed = value(seed);
 
         if (TextUtils.isEmpty(fullName) || TextUtils.isEmpty(mail) || TextUtils.isEmpty(date)
-                || TextUtils.isEmpty(homeAddress) || TextUtils.isEmpty(nation) || TextUtils.isEmpty(residence)
+                || TextUtils.isEmpty(homeAddress)
                 || TextUtils.isEmpty(type) || TextUtils.isEmpty(idNumber) || TextUtils.isEmpty(walletAddress)
                 || TextUtils.isEmpty(pass) || TextUtils.isEmpty(recoverySeed)
                 || TextUtils.isEmpty(frontImageBase64) || TextUtils.isEmpty(backImageBase64)) {
@@ -317,8 +414,8 @@ public class RegisterBottomSheet extends DialogFragment {
             showMessage(getString(R.string.invalid_email));
             return;
         }
-        if (!nation.matches("[A-Z]{2}") || !residence.matches("[A-Z]{2}")) {
-            showMessage(getString(R.string.invalid_country_code));
+        if (nation.isEmpty() || residence.isEmpty()) {
+            showMessage(getString(R.string.country_pair_invalid));
             return;
         }
         if (!nation.equals(residence) && !getString(R.string.passport).equals(type)) {
@@ -410,7 +507,7 @@ public class RegisterBottomSheet extends DialogFragment {
         if (anchor != null) Snackbar.make(anchor, message, Snackbar.LENGTH_LONG).show();
     }
 
-    private static String value(TextInputEditText field) {
+    private static String value(TextView field) {
         return field.getText() == null ? "" : field.getText().toString().trim();
     }
 
