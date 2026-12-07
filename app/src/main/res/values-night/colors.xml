@@ -8,5 +8,6 @@
     <color name="onex_muted_light">#A8B1C2</color>
     <color name="onex_outline_light">#343C4B</color>
        <color name="ic_launcher_background">#0B1020</color>
+    <!-- Keep the operating-system splash neutral; the dedicated SplashActivity applies the saved app theme. -->
     <color name="splash_background">#0B1020</color>
 </resources>

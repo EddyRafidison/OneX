@@ -90,4 +90,20 @@
     <string name="submitting_registration">Envoi…</string>
     <string name="choose_identity_photo">Sélectionnez les deux photos de votre pièce d’identité : recto et verso.</string>
     <string name="document_notice">Les deux photos sont obligatoires. Pour un passeport, fournissez la page principale d’identité et le verso ou la deuxième page pertinente. Consultez la Politique de confidentialité avant l’envoi.</string>
+    <string name="splash_status_checking">Vérification de la sécurité de l’appareil…</string>
+    <string name="splash_status_ready">Démarrage de OneX…</string>
+    <string name="splash_status_warning">Alerte de sécurité détectée</string>
+    <string name="device_security_warning_title">Alerte de sécurité de l’appareil</string>
+    <string name="device_security_warning_message">OneX a détecté un ou plusieurs indices indiquant que cet appareil pourrait être rooté, déverrouillé ou utiliser un système modifié.</string>
+    <string name="device_security_warning_signals">Indices détectés :</string>
+    <string name="device_security_warning_disclaimer">Ces contrôles locaux ne prouvent pas une compromission. Des faux positifs sont possibles et des modifications avancées peuvent échapper à la détection. Continuer relève de votre propre responsabilité.</string>
+    <string name="device_security_continue">Continuer à mes risques</string>
+    <string name="device_security_exit">Quitter OneX</string>
+    <string name="device_signal_test_keys">Le système utilise des clés de signature de test.</string>
+    <string name="device_signal_debug_build">Le système indique une version d’ingénierie ou de débogage utilisateur.</string>
+    <string name="device_signal_root_files">Des fichiers connus liés au root ou à su ont été trouvés.</string>
+    <string name="device_signal_bootloader_unlocked">Le bootloader semble déverrouillé.</string>
+    <string name="device_signal_verified_boot_modified">Verified Boot indique une vérification modifiée ou désactivée.</string>
+    <string name="device_signal_debug_properties">Les propriétés de débogage/sécurité Android ne correspondent pas à une configuration de production habituelle.</string>
+    <string name="device_signal_writable_system_partition">Une partition système Android protégée semble montée en lecture-écriture.</string>
 </resources>

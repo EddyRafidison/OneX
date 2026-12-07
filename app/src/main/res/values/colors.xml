@@ -8,5 +8,12 @@
     <color name="onex_muted_light">#667085</color>
     <color name="onex_outline_light">#D9E0EC</color>
      <color name="ic_launcher_background">#FFFFFF</color>
-    <color name="splash_background">#FFFFFF</color>
+    <!-- Android system splash uses a neutral fixed brand color; SplashActivity then applies the saved app theme. -->
+    <color name="splash_background">#0B1020</color>
+    <color name="splash_light_background">#FFFFFF</color>
+    <color name="splash_dark_background">#0B1020</color>
+    <color name="splash_light_text">#172033</color>
+    <color name="splash_dark_text">#EEF2FA</color>
+    <color name="splash_light_secondary_text">#667085</color>
+    <color name="splash_dark_secondary_text">#A8B1C2</color>
 </resources>

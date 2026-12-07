@@ -1,0 +1,150 @@
+package com.onex.app;
+
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.view.View;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.content.ContextCompat;
+import androidx.core.os.LocaleListCompat;
+import androidx.core.splashscreen.SplashScreen;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * OneX entry point. The Android system splash is deliberately brand-neutral;
+ * this activity paints the full splash using the theme stored by the app,
+ * then performs local device-integrity checks before opening the login screen.
+ */
+public final class SplashActivity extends AppCompatActivity {
+    private static final String PREFS = "onex_app_preferences";
+    private static final String PREF_LANGUAGE = "language";
+    private static final String PREF_NIGHT_MODE = "night_mode";
+    private static final long MIN_SPLASH_DURATION_MS = 650L;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService integrityExecutor = Executors.newSingleThreadExecutor();
+    private long splashStartedAt;
+    private boolean navigationHandled;
+    private TextView statusView;
+    private ProgressBar progressView;
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String language = preferences.getString(PREF_LANGUAGE, "en");
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language));
+        // Must be called immediately before super.onCreate() for AndroidX SplashScreen.
+        SplashScreen.installSplashScreen(this);
+        super.onCreate(savedInstanceState);
+
+        setContentView(R.layout.activity_splash);
+        splashStartedAt = SystemClock.elapsedRealtime();
+        applyStoredThemeToSplash(preferences);
+
+        statusView = findViewById(R.id.splashStatus);
+        progressView = findViewById(R.id.splashProgress);
+        statusView.setText(R.string.splash_status_checking);
+
+        integrityExecutor.execute(() -> {
+            DeviceIntegrityChecker.Result result = DeviceIntegrityChecker.inspect();
+            long elapsed = SystemClock.elapsedRealtime() - splashStartedAt;
+            long delay = Math.max(0L, MIN_SPLASH_DURATION_MS - elapsed);
+            mainHandler.postDelayed(() -> handleIntegrityResult(result), delay);
+        });
+    }
+
+    private void applyStoredThemeToSplash(SharedPreferences preferences) {
+        int selectedMode = preferences.getInt(
+                PREF_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        boolean dark;
+        if (selectedMode == AppCompatDelegate.MODE_NIGHT_YES) {
+            dark = true;
+        } else if (selectedMode == AppCompatDelegate.MODE_NIGHT_NO) {
+            dark = false;
+        } else {
+            int currentNightMode = getResources().getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK;
+            dark = currentNightMode == Configuration.UI_MODE_NIGHT_YES;
+        }
+
+        View root = findViewById(R.id.splashRoot);
+        TextView title = findViewById(R.id.splashTitle);
+        TextView tagline = findViewById(R.id.splashTagline);
+        TextView status = findViewById(R.id.splashStatus);
+
+        root.setBackgroundColor(ContextCompat.getColor(this,
+                dark ? R.color.splash_dark_background : R.color.splash_light_background));
+        int primaryText = ContextCompat.getColor(this,
+                dark ? R.color.splash_dark_text : R.color.splash_light_text);
+        int secondaryText = ContextCompat.getColor(this,
+                dark ? R.color.splash_dark_secondary_text : R.color.splash_light_secondary_text);
+        title.setTextColor(primaryText);
+        tagline.setTextColor(secondaryText);
+        status.setTextColor(secondaryText);
+    }
+
+    private void handleIntegrityResult(DeviceIntegrityChecker.Result result) {
+        if (isFinishing() || isDestroyed() || navigationHandled) return;
+
+        if (result.isCompromised()) {
+            if (statusView != null) statusView.setText(R.string.splash_status_warning);
+            if (progressView != null) progressView.setVisibility(View.GONE);
+            showDeviceRiskDialog(result.getSignals());
+        } else {
+            if (statusView != null) statusView.setText(R.string.splash_status_ready);
+            openLogin();
+        }
+    }
+
+    private void showDeviceRiskDialog(List<DeviceIntegrityChecker.Signal> signals) {
+        StringBuilder message = new StringBuilder(getString(R.string.device_security_warning_message));
+        message.append("\n\n").append(getString(R.string.device_security_warning_signals));
+        for (DeviceIntegrityChecker.Signal signal : signals) {
+            message.append("\n• ").append(getString(signal.getLabelRes()));
+        }
+        message.append("\n\n").append(getString(R.string.device_security_warning_disclaimer));
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.device_security_warning_title)
+                .setMessage(message.toString())
+                .setPositiveButton(R.string.device_security_continue, (d, which) -> openLogin())
+                .setNegativeButton(R.string.device_security_exit, (d, which) -> exitApplication())
+                .setCancelable(false)
+                .create();
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
+    }
+
+    private void openLogin() {
+        if (navigationHandled || isFinishing() || isDestroyed()) return;
+        navigationHandled = true;
+        startActivity(new Intent(this, MainActivity.class));
+        finish();
+    }
+
+    private void exitApplication() {
+        navigationHandled = true;
+        finishAffinity();
+    }
+
+    @Override
+    protected void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
+        integrityExecutor.shutdownNow();
+        super.onDestroy();
+    }
+}

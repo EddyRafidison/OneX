@@ -13,7 +13,6 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
-import androidx.core.splashscreen.SplashScreen;
 import androidx.core.content.ContextCompat;
 
 import com.google.android.material.button.MaterialButton;
@@ -43,7 +42,6 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        SplashScreen.installSplashScreen(this);
         SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
         String language = preferences.getString(PREF_LANGUAGE, "en");
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language));

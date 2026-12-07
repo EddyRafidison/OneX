@@ -90,4 +90,20 @@
     <string name="submitting_registration">Submitting…</string>
     <string name="choose_identity_photo">Select both the front and back photos of your identity document.</string>
     <string name="document_notice">Both photos are required. For a passport, upload the main identity page and the reverse or second relevant page. Review the Privacy Policy before submitting.</string>
+    <string name="splash_status_checking">Checking device security…</string>
+    <string name="splash_status_ready">Starting OneX…</string>
+    <string name="splash_status_warning">Security warning detected</string>
+    <string name="device_security_warning_title">Device security warning</string>
+    <string name="device_security_warning_message">OneX detected one or more signs that this device may be rooted, unlocked or running modified system software.</string>
+    <string name="device_security_warning_signals">Indicators detected:</string>
+    <string name="device_security_warning_disclaimer">These local checks are not proof of compromise. False positives are possible, and advanced modifications may evade detection. Continuing is at your own risk.</string>
+    <string name="device_security_continue">Continue at my own risk</string>
+    <string name="device_security_exit">Exit OneX</string>
+    <string name="device_signal_test_keys">The system build uses test signing keys.</string>
+    <string name="device_signal_debug_build">The system reports an engineering or user-debug build.</string>
+    <string name="device_signal_root_files">Known root-management or su-related files were found.</string>
+    <string name="device_signal_bootloader_unlocked">The bootloader appears to be unlocked.</string>
+    <string name="device_signal_verified_boot_modified">Verified Boot reports a modified or disabled verification state.</string>
+    <string name="device_signal_debug_properties">Android debug/security properties are not in their normal release configuration.</string>
+    <string name="device_signal_writable_system_partition">A protected Android system partition appears to be mounted read-write.</string>
 </resources>
