@@ -1,5 +1,9 @@
 package com.onex.app;
 
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.text.TextUtils;
 
 import com.onex.security.OneXDeviceAuth;
@@ -37,6 +41,24 @@ public final class ApiClient {
             this.html = html;
             this.version = version;
             this.language = language;
+        }
+    }
+
+    /** Returns true only when Android reports an active network with validated Internet access. */
+    public static boolean hasValidatedInternet(Context context) {
+        if (context == null) return false;
+        try {
+            ConnectivityManager manager = (ConnectivityManager)
+                    context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (manager == null) return false;
+            Network activeNetwork = manager.getActiveNetwork();
+            if (activeNetwork == null) return false;
+            NetworkCapabilities capabilities = manager.getNetworkCapabilities(activeNetwork);
+            return capabilities != null
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (RuntimeException unavailable) {
+            return false;
         }
     }
 

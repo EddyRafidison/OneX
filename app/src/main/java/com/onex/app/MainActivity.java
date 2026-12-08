@@ -32,12 +32,14 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREFS = "onex_app_preferences";
     private static final String PREF_LANGUAGE = "language";
     private static final String PREF_NIGHT_MODE = "night_mode";
+    private static final String PREF_LAST_USERNAME = "last_username";
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private TextInputEditText etUsername;
     private TextInputEditText etPassword;
     private MaterialButton btnSignIn;
     private View root;
+    private View loginProgressOverlay;
     private boolean busy;
 
     @Override
@@ -56,6 +58,9 @@ public class MainActivity extends AppCompatActivity {
         etUsername = findViewById(R.id.etUsername);
         etPassword = findViewById(R.id.etPassword);
         btnSignIn = findViewById(R.id.btnSignIn);
+        loginProgressOverlay = findViewById(R.id.loginProgressOverlay);
+        String lastUsername = preferences.getString(PREF_LAST_USERNAME, "");
+        if (!lastUsername.isEmpty()) etUsername.setText(lastUsername);
 
         TextView forgot = findViewById(R.id.tvForgotPassword);
         TextView create = findViewById(R.id.tvCreateAccount);
@@ -110,6 +115,10 @@ public class MainActivity extends AppCompatActivity {
         }
         if (!ApiClient.isConfigured()) {
             showMessage(getString(R.string.server_not_configured));
+            return;
+        }
+        if (!ApiClient.hasValidatedInternet(this)) {
+            showMessage(getString(R.string.network_error));
             return;
         }
 
@@ -218,6 +227,8 @@ public class MainActivity extends AppCompatActivity {
                     String token = response.optString("tkn", "");
                     if (token.isEmpty()) throw new IllegalStateException("OneX did not return a session token.");
                     deviceAuth.saveSessionToken(token);
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString(PREF_LAST_USERNAME, username).apply();
                     boolean changeRequired = response.optBoolean("password_change_required", false);
                     runOnUiThread(() -> {
                         setBusy(false);
@@ -304,7 +315,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void changePassword(String username, String oldPassword, String newPassword,
                                 String token, OneXDeviceAuth deviceAuth) {
-        showMessage(getString(R.string.password_change_required));
+        setBusy(true);
         io.execute(() -> {
             try {
                 String path = "/app/modify-pin-or-password";
@@ -316,8 +327,11 @@ public class MainActivity extends AppCompatActivity {
                 JSONObject response = ApiClient.postProtected(path, payload, deviceAuth, token);
                 String auth = response.optString("auth", "");
                 runOnUiThread(() -> {
+                    setBusy(false);
                     if ("updated".equals(auth) || "changed".equals(auth) || "ok".equals(auth)) {
                         deviceAuth.clearSessionToken();
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putString(PREF_LAST_USERNAME, username).apply();
                         etUsername.setText(username);
                         etPassword.setText("");
                         showMessage(getString(R.string.password_changed));
@@ -326,7 +340,10 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> showMessage(getString(R.string.network_error)));
+                runOnUiThread(() -> {
+                    setBusy(false);
+                    showMessage(getString(R.string.network_error));
+                });
             }
         });
     }
@@ -428,7 +445,10 @@ public class MainActivity extends AppCompatActivity {
         busy = value;
         if (btnSignIn != null) {
             btnSignIn.setEnabled(!value);
-            btnSignIn.setText(value ? "…" : getString(R.string.sign_in));
+            btnSignIn.setText(value ? R.string.signing_in : R.string.sign_in);
+        }
+        if (loginProgressOverlay != null) {
+            loginProgressOverlay.setVisibility(value ? View.VISIBLE : View.GONE);
         }
     }
 

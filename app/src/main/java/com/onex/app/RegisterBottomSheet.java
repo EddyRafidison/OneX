@@ -17,6 +17,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.graphics.Rect;
 import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -36,7 +37,9 @@ import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 public class RegisterBottomSheet extends DialogFragment {
@@ -46,6 +49,9 @@ public class RegisterBottomSheet extends DialogFragment {
     private MaterialAutoCompleteTextView nationalityCountryName, residenceCountryName;
     private TextInputEditText identityNumber, wallet, password, seed;
     private com.google.android.material.textfield.TextInputLayout walletLayout;
+    private androidx.core.widget.NestedScrollView registerScroll;
+    private View registrationProgressOverlay;
+    private boolean registrationBusy;
     private TextInputEditText identityType;
     private TextView identityRequirementHint;
     private String currentRequiredIdentityType = "";
@@ -127,6 +133,8 @@ public class RegisterBottomSheet extends DialogFragment {
         identityNumber = view.findViewById(R.id.etIdentityNumber);
         wallet = view.findViewById(R.id.etWalletAddress);
         walletLayout = view.findViewById(R.id.tilWalletAddress);
+        registerScroll = view.findViewById(R.id.registerScroll);
+        registrationProgressOverlay = view.findViewById(R.id.registrationProgressOverlay);
         password = view.findViewById(R.id.etCreatePassword);
         seed = view.findViewById(R.id.etRecoverySeed);
         frontImageName = view.findViewById(R.id.tvFrontImageName);
@@ -150,16 +158,8 @@ public class RegisterBottomSheet extends DialogFragment {
         chooseFrontImage.setOnClickListener(v -> pickIdentityImage(true));
         chooseBackImage.setOnClickListener(v -> pickIdentityImage(false));
         submit.setOnClickListener(v -> submitRegistration());
+        // Keep the paste action permanently available; wallet validation happens only on submit.
         walletLayout.setEndIconOnClickListener(v -> pasteWalletAddress());
-        wallet.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (walletLayout.getError() != null && isProbablyValidBscAddress(s.toString().trim())) {
-                    walletLayout.setError(null);
-                }
-            }
-            @Override public void afterTextChanged(Editable editable) { }
-        });
 
         initializeCountrySelectors();
 
@@ -480,10 +480,12 @@ public class RegisterBottomSheet extends DialogFragment {
     }
 
     private void submitRegistration() {
+        if (registrationBusy) return;
         if (imageBusy) {
             showMessage(getString(R.string.processing_both_images));
             return;
         }
+
         String fullName = value(name);
         String mail = value(email).toLowerCase(Locale.ROOT);
         String date = value(birth);
@@ -498,53 +500,21 @@ public class RegisterBottomSheet extends DialogFragment {
         String pass = value(password);
         String recoverySeed = value(seed);
 
-        if (TextUtils.isEmpty(fullName) || TextUtils.isEmpty(mail) || TextUtils.isEmpty(date)
-                || TextUtils.isEmpty(homeAddress)
-                || TextUtils.isEmpty(type) || TextUtils.isEmpty(idNumber) || TextUtils.isEmpty(walletAddress)
-                || TextUtils.isEmpty(pass) || TextUtils.isEmpty(recoverySeed)
-                || TextUtils.isEmpty(frontImageBase64) || TextUtils.isEmpty(backImageBase64)) {
-            showMessage(getString(R.string.required_field));
+        if (!validateRegistrationFields(fullName, mail, date, homeAddress,
+                nation, residence, nationName, residenceName, type, idNumber,
+                walletAddress, pass, recoverySeed)) {
             return;
         }
-        if (!isValidEmailAddress(mail)) {
-            showMessage(getString(R.string.invalid_email));
-            return;
-        }
-        if (pass.length() < 8 || pass.length() > 16) {
-            showMessage(getString(R.string.invalid_password_length));
-            return;
-        }
-        if (recoverySeed.length() < 10 || recoverySeed.length() > 50) {
-            showMessage(getString(R.string.invalid_seed_length));
-            return;
-        }
-        if (nation.isEmpty() || residence.isEmpty()) {
-            showMessage(getString(R.string.country_pair_invalid));
-            return;
-        }
-        String expectedIdentityType = nation.equals(residence) ? "NATIONAL_ID" : "PASSPORT";
-        if (!expectedIdentityType.equals(type)) {
-            showMessage(getString(R.string.identity_type_waiting_for_countries));
-            return;
-        }
-        if (!termsOpened || !privacyOpened || !legalConsent.isChecked()
-                || !termsDocumentVersion.matches("[a-f0-9]{64}")
-                || !privacyDocumentVersion.matches("[a-f0-9]{64}")) {
-            showMessage(getString(R.string.legal_required));
-            return;
-        }
-        if (!isProbablyValidBscAddress(walletAddress)) {
-            walletLayout.setError(getString(R.string.invalid_wallet_address));
-            showMessage(getString(R.string.invalid_wallet_address));
-            return;
-        }
-        walletLayout.setError(null);
         if (!ApiClient.isConfigured()) {
             showMessage(getString(R.string.server_not_configured));
             return;
         }
+        if (!ApiClient.hasValidatedInternet(requireContext())) {
+            showMessage(getString(R.string.network_error));
+            return;
+        }
 
-        String backendIdentityType = expectedIdentityType;
+        String backendIdentityType = nation.equals(residence) ? "NATIONAL_ID" : "PASSPORT";
         try {
             JSONObject payload = new JSONObject()
                     .put("name", fullName)
@@ -572,22 +542,22 @@ public class RegisterBottomSheet extends DialogFragment {
                     .put("pswd", pass)
                     .put("seed", recoverySeed)
                     .put("wallet_address", walletAddress);
-            submit.setEnabled(false);
-            submit.setText(R.string.submitting_registration);
+
+            setRegistrationBusy(true);
             new Thread(() -> {
                 JSONObject response;
                 try {
                     response = ApiClient.post("/app/signup", payload);
                 } catch (Exception error) {
                     response = new JSONObject();
-                    try { response.put("msg", error.getMessage() == null ? "error" : error.getMessage()); }
-                    catch (Exception ignored) { }
+                    try {
+                        response.put("msg", error.getMessage() == null ? "error" : error.getMessage());
+                    } catch (Exception ignored) { }
                 }
                 JSONObject finalResponse = response;
                 if (!isAdded()) return;
                 requireActivity().runOnUiThread(() -> {
-                    submit.setEnabled(true);
-                    submit.setText(R.string.submit_registration);
+                    setRegistrationBusy(false);
                     if ("ok".equals(finalResponse.optString("msg"))) {
                         ((MainActivity) requireActivity()).showMessage(getString(R.string.signup_success));
                         dismissAllowingStateLoss();
@@ -606,9 +576,143 @@ public class RegisterBottomSheet extends DialogFragment {
                         ((MainActivity) requireActivity()).showApiError(finalResponse, true);
                     }
                 });
-            }).start();
+            }, "OneX-Registration").start();
         } catch (Exception error) {
+            setRegistrationBusy(false);
             showMessage(getString(R.string.network_error));
+        }
+    }
+
+    /** Checks all missing fields first, then all malformed values, both in visual top-to-bottom order. */
+    private boolean validateRegistrationFields(String fullName, String mail, String date,
+                                               String homeAddress, String nation, String residence,
+                                               String nationName, String residenceName, String type,
+                                               String idNumber, String walletAddress, String pass,
+                                               String recoverySeed) {
+        List<String> missing = new ArrayList<>();
+        View firstMissing = null;
+
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(fullName),
+                getString(R.string.full_name), name);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(mail),
+                getString(R.string.email), email);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(date),
+                getString(R.string.birth_date), birth);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(homeAddress),
+                getString(R.string.residential_address), address);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(nationName),
+                getString(R.string.nationality_country), nationalityCountryName);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(value(nationality)),
+                getString(R.string.nationality_iso_code_field), nationality);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(residenceName),
+                getString(R.string.residence_country), residenceCountryName);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(value(residenceCountry)),
+                getString(R.string.residence_iso_code_field), residenceCountry);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(type),
+                getString(R.string.identity_type), identityType);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(idNumber),
+                getString(R.string.identity_number), identityNumber);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(frontImageBase64),
+                getString(R.string.identity_front_label), chooseFrontImage);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(backImageBase64),
+                getString(R.string.identity_back_label), chooseBackImage);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(walletAddress),
+                getString(R.string.wallet_address), wallet);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(pass),
+                getString(R.string.create_password), password);
+        firstMissing = collectMissing(missing, firstMissing, TextUtils.isEmpty(recoverySeed),
+                getString(R.string.recovery_seed), seed);
+        firstMissing = collectMissing(missing, firstMissing, !termsOpened,
+                getString(R.string.read_terms), termsLink);
+        firstMissing = collectMissing(missing, firstMissing, !privacyOpened,
+                getString(R.string.read_privacy), privacyLink);
+        firstMissing = collectMissing(missing, firstMissing, !legalConsent.isChecked(),
+                getString(R.string.legal_consent), legalConsent);
+
+        if (!missing.isEmpty()) {
+            scrollToField(firstMissing);
+            showMessage(getString(R.string.missing_fields_prefix, TextUtils.join(", ", missing)));
+            return false;
+        }
+
+        List<String> invalid = new ArrayList<>();
+        View firstInvalid = null;
+
+        if (!isValidEmailAddress(mail)) {
+            invalid.add(getString(R.string.email));
+            if (firstInvalid == null) firstInvalid = email;
+        }
+        if (nation.isEmpty()) {
+            invalid.add(getString(R.string.nationality_country));
+            if (firstInvalid == null) firstInvalid = nationalityCountryName;
+        }
+        if (residence.isEmpty()) {
+            invalid.add(getString(R.string.residence_country));
+            if (firstInvalid == null) firstInvalid = residenceCountryName;
+        }
+        String expectedIdentityType = nation.isEmpty() || residence.isEmpty()
+                ? "" : (nation.equals(residence) ? "NATIONAL_ID" : "PASSPORT");
+        if (!expectedIdentityType.isEmpty() && !expectedIdentityType.equals(type)) {
+            invalid.add(getString(R.string.identity_type));
+            if (firstInvalid == null) firstInvalid = identityType;
+        }
+        if (!isProbablyValidBscAddress(walletAddress)) {
+            invalid.add(getString(R.string.wallet_address));
+            if (firstInvalid == null) firstInvalid = wallet;
+        }
+        if (pass.length() < 8 || pass.length() > 16) {
+            invalid.add(getString(R.string.create_password));
+            if (firstInvalid == null) firstInvalid = password;
+        }
+        if (recoverySeed.length() < 10 || recoverySeed.length() > 50) {
+            invalid.add(getString(R.string.recovery_seed));
+            if (firstInvalid == null) firstInvalid = seed;
+        }
+        if (!termsOpened || !privacyOpened || !legalConsent.isChecked()
+                || !termsDocumentVersion.matches("[a-f0-9]{64}")
+                || !privacyDocumentVersion.matches("[a-f0-9]{64}")) {
+            invalid.add(getString(R.string.legal_consent));
+            if (firstInvalid == null) firstInvalid = legalConsent;
+        }
+
+        if (!invalid.isEmpty()) {
+            scrollToField(firstInvalid);
+            showMessage(getString(R.string.invalid_fields_prefix, TextUtils.join(", ", invalid)));
+            return false;
+        }
+        return true;
+    }
+
+    private View collectMissing(List<String> missing, View firstMissing, boolean isMissing,
+                                String label, View field) {
+        if (isMissing) {
+            missing.add(label);
+            if (firstMissing == null) return field;
+        }
+        return firstMissing;
+    }
+
+    private void scrollToField(View field) {
+        if (field == null || registerScroll == null) return;
+        Rect bounds = new Rect();
+        field.getDrawingRect(bounds);
+        registerScroll.offsetDescendantRectToMyCoords(field, bounds);
+        int topPadding = (int) (24 * getResources().getDisplayMetrics().density);
+        registerScroll.smoothScrollTo(0, Math.max(0, bounds.top - topPadding));
+    }
+
+    private void setRegistrationBusy(boolean value) {
+        registrationBusy = value;
+        if (submit != null) {
+            submit.setEnabled(!value);
+            submit.setText(value ? R.string.submitting_registration : R.string.submit_registration);
+        }
+        if (registrationProgressOverlay != null) {
+            registrationProgressOverlay.setVisibility(value ? View.VISIBLE : View.GONE);
+        }
+        setCancelable(!value);
+        if (getDialog() instanceof BottomSheetDialog) {
+            ((BottomSheetDialog) getDialog()).setCanceledOnTouchOutside(!value);
         }
     }
 
@@ -621,14 +725,15 @@ public class RegisterBottomSheet extends DialogFragment {
         }
         CharSequence copied = clipboard.getPrimaryClip().getItemAt(0).coerceToText(requireContext());
         String candidate = copied == null ? "" : copied.toString().trim();
-        if (!isProbablyValidBscAddress(candidate)) {
-            walletLayout.setError(getString(R.string.invalid_wallet_address));
-            showMessage(getString(R.string.invalid_wallet_address));
+        if (candidate.isEmpty()) {
+            showMessage(getString(R.string.clipboard_empty));
             return;
         }
         wallet.setText(candidate);
-        wallet.setSelection(candidate.length());
-        walletLayout.setError(null);
+        // The EditText enforces android:maxLength="42", so a longer clipboard value
+        // may be truncated by its InputFilter. Move the cursor to the actual text end,
+        // not to the original clipboard length (which can exceed the field length).
+        wallet.setSelection(wallet.length());
     }
 
     private static boolean isProbablyValidBscAddress(String address) {

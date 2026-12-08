@@ -7,6 +7,13 @@
     <string name="password">Mot de passe</string>
     <string name="password_hint">Saisissez votre mot de passe</string>
     <string name="sign_in">Se connecter</string>
+    <string name="signing_in">Connexion…</string>
+    <string name="signing_in_status">Connexion sécurisée en cours…</string>
+    <string name="registering_status">Création de votre compte OneX…</string>
+    <string name="recovering_account_status">Envoi de votre demande de récupération…</string>
+    <string name="please_wait">Veuillez patienter et ne fermez pas cet écran.</string>
+    <string name="missing_fields_prefix">Veuillez renseigner les champs obligatoires suivants : %1$s</string>
+    <string name="invalid_fields_prefix">Veuillez vérifier les champs suivants : %1$s</string>
     <string name="forgot_password">Mot de passe oublié ?</string>
     <string name="create_account">Créer un compte</string>
     <string name="no_account">Nouveau sur OneX ?</string>
@@ -16,6 +23,8 @@
     <string name="email">Adresse e-mail</string>
     <string name="birth_date">Date de naissance</string>
     <string name="residential_address">Adresse de résidence</string>
+    <string name="nationality_iso_code_field">Code ISO de nationalité</string>
+    <string name="residence_iso_code_field">Code ISO du pays de résidence</string>
     <string name="nationality_code">Nationalité (votre citoyenneté, ISO alpha-2)</string>
     <string name="residence_code">Pays de résidence (suggestion de l’appareil, ISO alpha-2)</string>
     <string name="identity_type">Pièce d’identité requise</string>

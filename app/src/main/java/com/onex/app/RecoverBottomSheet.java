@@ -23,6 +23,9 @@ public class RecoverBottomSheet extends DialogFragment {
     private TextInputEditText username;
     private TextInputEditText seed;
     private MaterialButton send;
+    private View recoveryProgressOverlay;
+    private View sheetRoot;
+    private boolean recoveryBusy;
 
     @NonNull
     @Override
@@ -30,15 +33,18 @@ public class RecoverBottomSheet extends DialogFragment {
         BottomSheetDialog dialog = new BottomSheetDialog(requireContext(), R.style.ThemeOverlay_OneX_BottomSheetDialog);
         View view = LayoutInflater.from(requireContext()).inflate(R.layout.sheet_recover, null, false);
         dialog.setContentView(view);
+        sheetRoot = view;
         username = view.findViewById(R.id.etRecoveryUsername);
         seed = view.findViewById(R.id.etRecoverySeed);
         send = view.findViewById(R.id.btnSendRecovery);
+        recoveryProgressOverlay = view.findViewById(R.id.recoveryProgressOverlay);
         send.setOnClickListener(v -> requestRecovery());
         dialog.setOnShowListener(ignored -> expandSheet(dialog));
         return dialog;
     }
 
     private void requestRecovery() {
+        if (recoveryBusy) return;
         String user = username.getText() == null ? "" : username.getText().toString().trim().toUpperCase(java.util.Locale.ROOT);
         String recoverySeed = seed.getText() == null ? "" : seed.getText().toString();
         if (user.isEmpty() || recoverySeed.trim().isEmpty()) {
@@ -53,9 +59,12 @@ public class RecoverBottomSheet extends DialogFragment {
             showMessage(getString(R.string.server_not_configured));
             return;
         }
+        if (!ApiClient.hasValidatedInternet(requireContext())) {
+            showMessage(getString(R.string.network_error));
+            return;
+        }
 
-        send.setEnabled(false);
-        send.setText("…");
+        setRecoveryBusy(true);
         new Thread(() -> {
             JSONObject response;
             try {
@@ -67,10 +76,10 @@ public class RecoverBottomSheet extends DialogFragment {
                 try { response.put("auth", "error"); } catch (Exception ignored) { }
             }
             JSONObject result = response;
-            if (!isAdded()) return;
+            if (!isAdded() || getActivity() == null) return;
             requireActivity().runOnUiThread(() -> {
-                send.setEnabled(true);
-                send.setText(getString(R.string.send_recovery));
+                if (!isAdded() || getActivity() == null) return;
+                setRecoveryBusy(false);
                 if ("recovery email sent".equals(result.optString("auth"))) {
                     ((MainActivity) requireActivity()).showMessage(getString(R.string.recovery_success));
                     dismissAllowingStateLoss();
@@ -81,8 +90,18 @@ public class RecoverBottomSheet extends DialogFragment {
         }).start();
     }
 
+    private void setRecoveryBusy(boolean value) {
+        recoveryBusy = value;
+        if (send != null) send.setEnabled(!value);
+        if (recoveryProgressOverlay != null) {
+            recoveryProgressOverlay.setVisibility(value ? View.VISIBLE : View.GONE);
+        }
+        setCancelable(!value);
+        if (getDialog() != null) getDialog().setCanceledOnTouchOutside(!value);
+    }
+
     private void showMessage(String message) {
-        View view = getView();
+        View view = sheetRoot != null ? sheetRoot : getView();
         if (view != null) Snackbar.make(view, message, Snackbar.LENGTH_LONG).show();
     }
 

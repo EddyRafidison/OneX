@@ -7,6 +7,13 @@
     <string name="password">Password</string>
     <string name="password_hint">Enter your password</string>
     <string name="sign_in">Sign in</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="signing_in_status">Signing in securely…</string>
+    <string name="registering_status">Creating your OneX account…</string>
+    <string name="recovering_account_status">Submitting your recovery request…</string>
+    <string name="please_wait">Please wait. Do not close this screen.</string>
+    <string name="missing_fields_prefix">Complete the following required fields: %1$s</string>
+    <string name="invalid_fields_prefix">Please check the following entries: %1$s</string>
     <string name="forgot_password">Forgot password?</string>
     <string name="create_account">Create an account</string>
     <string name="no_account">New to OneX?</string>
@@ -16,6 +23,8 @@
     <string name="email">Email address</string>
     <string name="birth_date">Date of birth</string>
     <string name="residential_address">Residential address</string>
+    <string name="nationality_iso_code_field">Nationality ISO code</string>
+    <string name="residence_iso_code_field">Residence ISO code</string>
     <string name="nationality_code">Nationality (your citizenship, ISO alpha-2)</string>
     <string name="residence_code">Country of residence (device suggestion, ISO alpha-2)</string>
     <string name="identity_type">Required identity document</string>
