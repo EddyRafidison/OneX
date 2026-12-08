@@ -26,9 +26,9 @@
     <string name="identity_number">Numéro de la pièce d’identité</string>
     <string name="image_not_selected">Aucun document sélectionné</string>
     <string name="wallet_address">Adresse publique BNB Smart Chain</string>
-    <string name="wallet_note">Saisissez uniquement une adresse publique 0x. Ne saisissez jamais de clé privée ni de phrase de récupération du portefeuille.</string>
-    <string name="create_password">Créer un mot de passe</string>
-    <string name="recovery_seed">Seed / phrase secrète de récupération</string>
+    <string name="wallet_note">Saisissez une adresse publique 0x ou appuyez sur l’icône de collage si vous l’avez copiée. Ne saisissez jamais de clé privée ni de phrase de récupération du portefeuille.</string>
+    <string name="create_password">Créer un mot de passe (8 à 16 caractères)</string>
+    <string name="recovery_seed">Seed / phrase secrète de récupération (10 à 50 caractères)</string>
     <string name="seed_note">Il s’agit du secret de récupération de votre compte OneX. Gardez-le confidentiel et ne partagez jamais la clé privée de votre portefeuille.</string>
     <string name="read_terms">Conditions générales</string>
     <string name="read_privacy">Politique de confidentialité</string>
@@ -39,7 +39,7 @@
     <string name="recovery_title">Récupérer votre compte</string>
     <string name="recovery_subtitle">Saisissez votre nom d’utilisateur et votre seed OneX. Un mot de passe temporaire sera envoyé à l’adresse e-mail enregistrée.</string>
     <string name="send_recovery">Envoyer l’e-mail de récupération</string>
-    <string name="new_password">Nouveau mot de passe</string>
+    <string name="new_password">Nouveau mot de passe (8 à 16 caractères)</string>
     <string name="confirm_password">Confirmer le nouveau mot de passe</string>
     <string name="save_password">Modifier le mot de passe</string>
     <string name="terms_title">Conditions générales</string>
@@ -56,6 +56,11 @@
     <string name="identity_storage_unavailable">Le stockage sécurisé des pièces d’identité est temporairement indisponible. Veuillez réessayer plus tard.</string>
     <string name="invalid_country_code">Utilisez un code pays valide à deux lettres, par exemple MG.</string>
     <string name="invalid_email">Saisissez une adresse e-mail valide.</string>
+    <string name="invalid_wallet_address">Saisissez une adresse publique BSC valide (0x suivi de 40 caractères hexadécimaux).</string>
+    <string name="paste_wallet_address">Coller l’adresse de portefeuille copiée</string>
+    <string name="clipboard_empty">Aucune adresse textuelle n’est disponible dans le presse-papiers.</string>
+    <string name="invalid_password_length">Votre mot de passe doit contenir de 8 à 16 caractères.</string>
+    <string name="invalid_seed_length">Votre phrase secrète OneX doit contenir de 10 à 50 caractères.</string>
     <string name="signup_success">Compte créé. Consultez votre e-mail pour recevoir le nom d’utilisateur généré par OneX.</string>
     <string name="recovery_success">E-mail de récupération envoyé. Le mot de passe temporaire à 7 chiffres est valable 10 minutes.</string>
     <string name="password_changed">Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.</string>
@@ -64,7 +69,7 @@
     <string name="network_error">Impossible de joindre notre serveur. Vérifiez votre connexion et réessayez.</string>
     <string name="wrong_credentials">Nom d’utilisateur ou mot de passe incorrect.</string>
     <string name="new_device_seed_required">Il s’agit d’un nouvel appareil. Saisissez votre seed OneX pour l’autoriser.</string>
-    <string name="recovery_seed_label">Seed de récupération OneX</string>
+    <string name="recovery_seed_label">Seed de récupération OneX (10 à 50 caractères)</string>
     <string name="cancel">Annuler</string>
     <string name="continue_label">Continuer</string>
     <string name="registration_locked_refund">L’inscription est temporairement bloquée car ce portefeuille a un remboursement automatique en attente.</string>

@@ -354,11 +354,15 @@
             android:textSize="11sp" />
 
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/tilWalletAddress"
             style="@style/OneX.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:hint="@string/wallet_address">
+            android:hint="@string/wallet_address"
+            app:endIconMode="custom"
+            app:endIconDrawable="@drawable/ic_content_paste"
+            app:endIconContentDescription="@string/paste_wallet_address">
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etWalletAddress"
                 android:layout_width="match_parent"
@@ -386,7 +390,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textPassword"
-                android:maxLength="4096" />
+                android:maxLength="16" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
@@ -401,7 +405,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textPassword|textNoSuggestions"
-                android:maxLength="4096" />
+                android:maxLength="50" />
         </com.google.android.material.textfield.TextInputLayout>
         <TextView
             android:layout_width="match_parent"

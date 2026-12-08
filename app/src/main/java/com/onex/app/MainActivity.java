@@ -168,6 +168,7 @@ public class MainActivity extends AppCompatActivity {
         wrapper.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
         TextInputEditText input = new TextInputEditText(wrapper.getContext());
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50)});
         wrapper.addView(input);
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         LinearLayout container = new LinearLayout(this);
@@ -186,6 +187,10 @@ public class MainActivity extends AppCompatActivity {
                     String seed = textOf(input);
                     if (seed.trim().isEmpty()) {
                         wrapper.setError(getString(R.string.required_field));
+                        return;
+                    }
+                    if (seed.length() < 10 || seed.length() > 50) {
+                        wrapper.setError(getString(R.string.invalid_seed_length));
                         return;
                     }
                     dialog.dismiss();
@@ -256,6 +261,7 @@ public class MainActivity extends AppCompatActivity {
         newWrapper.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
         TextInputEditText newPassword = new TextInputEditText(newWrapper.getContext());
         newPassword.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        newPassword.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(16)});
         newWrapper.addView(newPassword);
         form.addView(newWrapper);
 
@@ -264,6 +270,7 @@ public class MainActivity extends AppCompatActivity {
         confirmWrapper.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
         TextInputEditText confirmPassword = new TextInputEditText(confirmWrapper.getContext());
         confirmPassword.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        confirmPassword.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(16)});
         confirmWrapper.addView(confirmPassword);
         LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -280,7 +287,11 @@ public class MainActivity extends AppCompatActivity {
                 .setOnClickListener(v -> {
                     String next = textOf(newPassword);
                     String confirm = textOf(confirmPassword);
-                    if (next.isEmpty() || !next.equals(confirm) || next.equals(temporaryPassword)) {
+                    if (next.length() < 8 || next.length() > 16) {
+                        newWrapper.setError(getString(R.string.invalid_password_length));
+                        return;
+                    }
+                    if (!next.equals(confirm) || next.equals(temporaryPassword)) {
                         confirmWrapper.setError(getString(R.string.required_field));
                         return;
                     }
@@ -349,6 +360,15 @@ public class MainActivity extends AppCompatActivity {
                 break;
             case "email already registered":
                 message = getString(R.string.email_exists);
+                break;
+            case "invalid_email":
+                message = getString(R.string.invalid_email);
+                break;
+            case "invalid_password":
+                message = getString(R.string.invalid_password_length);
+                break;
+            case "invalid_seed":
+                message = getString(R.string.invalid_seed_length);
                 break;
             case "addr used":
                 message = getString(R.string.wallet_exists);

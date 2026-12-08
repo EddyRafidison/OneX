@@ -3,6 +3,8 @@ package com.onex.app;
 import android.app.Activity;
 import android.app.DatePickerDialog;
 import android.content.ContentResolver;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -43,6 +45,7 @@ public class RegisterBottomSheet extends DialogFragment {
     private MaterialAutoCompleteTextView nationality, residenceCountry;
     private MaterialAutoCompleteTextView nationalityCountryName, residenceCountryName;
     private TextInputEditText identityNumber, wallet, password, seed;
+    private com.google.android.material.textfield.TextInputLayout walletLayout;
     private TextInputEditText identityType;
     private TextView identityRequirementHint;
     private String currentRequiredIdentityType = "";
@@ -123,6 +126,7 @@ public class RegisterBottomSheet extends DialogFragment {
         identityRequirementHint = view.findViewById(R.id.tvIdentityRequirementHint);
         identityNumber = view.findViewById(R.id.etIdentityNumber);
         wallet = view.findViewById(R.id.etWalletAddress);
+        walletLayout = view.findViewById(R.id.tilWalletAddress);
         password = view.findViewById(R.id.etCreatePassword);
         seed = view.findViewById(R.id.etRecoverySeed);
         frontImageName = view.findViewById(R.id.tvFrontImageName);
@@ -146,6 +150,16 @@ public class RegisterBottomSheet extends DialogFragment {
         chooseFrontImage.setOnClickListener(v -> pickIdentityImage(true));
         chooseBackImage.setOnClickListener(v -> pickIdentityImage(false));
         submit.setOnClickListener(v -> submitRegistration());
+        walletLayout.setEndIconOnClickListener(v -> pasteWalletAddress());
+        wallet.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (walletLayout.getError() != null && isProbablyValidBscAddress(s.toString().trim())) {
+                    walletLayout.setError(null);
+                }
+            }
+            @Override public void afterTextChanged(Editable editable) { }
+        });
 
         initializeCountrySelectors();
 
@@ -492,8 +506,16 @@ public class RegisterBottomSheet extends DialogFragment {
             showMessage(getString(R.string.required_field));
             return;
         }
-        if (!mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+        if (!isValidEmailAddress(mail)) {
             showMessage(getString(R.string.invalid_email));
+            return;
+        }
+        if (pass.length() < 8 || pass.length() > 16) {
+            showMessage(getString(R.string.invalid_password_length));
+            return;
+        }
+        if (recoverySeed.length() < 10 || recoverySeed.length() > 50) {
+            showMessage(getString(R.string.invalid_seed_length));
             return;
         }
         if (nation.isEmpty() || residence.isEmpty()) {
@@ -511,10 +533,12 @@ public class RegisterBottomSheet extends DialogFragment {
             showMessage(getString(R.string.legal_required));
             return;
         }
-        if (!walletAddress.matches("(?i)^0x[a-f0-9]{40}$")) {
-            showMessage(getString(R.string.required_field));
+        if (!isProbablyValidBscAddress(walletAddress)) {
+            walletLayout.setError(getString(R.string.invalid_wallet_address));
+            showMessage(getString(R.string.invalid_wallet_address));
             return;
         }
+        walletLayout.setError(null);
         if (!ApiClient.isConfigured()) {
             showMessage(getString(R.string.server_not_configured));
             return;
@@ -586,6 +610,52 @@ public class RegisterBottomSheet extends DialogFragment {
         } catch (Exception error) {
             showMessage(getString(R.string.network_error));
         }
+    }
+
+    private void pasteWalletAddress() {
+        ClipboardManager clipboard = (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard == null || !clipboard.hasPrimaryClip() || clipboard.getPrimaryClip() == null
+                || clipboard.getPrimaryClip().getItemCount() == 0) {
+            showMessage(getString(R.string.clipboard_empty));
+            return;
+        }
+        CharSequence copied = clipboard.getPrimaryClip().getItemAt(0).coerceToText(requireContext());
+        String candidate = copied == null ? "" : copied.toString().trim();
+        if (!isProbablyValidBscAddress(candidate)) {
+            walletLayout.setError(getString(R.string.invalid_wallet_address));
+            showMessage(getString(R.string.invalid_wallet_address));
+            return;
+        }
+        wallet.setText(candidate);
+        wallet.setSelection(candidate.length());
+        walletLayout.setError(null);
+    }
+
+    private static boolean isProbablyValidBscAddress(String address) {
+        if (address == null || !address.matches("(?i)^0x[a-f0-9]{40}$")) return false;
+        return !address.matches("(?i)^0x0{40}$");
+    }
+
+    private static boolean isValidEmailAddress(String emailAddress) {
+        if (emailAddress == null || emailAddress.length() > 254
+                || emailAddress.codePoints().anyMatch(cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp))) {
+            return false;
+        }
+        int at = emailAddress.indexOf('@');
+        if (at <= 0 || at != emailAddress.lastIndexOf('@') || at == emailAddress.length() - 1) return false;
+        String local = emailAddress.substring(0, at);
+        String domain = emailAddress.substring(at + 1);
+        if (local.length() > 64 || local.startsWith(".") || local.endsWith(".") || local.contains("..")
+                || !local.matches("[\\p{L}\\p{N}.!#$%&'*+/=?^_`{|}~-]+") || domain.length() > 253) {
+            return false;
+        }
+        String[] labels = domain.split("\\.", -1);
+        if (labels.length < 2) return false;
+        for (String label : labels) {
+            if (label.isEmpty() || label.length() > 63
+                    || !label.matches("^[\\p{L}\\p{N}](?:[\\p{L}\\p{N}\\p{M}-]*[\\p{L}\\p{N}\\p{M}])?$")) return false;
+        }
+        return true;
     }
 
     private void showMessage(String message) {

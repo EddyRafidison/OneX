@@ -45,6 +45,10 @@ public class RecoverBottomSheet extends DialogFragment {
             showMessage(getString(R.string.required_field));
             return;
         }
+        if (recoverySeed.length() < 10 || recoverySeed.length() > 50) {
+            showMessage(getString(R.string.invalid_seed_length));
+            return;
+        }
         if (!ApiClient.isConfigured()) {
             showMessage(getString(R.string.server_not_configured));
             return;
