@@ -224,31 +224,33 @@
             android:text="@string/country_auto_detect_note"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="11sp" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:text="@string/passport_required"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="11sp" />
-
         <com.google.android.material.textfield.TextInputLayout
             style="@style/OneX.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="@string/identity_type"
-            app:endIconMode="dropdown_menu">
-            <AutoCompleteTextView
-                android:id="@+id/actIdentityType"
+            android:hint="@string/identity_type">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etIdentityType"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:focusable="false"
+                android:clickable="false"
+                android:cursorVisible="false"
                 android:inputType="none"
                 android:paddingStart="16dp"
-                android:paddingTop="16dp"
+                android:paddingTop="14dp"
                 android:paddingEnd="16dp"
-                android:paddingBottom="16dp" />
+                android:paddingBottom="14dp" />
         </com.google.android.material.textfield.TextInputLayout>
+        <TextView
+            android:id="@+id/tvIdentityRequirementHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/identity_type_waiting_for_countries"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="11sp" />
 
         <com.google.android.material.textfield.TextInputLayout
             style="@style/OneX.TextInput"

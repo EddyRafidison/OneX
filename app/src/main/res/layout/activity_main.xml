@@ -198,13 +198,15 @@
             </LinearLayout>
 
             <TextView
+                android:id="@+id/tvAppVersion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="34dp"
                 android:gravity="center"
-                android:text="OneX • Secure access"
+                android:text="@string/app_version_format"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="11sp" />
+
         </LinearLayout>
     </ScrollView>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

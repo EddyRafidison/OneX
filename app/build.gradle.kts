@@ -1,8 +1,30 @@
 import org.gradle.api.tasks.compile.JavaCompile
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 plugins {
     alias(libs.plugins.android.application)
 }
+
+
+// Generate a new version for each Gradle invocation (including assembleDebug/assembleRelease).
+// VERSION_NAME is the requested UTC timestamp: yyyyMMddHHmm.
+// Android versionCode is limited to 2,100,000,000, so it uses epoch seconds since 2020-01-01.
+// This keeps it numeric, monotonic and within the Android/Play limit for the foreseeable future.
+val buildInstant = Instant.now()
+val generatedVersionName = DateTimeFormatter.ofPattern("yyyyMMddHHmm")
+    .withZone(ZoneOffset.UTC)
+    .format(buildInstant)
+val generatedVersionCodeLong = ChronoUnit.SECONDS.between(
+    Instant.parse("2020-01-01T00:00:00Z"),
+    buildInstant
+)
+check(generatedVersionCodeLong in 1L..2_100_000_000L) {
+    "Generated Android versionCode is outside the supported range: $generatedVersionCodeLong"
+}
+val generatedVersionCode = generatedVersionCodeLong.toInt()
 
 android {
     namespace = "com.onex.app"
@@ -12,16 +34,16 @@ android {
         applicationId = "com.onex.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = generatedVersionCode
+        versionName = generatedVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Use your public OneXServer HTTPS origin (no trailing slash).
+        // Use your public OneX HTTPS origin (no trailing slash).
         buildConfigField(
             "String",
             "ONEX_API_BASE_URL",
-            "\"https://VOTRE-DOMAINE-ONEXSERVER\""
+            "\"https://VOTRE-DOMAINE-ONEX\""
         )
     }
 

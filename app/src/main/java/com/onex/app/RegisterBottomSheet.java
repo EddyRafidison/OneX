@@ -16,7 +16,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
-import android.widget.AutoCompleteTextView;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -44,7 +43,10 @@ public class RegisterBottomSheet extends DialogFragment {
     private MaterialAutoCompleteTextView nationality, residenceCountry;
     private MaterialAutoCompleteTextView nationalityCountryName, residenceCountryName;
     private TextInputEditText identityNumber, wallet, password, seed;
-    private AutoCompleteTextView identityType;
+    private TextInputEditText identityType;
+    private TextView identityRequirementHint;
+    private String currentRequiredIdentityType = "";
+    private String lastResolvedIdentityType = "";
     private TextView frontImageName, backImageName;
     private MaterialButton chooseFrontImage, chooseBackImage, submit;
     private android.widget.CheckBox legalConsent;
@@ -117,7 +119,8 @@ public class RegisterBottomSheet extends DialogFragment {
         residenceCountry = view.findViewById(R.id.etResidenceCountry);
         nationalityCountryName = view.findViewById(R.id.actNationalityCountryName);
         residenceCountryName = view.findViewById(R.id.actResidenceCountryName);
-        identityType = view.findViewById(R.id.actIdentityType);
+        identityType = view.findViewById(R.id.etIdentityType);
+        identityRequirementHint = view.findViewById(R.id.tvIdentityRequirementHint);
         identityNumber = view.findViewById(R.id.etIdentityNumber);
         wallet = view.findViewById(R.id.etWalletAddress);
         password = view.findViewById(R.id.etCreatePassword);
@@ -129,11 +132,15 @@ public class RegisterBottomSheet extends DialogFragment {
         submit = view.findViewById(R.id.btnSubmitRegistration);
         legalConsent = view.findViewById(R.id.cbLegalConsent);
 
-        String[] types = { getString(R.string.national_id), getString(R.string.passport) };
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
-                android.R.layout.simple_list_item_1, types);
-        identityType.setAdapter(adapter);
-        identityType.setText(types[0], false);
+        // The document type is derived from the two selected countries, never chosen manually.
+        identityType.setText("");
+        identityType.setFocusable(false);
+        identityType.setClickable(false);
+        identityType.setCursorVisible(false);
+        identityNumber.setEnabled(false);
+        chooseFrontImage.setEnabled(false);
+        chooseBackImage.setEnabled(false);
+        identityRequirementHint.setVisibility(View.VISIBLE);
 
         birth.setOnClickListener(v -> showDatePicker());
         chooseFrontImage.setOnClickListener(v -> pickIdentityImage(true));
@@ -224,6 +231,7 @@ public class RegisterBottomSheet extends DialogFragment {
                 syncingCountryFields = true;
                 codeField.setText(country == null ? "" : country.getCode(), false);
                 syncingCountryFields = false;
+                updateIdentityRequirement();
             }
         });
 
@@ -242,6 +250,7 @@ public class RegisterBottomSheet extends DialogFragment {
                 }
                 nameField.setText(country == null ? "" : country.getName(countryLanguage), false);
                 syncingCountryFields = false;
+                updateIdentityRequirement();
             }
         });
     }
@@ -254,6 +263,60 @@ public class RegisterBottomSheet extends DialogFragment {
         nameField.setText(country.getName(countryLanguage), false);
         codeField.setText(country.getCode(), false);
         syncingCountryFields = false;
+        updateIdentityRequirement();
+    }
+
+    /** Automatically selects the legally required document once both country pairs are valid. */
+    private void updateIdentityRequirement() {
+        if (identityType == null || countryCatalog == null) return;
+
+        String nationalityCode = selectedCountryCode(nationalityCountryName, nationality);
+        String residenceCode = selectedCountryCode(residenceCountryName, residenceCountry);
+
+        if (nationalityCode.isEmpty() || residenceCode.isEmpty()) {
+            // Keep previously entered document data temporarily while a country field is edited.
+            // The form cannot be submitted until both country/name pairs are valid again.
+            currentRequiredIdentityType = "";
+            identityType.setText("");
+            identityNumber.setEnabled(false);
+            setImageButtonsEnabled(false);
+            identityRequirementHint.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        String requiredType = nationalityCode.equals(residenceCode) ? "NATIONAL_ID" : "PASSPORT";
+        boolean changedFromLastResolvedType = !requiredType.equals(lastResolvedIdentityType);
+        boolean previouslyResolved = !lastResolvedIdentityType.isEmpty();
+
+        if (changedFromLastResolvedType && previouslyResolved) {
+            identityNumber.setText("");
+            clearSelectedIdentityPhotos();
+            showMessage(getString(R.string.identity_document_rule_changed));
+        }
+
+        currentRequiredIdentityType = requiredType;
+        lastResolvedIdentityType = requiredType;
+        identityType.setText("PASSPORT".equals(requiredType)
+                ? getString(R.string.passport) : getString(R.string.national_id));
+        identityNumber.setEnabled(true);
+        identityRequirementHint.setVisibility(View.GONE);
+        setImageButtonsEnabled(!imageBusy);
+    }
+
+    private void clearSelectedIdentityPhotos() {
+        frontImageBase64 = "";
+        backImageBase64 = "";
+        frontImageFileName = "";
+        backImageFileName = "";
+        if (frontImageName != null) frontImageName.setText(R.string.image_not_selected);
+        if (backImageName != null) backImageName.setText(R.string.image_not_selected);
+    }
+
+    private void setCountrySelectorsEnabled(boolean enabled) {
+        if (nationalityCountryName != null) nationalityCountryName.setEnabled(enabled);
+        if (nationality != null) nationality.setEnabled(enabled);
+        if (residenceCountryName != null) residenceCountryName.setEnabled(enabled);
+        if (residenceCountry != null) residenceCountry.setEnabled(enabled);
     }
 
     /** Returns a code only when the visible country name and ISO code match the catalog. */
@@ -302,13 +365,27 @@ public class RegisterBottomSheet extends DialogFragment {
 
     private void pickIdentityImage(boolean front) {
         if (imageBusy) return;
+        if (currentRequiredIdentityType.isEmpty()) {
+            showMessage(getString(R.string.identity_type_waiting_for_countries));
+            return;
+        }
         String[] mimeTypes = { "image/jpeg", "image/png", "image/webp" };
-        if (front) frontImagePicker.launch(mimeTypes);
-        else backImagePicker.launch(mimeTypes);
+        setCountrySelectorsEnabled(false);
+        try {
+            if (front) frontImagePicker.launch(mimeTypes);
+            else backImagePicker.launch(mimeTypes);
+        } catch (RuntimeException error) {
+            setCountrySelectorsEnabled(true);
+            showMessage(getString(R.string.network_error));
+        }
     }
 
     private void handleImagePicked(@Nullable Uri uri, boolean front) {
-        if (uri == null || !isAdded()) return;
+        if (!isAdded()) return;
+        if (uri == null) {
+            setCountrySelectorsEnabled(true);
+            return;
+        }
 
         final String fileName = queryDisplayName(uri, front);
         imageBusy = true;
@@ -340,6 +417,7 @@ public class RegisterBottomSheet extends DialogFragment {
                         backImageName.setText(getString(R.string.selected_file, fileName));
                     }
                     imageBusy = false;
+                    setCountrySelectorsEnabled(true);
                     setImageButtonsEnabled(true);
                 });
             } catch (Exception error) {
@@ -353,6 +431,7 @@ public class RegisterBottomSheet extends DialogFragment {
                         backImageBase64 = "";
                         backImageFileName = "";
                     }
+                    setCountrySelectorsEnabled(true);
                     setImageButtonsEnabled(true);
                     statusView.setText(getString(R.string.image_not_selected));
                     String message = error.getMessage() == null
@@ -364,8 +443,9 @@ public class RegisterBottomSheet extends DialogFragment {
     }
 
     private void setImageButtonsEnabled(boolean enabled) {
-        if (chooseFrontImage != null) chooseFrontImage.setEnabled(enabled);
-        if (chooseBackImage != null) chooseBackImage.setEnabled(enabled);
+        boolean canChoose = enabled && !currentRequiredIdentityType.isEmpty() && !imageBusy;
+        if (chooseFrontImage != null) chooseFrontImage.setEnabled(canChoose);
+        if (chooseBackImage != null) chooseBackImage.setEnabled(canChoose);
     }
 
     private String queryDisplayName(Uri uri, boolean front) {
@@ -396,7 +476,9 @@ public class RegisterBottomSheet extends DialogFragment {
         String homeAddress = value(address);
         String nation = selectedCountryCode(nationalityCountryName, nationality);
         String residence = selectedCountryCode(residenceCountryName, residenceCountry);
-        String type = identityType.getText() == null ? "" : identityType.getText().toString();
+        String nationName = value(nationalityCountryName);
+        String residenceName = value(residenceCountryName);
+        String type = currentRequiredIdentityType;
         String idNumber = value(identityNumber);
         String walletAddress = value(wallet);
         String pass = value(password);
@@ -418,8 +500,9 @@ public class RegisterBottomSheet extends DialogFragment {
             showMessage(getString(R.string.country_pair_invalid));
             return;
         }
-        if (!nation.equals(residence) && !getString(R.string.passport).equals(type)) {
-            showMessage(getString(R.string.passport_required));
+        String expectedIdentityType = nation.equals(residence) ? "NATIONAL_ID" : "PASSPORT";
+        if (!expectedIdentityType.equals(type)) {
+            showMessage(getString(R.string.identity_type_waiting_for_countries));
             return;
         }
         if (!termsOpened || !privacyOpened || !legalConsent.isChecked()
@@ -437,15 +520,18 @@ public class RegisterBottomSheet extends DialogFragment {
             return;
         }
 
-        String backendIdentityType = getString(R.string.passport).equals(type) ? "PASSPORT" : "NATIONAL_ID";
+        String backendIdentityType = expectedIdentityType;
         try {
             JSONObject payload = new JSONObject()
                     .put("name", fullName)
                     .put("email", mail)
                     .put("birth", date)
                     .put("addr", homeAddress)
-                    .put("nationality", nation)
-                    .put("residenceCountry", residence)
+                    // Server contract: each ISO alpha-2 code is submitted with its selected catalog name.
+                    .put("nationality", nation.toUpperCase(Locale.ROOT))
+                    .put("nationalityCountryName", nationName)
+                    .put("residenceCountry", residence.toUpperCase(Locale.ROOT))
+                    .put("residenceCountryName", residenceName)
                     .put("identityType", backendIdentityType)
                     .put("identityNumber", idNumber)
                     .put("identityImage1", frontImageBase64)

@@ -18,7 +18,9 @@
     <string name="residential_address">Residential address</string>
     <string name="nationality_code">Nationality (your citizenship, ISO alpha-2)</string>
     <string name="residence_code">Country of residence (device suggestion, ISO alpha-2)</string>
-    <string name="identity_type">Identity document type</string>
+    <string name="identity_type">Required identity document</string>
+    <string name="identity_type_waiting_for_countries">Select both countries to determine the required document.</string>
+    <string name="identity_document_rule_changed">The required document changed. Enter its number and upload both photos again.</string>
     <string name="national_id">National identity card</string>
     <string name="passport">Passport</string>
     <string name="identity_number">Identity document number</string>
@@ -58,8 +60,8 @@
     <string name="recovery_success">Recovery email sent. The 7-digit temporary password is valid for 10 minutes.</string>
     <string name="password_changed">Password changed. Sign in again with your new password.</string>
     <string name="login_success">Signed in successfully. This device is now associated with your account.</string>
-    <string name="server_not_configured">Set the public OneXServer HTTPS address in the app Gradle configuration first.</string>
-    <string name="network_error">Unable to reach OneXServer. Check your connection and try again.</string>
+    <string name="server_not_configured">Set the public HTTPS address in the app Gradle configuration first.</string>
+    <string name="network_error">Unable to reach our server. Check your connection and try again.</string>
     <string name="wrong_credentials">Incorrect username or password.</string>
     <string name="new_device_seed_required">This is a new device. Enter your OneX recovery seed to authorize it.</string>
     <string name="recovery_seed_label">OneX recovery seed</string>
@@ -69,13 +71,12 @@
     <string name="registration_unavailable">OneX cannot verify this wallet right now. Please try again later.</string>
     <string name="email_exists">This email address is already registered.</string>
     <string name="wallet_exists">This wallet address is already registered.</string>
-    <string name="passport_required">A passport is required when your country of residence differs from your nationality.</string>
     <string name="password_change_required">Your temporary password must be replaced now.</string>
     <string name="minors_notice">OneX is intended for adults aged 18 and over.</string>
     <string name="theme">Theme</string>
     <string name="language">Language</string>
     <string name="country_name_placeholder">Country name will appear here</string>
-    <string name="country_auto_detect_note">The detected ISO code and country name are suggested only for Country of residence. Verify them. Nationality is separate and must match your citizenship.</string>
+    <string name="country_auto_detect_note">Android may automatically suggest your country of residence. A passport is required when your country of residence differs from your nationality.</string>
     <string name="identity_photos_title">Identity document photos (both sides required)</string>
     <string name="identity_photos_hint">Upload two clear photos. The original file name is shown below each side.</string>
     <string name="identity_front_label">Front side / main page</string>
@@ -111,4 +112,5 @@
     <string name="country_iso_code">ISO code</string>
     <string name="country_list_unavailable">The country list could not be loaded. Please reinstall or update OneX.</string>
     <string name="country_pair_invalid">Choose a country name and its matching two-letter ISO code.</string>
+    <string name="app_version_format">Version %1$s</string>
 </resources>

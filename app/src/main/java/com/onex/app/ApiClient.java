@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 
 import javax.net.ssl.HttpsURLConnection;
 
-/** HTTPS-only client for the public OneXServer application routes. */
+/** HTTPS-only client for the public OneX application routes. */
 public final class ApiClient {
     private static final int CONNECT_TIMEOUT_MS = 15000;
     private static final int READ_TIMEOUT_MS = 20000;
@@ -42,8 +42,8 @@ public final class ApiClient {
 
     public static boolean isConfigured() {
         String base = normalizedBaseUrl();
-        if (base.isEmpty() || base.contains("YOUR-ONEXSERVER-DOMAIN")
-                || base.contains("VOTRE-DOMAINE-ONEXSERVER")) return false;
+        if (base.isEmpty() || base.contains("YOUR-ONEX-DOMAIN")
+                || base.contains("VOTRE-DOMAINE-ONEX")) return false;
         try {
             URL url = new URL(base);
             return "https".equalsIgnoreCase(url.getProtocol())
@@ -74,7 +74,7 @@ public final class ApiClient {
 
     /** Fetches a legal page and its server-computed SHA-256 version header. */
     public static LegalDocument getLegalDocument(String path, String language) throws Exception {
-        if (!isConfigured()) throw new SecurityException("OneXServer HTTPS URL is not configured.");
+        if (!isConfigured()) throw new SecurityException("OneX HTTPS URL is not configured.");
         if (!"en".equals(language) && !"fr".equals(language)) {
             throw new IllegalArgumentException("Unsupported legal document language.");
         }
@@ -114,7 +114,7 @@ public final class ApiClient {
                 htmlBytes = readFullyLimited(input, MAX_LEGAL_DOCUMENT_BYTES);
             }
             String html = new String(htmlBytes, StandardCharsets.UTF_8);
-            // The OneXServer legal files are HTML fragments (for example, <h2> and <p>),
+            // The OneX legal files are HTML fragments (for example, <h2> and <p>),
             // not complete <html>/<body> documents. Validate non-empty text, not a wrapper tag.
             if (TextUtils.isEmpty(html) || html.trim().isEmpty() || html.indexOf('\u0000') >= 0) {
                 throw new IOException("OneX legal page content is empty or invalid.");
@@ -130,7 +130,7 @@ public final class ApiClient {
             throw new IllegalArgumentException("Registration payload is too large. Choose smaller front/back identity photos.");
         }
 
-        if (!isConfigured()) throw new SecurityException("OneXServer HTTPS URL is not configured.");
+        if (!isConfigured()) throw new SecurityException("OneX HTTPS URL is not configured.");
         if (path == null || !path.startsWith("/") || path.startsWith("//") || path.contains("\\") || path.contains("..")) {
             throw new IllegalArgumentException("Invalid OneX API path.");
         }

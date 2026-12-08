@@ -49,6 +49,9 @@ public class MainActivity extends AppCompatActivity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
         setContentView(R.layout.activity_main);
 
+        TextView appVersion = findViewById(R.id.tvAppVersion);
+        appVersion.setText(getString(R.string.app_version_format, BuildConfig.VERSION_NAME));
+
         root = findViewById(R.id.mainRoot);
         etUsername = findViewById(R.id.etUsername);
         etPassword = findViewById(R.id.etPassword);
@@ -370,6 +373,10 @@ public class MainActivity extends AppCompatActivity {
             case "identity_storage_unavailable":
                 message = getString(R.string.identity_storage_unavailable);
                 break;
+            case "country_selection_invalid":
+                message = localizedServerMessage(response);
+                if (message.isEmpty()) message = getString(R.string.country_pair_invalid);
+                break;
             case "recovery email sent":
                 message = getString(R.string.recovery_success);
                 break;
@@ -385,6 +392,16 @@ public class MainActivity extends AppCompatActivity {
                 break;
         }
         showMessage(message);
+    }
+
+    /** Selects the server's bilingual reason using the language configured in OneX. */
+    private String localizedServerMessage(JSONObject response) {
+        if (response == null) return "";
+        String language = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString(PREF_LANGUAGE, "en");
+        String field = "fr".equalsIgnoreCase(language) ? "message_fr" : "message_en";
+        String message = response.optString(field, "");
+        return message == null ? "" : message.trim();
     }
 
     private void setBusy(boolean value) {

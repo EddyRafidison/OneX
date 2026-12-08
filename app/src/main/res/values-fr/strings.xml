@@ -18,7 +18,9 @@
     <string name="residential_address">Adresse de résidence</string>
     <string name="nationality_code">Nationalité (votre citoyenneté, ISO alpha-2)</string>
     <string name="residence_code">Pays de résidence (suggestion de l’appareil, ISO alpha-2)</string>
-    <string name="identity_type">Type de pièce d’identité</string>
+    <string name="identity_type">Pièce d’identité requise</string>
+    <string name="identity_type_waiting_for_countries">Sélectionnez les deux pays pour déterminer la pièce requise.</string>
+    <string name="identity_document_rule_changed">La pièce requise a changé. Saisissez son numéro et téléversez à nouveau les deux photos.</string>
     <string name="national_id">Carte nationale d’identité</string>
     <string name="passport">Passeport</string>
     <string name="identity_number">Numéro de la pièce d’identité</string>
@@ -58,8 +60,8 @@
     <string name="recovery_success">E-mail de récupération envoyé. Le mot de passe temporaire à 7 chiffres est valable 10 minutes.</string>
     <string name="password_changed">Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.</string>
     <string name="login_success">Connexion réussie. Cet appareil est maintenant associé à votre compte.</string>
-    <string name="server_not_configured">Configurez l’adresse HTTPS publique de OneXServer dans la configuration Gradle du module app.</string>
-    <string name="network_error">Impossible de joindre OneXServer. Vérifiez votre connexion et réessayez.</string>
+    <string name="server_not_configured">Configurez l’adresse HTTPS publique dans la configuration Gradle du module app.</string>
+    <string name="network_error">Impossible de joindre notre serveur. Vérifiez votre connexion et réessayez.</string>
     <string name="wrong_credentials">Nom d’utilisateur ou mot de passe incorrect.</string>
     <string name="new_device_seed_required">Il s’agit d’un nouvel appareil. Saisissez votre seed OneX pour l’autoriser.</string>
     <string name="recovery_seed_label">Seed de récupération OneX</string>
@@ -69,13 +71,12 @@
     <string name="registration_unavailable">OneX ne peut pas vérifier ce portefeuille actuellement. Réessayez plus tard.</string>
     <string name="email_exists">Cette adresse e-mail est déjà enregistrée.</string>
     <string name="wallet_exists">Cette adresse de portefeuille est déjà enregistrée.</string>
-    <string name="passport_required">Un passeport est obligatoire lorsque le pays de résidence diffère de la nationalité.</string>
     <string name="password_change_required">Votre mot de passe temporaire doit être remplacé maintenant.</string>
     <string name="minors_notice">OneX est destiné aux adultes âgés de 18 ans et plus.</string>
     <string name="theme">Thème</string>
     <string name="language">Langue</string>
     <string name="country_name_placeholder">Le nom du pays apparaîtra ici</string>
-    <string name="country_auto_detect_note">Le code ISO détecté et le nom du pays sont proposés uniquement pour le pays de résidence. Vérifiez-les. La nationalité est distincte et doit correspondre à votre citoyenneté.</string>
+    <string name="country_auto_detect_note">Android peut proposer automatiquement votre pays de résidence. Un passeport est obligatoire lorsque le pays de résidence diffère de la nationalité.</string>
     <string name="identity_photos_title">Photos de la pièce d’identité (recto et verso obligatoires)</string>
     <string name="identity_photos_hint">Téléversez deux photos lisibles. Le nom du fichier original apparaît sous chaque côté.</string>
     <string name="identity_front_label">Recto / page principale</string>
@@ -111,4 +112,5 @@
     <string name="country_iso_code">Code ISO</string>
     <string name="country_list_unavailable">La liste des pays n’a pas pu être chargée. Veuillez réinstaller ou mettre à jour OneX.</string>
     <string name="country_pair_invalid">Sélectionnez un pays et son code ISO à deux lettres correspondant.</string>
+    <string name="app_version_format">Version %1$s</string>
 </resources>
