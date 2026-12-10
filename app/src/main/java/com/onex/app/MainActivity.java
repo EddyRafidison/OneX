@@ -1,9 +1,20 @@
 package com.onex.app;
 
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.method.LinkMovementMethod;
+import android.text.style.ClickableSpan;
+import android.text.TextPaint;
+import android.util.Patterns;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
@@ -33,6 +44,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREF_LANGUAGE = "language";
     private static final String PREF_NIGHT_MODE = "night_mode";
     private static final String PREF_LAST_USERNAME = "last_username";
+    private static final String GMAIL_PACKAGE = "com.google.android.gm";
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private TextInputEditText etUsername;
@@ -378,6 +390,9 @@ public class MainActivity extends AppCompatActivity {
             case "email already registered":
                 message = getString(R.string.email_exists);
                 break;
+            case "account_created_email_failed":
+                showSignupEmailFailureDialog(response);
+                return;
             case "invalid_email":
                 message = getString(R.string.invalid_email);
                 break;
@@ -429,6 +444,80 @@ public class MainActivity extends AppCompatActivity {
                 break;
         }
         showMessage(message);
+    }
+
+    private void showSignupEmailFailureDialog(JSONObject response) {
+        String maskedEmail = response == null ? "" : response.optString("masked_email", "").trim();
+        String supportEmail = response == null ? "" : response.optString("support_email", "").trim();
+        if (!Patterns.EMAIL_ADDRESS.matcher(supportEmail).matches()) {
+            supportEmail = getString(R.string.support_email);
+        }
+
+        String message = maskedEmail.isEmpty()
+                ? getString(R.string.signup_email_failed_support, supportEmail)
+                : getString(R.string.signup_email_failed_support_to, maskedEmail, supportEmail);
+        SpannableString clickableMessage = new SpannableString(message);
+        int linkStart = message.lastIndexOf(supportEmail);
+        if (linkStart >= 0) {
+            final String destination = supportEmail;
+            clickableMessage.setSpan(new ClickableSpan() {
+                @Override
+                public void onClick(View widget) {
+                    openSupportEmail(destination);
+                }
+
+                @Override
+                public void updateDrawState(TextPaint paint) {
+                    super.updateDrawState(paint);
+                    paint.setColor(ContextCompat.getColor(MainActivity.this, R.color.onex_secondary));
+                    paint.setUnderlineText(true);
+                }
+            }, linkStart, linkStart + supportEmail.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+
+        TextView messageView = new TextView(this);
+        messageView.setText(clickableMessage);
+        messageView.setTextSize(16);
+        messageView.setMovementMethod(LinkMovementMethod.getInstance());
+        messageView.setLinkTextColor(ContextCompat.getColor(this, R.color.onex_secondary));
+        int horizontalPadding = (int) (24 * getResources().getDisplayMetrics().density + 0.5f);
+        int verticalPadding = (int) (8 * getResources().getDisplayMetrics().density + 0.5f);
+        messageView.setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.signup_email_failed_title)
+                .setView(messageView)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private void openSupportEmail(String supportEmail) {
+        String recipient = supportEmail == null || supportEmail.trim().isEmpty()
+                ? getString(R.string.support_email)
+                : supportEmail.trim();
+        Uri mailUri = Uri.parse("mailto:" + recipient
+                + "?subject=" + Uri.encode("OneX registration email delivery issue"));
+        Intent gmailIntent = new Intent(Intent.ACTION_SENDTO, mailUri);
+        gmailIntent.setPackage(GMAIL_PACKAGE);
+        try {
+            if (gmailIntent.resolveActivity(getPackageManager()) != null) {
+                startActivity(gmailIntent);
+                return;
+            }
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            // Gmail is unavailable; copy the official support address instead.
+        }
+        copySupportEmailToClipboard(recipient);
+    }
+
+    private void copySupportEmailToClipboard(String supportEmail) {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText("OneX support email", supportEmail));
+            showMessage(getString(R.string.support_email_copied));
+        } else {
+            showMessage(supportEmail);
+        }
     }
 
     /** Selects the server's bilingual reason using the language configured in OneX. */

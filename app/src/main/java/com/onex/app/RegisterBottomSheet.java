@@ -559,8 +559,16 @@ public class RegisterBottomSheet extends DialogFragment {
                 requireActivity().runOnUiThread(() -> {
                     setRegistrationBusy(false);
                     if ("ok".equals(finalResponse.optString("msg"))) {
-                        ((MainActivity) requireActivity()).showMessage(getString(R.string.signup_success));
+                        String maskedEmail = finalResponse.optString("masked_email", "").trim();
+                        String successMessage = maskedEmail.isEmpty()
+                                ? getString(R.string.signup_success)
+                                : getString(R.string.signup_success_to, maskedEmail);
+                        ((MainActivity) requireActivity()).showMessage(successMessage);
                         dismissAllowingStateLoss();
+                    } else if ("account_created_email_failed".equals(finalResponse.optString("auth"))) {
+                        MainActivity activity = (MainActivity) requireActivity();
+                        dismissAllowingStateLoss();
+                        activity.showApiError(finalResponse, true);
                     } else if ("legal_documents_updated".equals(finalResponse.optString("auth"))) {
                         termsOpened = false;
                         privacyOpened = false;

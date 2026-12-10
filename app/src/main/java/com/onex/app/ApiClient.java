@@ -25,6 +25,7 @@ import javax.net.ssl.HttpsURLConnection;
 public final class ApiClient {
     private static final int CONNECT_TIMEOUT_MS = 15000;
     private static final int READ_TIMEOUT_MS = 20000;
+    private static final int EMAIL_DELIVERY_READ_TIMEOUT_MS = 70000;
     private static final int MAX_SIGNUP_BODY_BYTES = 9 * 1024 * 1024;
     private static final int MAX_LEGAL_DOCUMENT_BYTES = 2 * 1024 * 1024;
     private static final int MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -164,7 +165,9 @@ public final class ApiClient {
         HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
         connection.setRequestMethod("POST");
         connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-        connection.setReadTimeout(READ_TIMEOUT_MS);
+        int readTimeoutMs = ("/app/signup".equals(path) || "/app/recover-account".equals(path))
+                ? EMAIL_DELIVERY_READ_TIMEOUT_MS : READ_TIMEOUT_MS;
+        connection.setReadTimeout(readTimeoutMs);
         connection.setDoOutput(true);
         connection.setInstanceFollowRedirects(false);
         connection.setUseCaches(false);

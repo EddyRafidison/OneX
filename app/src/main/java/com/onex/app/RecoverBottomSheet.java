@@ -81,7 +81,11 @@ public class RecoverBottomSheet extends DialogFragment {
                 if (!isAdded() || getActivity() == null) return;
                 setRecoveryBusy(false);
                 if ("recovery email sent".equals(result.optString("auth"))) {
-                    ((MainActivity) requireActivity()).showMessage(getString(R.string.recovery_success));
+                    String maskedEmail = result.optString("masked_email", "").trim();
+                    String successMessage = maskedEmail.isEmpty()
+                            ? getString(R.string.recovery_success)
+                            : getString(R.string.recovery_success_to, maskedEmail);
+                    ((MainActivity) requireActivity()).showMessage(successMessage);
                     dismissAllowingStateLoss();
                 } else {
                     ((MainActivity) requireActivity()).showApiError(result, false);

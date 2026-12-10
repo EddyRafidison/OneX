@@ -71,6 +71,15 @@
     <string name="invalid_password_length">Votre mot de passe doit contenir de 8 à 16 caractères.</string>
     <string name="invalid_seed_length">Votre phrase secrète OneX doit contenir de 10 à 50 caractères.</string>
     <string name="signup_success">Compte créé. Consultez votre e-mail pour recevoir le nom d’utilisateur généré par OneX.</string>
+    <string name="signup_success_to">Compte créé. OneX a envoyé votre nom d’utilisateur généré à %1$s.</string>
+    <string name="signup_email_failed">Votre compte a été créé, mais OneX n’a pas pu envoyer l’e-mail contenant le nom d’utilisateur. Contactez l’assistance OneX avant de tenter une nouvelle inscription.</string>
+    <string name="signup_email_failed_to">Votre compte a été créé, mais OneX n’a pas pu envoyer l’e-mail contenant le nom d’utilisateur à %1$s. Contactez l’assistance OneX avant de tenter une nouvelle inscription.</string>
+    <string name="signup_email_failed_title">Compte créé — échec d’envoi de l’e-mail</string>
+    <string name="signup_email_failed_support">Votre compte a été créé, mais OneX n’a pas pu envoyer l’e-mail contenant votre nom d’utilisateur. Ne recommencez pas l’inscription. Contactez l’assistance : %1$s</string>
+    <string name="signup_email_failed_support_to">Votre compte a été créé, mais OneX n’a pas pu envoyer l’e-mail contenant votre nom d’utilisateur à %1$s. Ne recommencez pas l’inscription. Contactez l’assistance : %2$s</string>
+    <string name="support_email">support@onexapp.com</string>
+    <string name="support_email_copied">Gmail n’est pas installé. L’adresse de l’assistance a été copiée dans le presse-papiers.</string>
+    <string name="recovery_success_to">L’e-mail de récupération a été envoyé à %1$s. Le mot de passe temporaire à 7 chiffres est valable 10 minutes.</string>
     <string name="recovery_success">E-mail de récupération envoyé. Le mot de passe temporaire à 7 chiffres est valable 10 minutes.</string>
     <string name="password_changed">Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.</string>
     <string name="login_success">Connexion réussie. Cet appareil est maintenant associé à votre compte.</string>
