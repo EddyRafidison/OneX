@@ -70,9 +70,10 @@ public class LegalActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                if (isFinishing() || isDestroyed() || web == null || view != web) return;
                 pageLoaded = true;
-                progress.setVisibility(View.GONE);
-                web.post(LegalActivity.this::updateConfirmButton);
+                if (progress != null) progress.setVisibility(View.GONE);
+                view.post(LegalActivity.this::updateConfirmButton);
             }
         });
         web.setOnScrollChangeListener((view, scrollX, scrollY, oldScrollX, oldScrollY) -> updateConfirmButton());
@@ -101,6 +102,7 @@ public class LegalActivity extends AppCompatActivity {
             try {
                 ApiClient.LegalDocument result = ApiClient.getLegalDocument(path, documentLanguage);
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || web == null) return;
                     documentVersion = result.version;
                     web.loadDataWithBaseURL(
                             BuildConfig.ONEX_API_BASE_URL,
@@ -112,9 +114,10 @@ public class LegalActivity extends AppCompatActivity {
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
-                    progress.setVisibility(View.GONE);
+                    if (isFinishing() || isDestroyed() || web == null) return;
+                    if (progress != null) progress.setVisibility(View.GONE);
                     pageLoaded = false;
-                    confirmButton.setEnabled(false);
+                    if (confirmButton != null) confirmButton.setEnabled(false);
                     showError(getString(R.string.legal_load_failed));
                 });
             }
@@ -128,7 +131,8 @@ public class LegalActivity extends AppCompatActivity {
     }
 
     private void confirmReadDocument() {
-        if (!pageLoaded || web.canScrollVertically(1) || !documentVersion.matches("[a-f0-9]{64}")) {
+        if (web == null || !pageLoaded || web.canScrollVertically(1)
+                || !documentVersion.matches("[a-f0-9]{64}")) {
             showError(getString(R.string.legal_scroll_to_end));
             return;
         }
@@ -141,16 +145,23 @@ public class LegalActivity extends AppCompatActivity {
     }
 
     private void showError(String message) {
-        Snackbar.make(root, message, Snackbar.LENGTH_LONG).show();
+        if (root != null && !isFinishing() && !isDestroyed()) {
+            Snackbar.make(root, message, Snackbar.LENGTH_LONG).show();
+        }
     }
 
     @Override
     protected void onDestroy() {
         if (web != null) {
-            web.stopLoading();
-            web.loadUrl("about:blank");
-            web.destroy();
-            web = null;
+            try {
+                web.stopLoading();
+                web.loadUrl("about:blank");
+                web.destroy();
+            } catch (RuntimeException ignored) {
+                // The WebView may already be shutting down with the Activity.
+            } finally {
+                web = null;
+            }
         }
         super.onDestroy();
     }

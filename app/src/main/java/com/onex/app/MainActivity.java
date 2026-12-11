@@ -144,7 +144,7 @@ public class MainActivity extends AppCompatActivity {
                         .put("device_public_key", deviceAuth.getPublicKeyBase64());
                 JSONObject challenge = ApiClient.post("/app/device/challenge", challengePayload);
                 if (!"device challenge created".equals(challenge.optString("auth"))) {
-                    runOnUiThread(() -> {
+                    runOnUiThreadSafely(() -> {
                         setBusy(false);
                         showApiError(challenge, false);
                     });
@@ -155,14 +155,14 @@ public class MainActivity extends AppCompatActivity {
                 String challengeMessage = challenge.optString("challenge_message", "");
                 boolean seedRequired = challenge.optBoolean("seed_required", false);
                 if (challengeId.isEmpty() || challengeMessage.isEmpty()) {
-                    runOnUiThread(() -> {
+                    runOnUiThreadSafely(() -> {
                         setBusy(false);
                         showMessage(getString(R.string.network_error));
                     });
                     return;
                 }
 
-                runOnUiThread(() -> {
+                runOnUiThreadSafely(() -> {
                     if (seedRequired) {
                         setBusy(false);
                         promptForSeed(seed -> completeSignIn(username, password, seed,
@@ -172,7 +172,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> {
+                runOnUiThreadSafely(() -> {
                     setBusy(false);
                     showMessage(error instanceof IllegalArgumentException
                             ? error.getMessage() : getString(R.string.network_error));
@@ -184,6 +184,7 @@ public class MainActivity extends AppCompatActivity {
     private interface SeedCallback { void onSeed(String seed); }
 
     private void promptForSeed(SeedCallback callback) {
+        if (!isActivityAvailable()) return;
         TextInputLayout wrapper = new TextInputLayout(this);
         wrapper.setHint(getString(R.string.recovery_seed_label));
         wrapper.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
@@ -218,11 +219,14 @@ public class MainActivity extends AppCompatActivity {
                     callback.onSeed(seed);
                 }));
         dialog.show();
-        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+        }
     }
 
     private void completeSignIn(String username, String password, String seed,
                                 OneXDeviceAuth deviceAuth, String challengeId, String challengeMessage) {
+        if (!isActivityAvailable()) return;
         setBusy(true);
         io.execute(() -> {
             try {
@@ -242,7 +246,7 @@ public class MainActivity extends AppCompatActivity {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putString(PREF_LAST_USERNAME, username).apply();
                     boolean changeRequired = response.optBoolean("password_change_required", false);
-                    runOnUiThread(() -> {
+                    runOnUiThreadSafely(() -> {
                         setBusy(false);
                         if (changeRequired) {
                             showMessage(getString(R.string.password_change_required));
@@ -252,7 +256,7 @@ public class MainActivity extends AppCompatActivity {
                         }
                     });
                 } else {
-                    runOnUiThread(() -> {
+                    runOnUiThreadSafely(() -> {
                         setBusy(false);
                         if (response.optBoolean("device_registration_required", false)) {
                             showMessage(getString(R.string.new_device_seed_required));
@@ -264,7 +268,7 @@ public class MainActivity extends AppCompatActivity {
                     });
                 }
             } catch (Exception error) {
-                runOnUiThread(() -> {
+                runOnUiThreadSafely(() -> {
                     setBusy(false);
                     showMessage(getString(R.string.network_error));
                 });
@@ -274,6 +278,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void promptForNewPassword(String username, String temporaryPassword, String token,
                                       OneXDeviceAuth deviceAuth) {
+        if (!isActivityAvailable()) return;
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         int horizontal = (int) (20 * getResources().getDisplayMetrics().density);
@@ -322,11 +327,14 @@ public class MainActivity extends AppCompatActivity {
                     changePassword(username, temporaryPassword, next, token, deviceAuth);
                 }));
         dialog.show();
-        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+        }
     }
 
     private void changePassword(String username, String oldPassword, String newPassword,
                                 String token, OneXDeviceAuth deviceAuth) {
+        if (!isActivityAvailable()) return;
         setBusy(true);
         io.execute(() -> {
             try {
@@ -338,7 +346,7 @@ public class MainActivity extends AppCompatActivity {
                         .put("tkn", token);
                 JSONObject response = ApiClient.postProtected(path, payload, deviceAuth, token);
                 String auth = response.optString("auth", "");
-                runOnUiThread(() -> {
+                runOnUiThreadSafely(() -> {
                     setBusy(false);
                     if ("updated".equals(auth) || "changed".equals(auth) || "ok".equals(auth)) {
                         deviceAuth.clearSessionToken();
@@ -352,7 +360,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> {
+                runOnUiThreadSafely(() -> {
                     setBusy(false);
                     showMessage(getString(R.string.network_error));
                 });
@@ -361,13 +369,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void showMessage(String message) {
-        if (root == null) return;
+        if (!isActivityAvailable() || root == null) return;
         Snackbar snackbar = Snackbar.make(root, message, Snackbar.LENGTH_LONG);
         snackbar.setActionTextColor(ContextCompat.getColor(this, R.color.onex_secondary));
         snackbar.show();
     }
 
     public void showApiError(JSONObject response, boolean registration) {
+        if (!isActivityAvailable() || response == null) return;
         String key = response.optString("auth", response.optString("auths", response.optString("msg", "")));
         String message;
         switch (key) {
@@ -546,14 +555,27 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void openLegal(String document) {
+        if (!isActivityAvailable()) return;
         android.content.Intent intent = new android.content.Intent(this, LegalActivity.class);
         intent.putExtra(LegalActivity.EXTRA_DOCUMENT, document);
         startActivity(intent);
     }
 
+    private boolean isActivityAvailable() {
+        return !isFinishing() && !isDestroyed();
+    }
+
+    /** Post async completions only while this Activity can safely update its views/dialogs. */
+    private void runOnUiThreadSafely(Runnable action) {
+        if (action == null || !isActivityAvailable()) return;
+        super.runOnUiThread(() -> {
+            if (isActivityAvailable()) action.run();
+        });
+    }
+
     @Override
     protected void onDestroy() {
+        io.shutdownNow();
         super.onDestroy();
-        io.shutdown();
     }
 }

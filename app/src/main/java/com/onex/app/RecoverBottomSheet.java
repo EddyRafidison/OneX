@@ -1,5 +1,6 @@
 package com.onex.app;
 
+import android.app.Activity;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -64,6 +65,8 @@ public class RecoverBottomSheet extends DialogFragment {
             return;
         }
 
+        final Activity hostActivity = getActivity();
+        if (hostActivity == null || hostActivity.isFinishing() || hostActivity.isDestroyed()) return;
         setRecoveryBusy(true);
         new Thread(() -> {
             JSONObject response;
@@ -76,19 +79,24 @@ public class RecoverBottomSheet extends DialogFragment {
                 try { response.put("auth", "error"); } catch (Exception ignored) { }
             }
             JSONObject result = response;
-            if (!isAdded() || getActivity() == null) return;
-            requireActivity().runOnUiThread(() -> {
-                if (!isAdded() || getActivity() == null) return;
+            hostActivity.runOnUiThread(() -> {
+                Activity currentActivity = getActivity();
+                if (!isAdded() || currentActivity == null
+                        || currentActivity.isFinishing() || currentActivity.isDestroyed()) return;
                 setRecoveryBusy(false);
                 if ("recovery email sent".equals(result.optString("auth"))) {
                     String maskedEmail = result.optString("masked_email", "").trim();
                     String successMessage = maskedEmail.isEmpty()
                             ? getString(R.string.recovery_success)
                             : getString(R.string.recovery_success_to, maskedEmail);
-                    ((MainActivity) requireActivity()).showMessage(successMessage);
+                    if (currentActivity instanceof MainActivity) {
+                        ((MainActivity) currentActivity).showMessage(successMessage);
+                    }
                     dismissAllowingStateLoss();
                 } else {
-                    ((MainActivity) requireActivity()).showApiError(result, false);
+                    if (currentActivity instanceof MainActivity) {
+                        ((MainActivity) currentActivity).showApiError(result, false);
+                    }
                 }
             });
         }).start();

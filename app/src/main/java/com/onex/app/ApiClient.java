@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -68,7 +69,7 @@ public final class ApiClient {
         if (base.isEmpty() || base.contains("YOUR-ONEX-DOMAIN")
                 || base.contains("VOTRE-DOMAINE-ONEX")) return false;
         try {
-            URL url = new URL(base);
+            URL url = URI.create(base).toURL();
             return "https".equalsIgnoreCase(url.getProtocol())
                     && url.getHost() != null && !url.getHost().trim().isEmpty()
                     && (url.getPath().isEmpty() || "/".equals(url.getPath()))
@@ -105,7 +106,7 @@ public final class ApiClient {
         if (path == null || !path.matches(expectedPathPattern)) {
             throw new IllegalArgumentException("Unsupported OneX legal document path.");
         }
-        URL url = new URL(normalizedBaseUrl() + path);
+        URL url = URI.create(normalizedBaseUrl() + path).toURL();
         if (!"https".equalsIgnoreCase(url.getProtocol())) {
             throw new SecurityException("OneX legal documents require HTTPS.");
         }
@@ -157,7 +158,7 @@ public final class ApiClient {
         if (path == null || !path.startsWith("/") || path.startsWith("//") || path.contains("\\") || path.contains("..")) {
             throw new IllegalArgumentException("Invalid OneX API path.");
         }
-        URL url = new URL(normalizedBaseUrl() + path);
+        URL url = URI.create(normalizedBaseUrl() + path).toURL();
         if (!"https".equalsIgnoreCase(url.getProtocol())) {
             throw new SecurityException("OneX API requires HTTPS.");
         }
