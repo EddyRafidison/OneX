@@ -1,0 +1,277 @@
+package com.onex.app;
+
+import android.app.Application;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+
+import androidx.annotation.NonNull;
+import androidx.lifecycle.AndroidViewModel;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
+import com.onex.security.OneXDeviceAuth;
+
+import org.json.JSONObject;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Keeps the device-bound sign-in flow alive across HomeActivity configuration changes. */
+public final class SignInViewModel extends AndroidViewModel {
+    public enum Status {
+        IDLE,
+        REQUESTING_CHALLENGE,
+        WAITING_FOR_SEED,
+        SIGNING_IN,
+        PASSWORD_CHANGE_REQUIRED,
+        PASSWORD_CHANGE_RUNNING,
+        PASSWORD_CHANGE_FAILED,
+        PASSWORD_CHANGED,
+        SUCCESS,
+        FAILED
+    }
+
+    public static final class UiState {
+        public final Status status;
+        public final int progress;
+        public final JSONObject response;
+        public final int messageRes;
+
+        UiState(Status status, int progress, JSONObject response, int messageRes) {
+            this.status = status;
+            this.progress = progress;
+            this.response = response;
+            this.messageRes = messageRes;
+        }
+    }
+
+    private static final int AUTH_REQUEST_TIMEOUT_MS = 120_000;
+    private static final String PREFS = "onex_app_preferences";
+    private static final String PREF_LAST_USERNAME = "last_username";
+
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final MutableLiveData<UiState> state = new MutableLiveData<>(
+            new UiState(Status.IDLE, 10, null, 0));
+
+    private volatile boolean cancelled;
+    private volatile boolean seedSubmitted;
+    private volatile boolean passwordChangeInProgress;
+    private boolean started;
+    private String username = "";
+    private String password = "";
+    private String challengeId = "";
+    private String challengeMessage = "";
+    private String sessionToken = "";
+    private long authenticationNetworkElapsedMs;
+    private OneXDeviceAuth deviceAuth;
+
+    public SignInViewModel(@NonNull Application application) {
+        super(application);
+    }
+
+    public LiveData<UiState> getState() {
+        return state;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public synchronized void start(OneXApp.PendingSignIn credentials) {
+        if (started) return;
+        started = true;
+        if (credentials == null || credentials.username == null || credentials.password == null
+                || credentials.username.trim().isEmpty() || credentials.password.isEmpty()) {
+            publish(new UiState(Status.FAILED, 10, null, R.string.network_error));
+            return;
+        }
+        username = credentials.username;
+        password = credentials.password;
+        publish(new UiState(Status.REQUESTING_CHALLENGE, 10, null, 0));
+        executor.execute(this::requestDeviceChallenge);
+    }
+
+    private void requestDeviceChallenge() {
+        if (cancelled) return;
+        try {
+            deviceAuth = new OneXDeviceAuth(getApplication(), username);
+            JSONObject payload = new JSONObject()
+                    .put("user", username)
+                    .put("device_id", deviceAuth.getDeviceId())
+                    .put("device_public_key", deviceAuth.getPublicKeyBase64());
+            JSONObject challenge = postAuthenticationRequest("/app/device/challenge", payload);
+            if (!"device challenge created".equals(challenge.optString("auth"))) {
+                fail(challenge, 0);
+                return;
+            }
+
+            challengeId = challenge.optString("challenge_id", "");
+            challengeMessage = challenge.optString("challenge_message", "");
+            if (challengeId.isEmpty() || challengeMessage.isEmpty()) {
+                fail(null, R.string.network_error);
+                return;
+            }
+
+            boolean seedRequired = challenge.optBoolean("seed_required", false);
+            if (seedRequired) {
+                publish(new UiState(Status.WAITING_FOR_SEED, 45, null, 0));
+            } else {
+                performSignIn("");
+            }
+        } catch (ApiClient.NetworkUnavailableException error) {
+            fail(null, R.string.internet_unavailable);
+        } catch (Exception error) {
+            fail(null, R.string.network_error);
+        }
+    }
+
+    public synchronized void submitSeed(String seed) {
+        if (cancelled || seedSubmitted || seed == null || seed.length() < 10 || seed.length() > 50) return;
+        seedSubmitted = true;
+        publish(new UiState(Status.SIGNING_IN, 75, null, 0));
+        executor.execute(() -> performSignIn(seed));
+    }
+
+    public boolean isSeedSubmissionInProgress() {
+        return seedSubmitted;
+    }
+
+    private void performSignIn(String seed) {
+        if (cancelled) return;
+        publish(new UiState(Status.SIGNING_IN, 75, null, 0));
+        try {
+            String signature = deviceAuth.signChallenge(challengeMessage);
+            JSONObject payload = new JSONObject()
+                    .put("user", username)
+                    .put("pswd", password)
+                    .put("seed", seed)
+                    .put("device_id", deviceAuth.getDeviceId())
+                    .put("device_challenge_id", challengeId)
+                    .put("device_signature", signature);
+            JSONObject response = postAuthenticationRequest("/app/signin", payload);
+            if (response.optInt("msg", 0) != 1) {
+                fail(response, 0);
+                return;
+            }
+
+            sessionToken = response.optString("tkn", "");
+            if (sessionToken.isEmpty()) {
+                fail(null, R.string.network_error);
+                return;
+            }
+            deviceAuth.saveSessionToken(sessionToken);
+            getApplication().getSharedPreferences(PREFS, Application.MODE_PRIVATE)
+                    .edit().putString(PREF_LAST_USERNAME, username).apply();
+
+            if (response.optBoolean("password_change_required", false)) {
+                publish(new UiState(Status.PASSWORD_CHANGE_REQUIRED, 100, response, 0));
+            } else {
+                password = "";
+                publish(new UiState(Status.SUCCESS, 100, response, 0));
+            }
+        } catch (ApiClient.NetworkUnavailableException error) {
+            fail(null, R.string.internet_unavailable);
+        } catch (Exception error) {
+            fail(null, R.string.network_error);
+        }
+    }
+
+    public synchronized void changePassword(String newPassword) {
+        if (cancelled || passwordChangeInProgress || deviceAuth == null
+                || sessionToken.isEmpty() || password.isEmpty()) return;
+        passwordChangeInProgress = true;
+        publish(new UiState(Status.PASSWORD_CHANGE_RUNNING, 100, null, 0));
+        executor.execute(() -> {
+            try {
+                JSONObject payload = new JSONObject()
+                        .put("user", username)
+                        .put("pswd1", password)
+                        .put("pswd2", newPassword)
+                        .put("tkn", sessionToken);
+                JSONObject response = ApiClient.postProtectedWithTimeout(
+                        "/app/modify-pin-or-password", payload, deviceAuth, sessionToken,
+                        AUTH_REQUEST_TIMEOUT_MS);
+                String auth = response.optString("auth", "");
+                if ("updated".equals(auth) || "changed".equals(auth) || "ok".equals(auth)) {
+                    deviceAuth.clearSessionToken();
+                    sessionToken = "";
+                    password = "";
+                    passwordChangeInProgress = false;
+                    publish(new UiState(Status.PASSWORD_CHANGED, 100, response,
+                            R.string.password_changed));
+                } else {
+                    passwordChangeInProgress = false;
+                    publish(new UiState(Status.PASSWORD_CHANGE_FAILED, 100, response, 0));
+                }
+            } catch (ApiClient.NetworkUnavailableException error) {
+                passwordChangeInProgress = false;
+                publish(new UiState(Status.PASSWORD_CHANGE_FAILED, 100, null,
+                        R.string.internet_unavailable));
+            } catch (Exception error) {
+                passwordChangeInProgress = false;
+                publish(new UiState(Status.PASSWORD_CHANGE_FAILED, 100, null,
+                        R.string.network_error));
+            }
+        });
+    }
+
+    /** Shares one 120-second server-wait budget across the challenge and sign-in calls. */
+    private JSONObject postAuthenticationRequest(String path, JSONObject payload) throws Exception {
+        long remaining = AUTH_REQUEST_TIMEOUT_MS - authenticationNetworkElapsedMs;
+        if (remaining < 1000L) {
+            throw new java.net.SocketTimeoutException("OneX sign-in exceeded its two-minute response budget.");
+        }
+        long requestStartedAt = SystemClock.elapsedRealtime();
+        try {
+            return ApiClient.postWithTimeout(path, payload, (int) remaining);
+        } finally {
+            authenticationNetworkElapsedMs += Math.max(
+                    0L, SystemClock.elapsedRealtime() - requestStartedAt);
+        }
+    }
+
+    private void fail(JSONObject response, int messageRes) {
+        if (cancelled) return;
+        password = "";
+        if (!sessionToken.isEmpty() && deviceAuth != null) {
+            deviceAuth.clearSessionToken();
+        }
+        sessionToken = "";
+        publish(new UiState(Status.FAILED, 10, response, messageRes));
+    }
+
+    private void publish(UiState next) {
+        if (cancelled) return;
+        mainHandler.post(() -> {
+            if (!cancelled) state.setValue(next);
+        });
+    }
+
+    public void abandonPasswordChange() {
+        if (deviceAuth != null) deviceAuth.clearSessionToken();
+        password = "";
+        sessionToken = "";
+        passwordChangeInProgress = false;
+    }
+
+    public void cancel() {
+        cancelled = true;
+        executor.shutdownNow();
+        password = "";
+        sessionToken = "";
+        passwordChangeInProgress = false;
+    }
+
+    @Override
+    protected void onCleared() {
+        cancelled = true;
+        executor.shutdownNow();
+        password = "";
+        sessionToken = "";
+        passwordChangeInProgress = false;
+        mainHandler.removeCallbacksAndMessages(null);
+        super.onCleared();
+    }
+}

@@ -877,7 +877,12 @@ public class RegisterBottomSheet extends DialogFragment {
             return;
         }
         if (!ApiClient.hasValidatedInternet(requireContext())) {
-            showMessage(getString(R.string.network_error));
+            Activity host = getActivity();
+            if (host instanceof MainActivity) {
+                ((MainActivity) host).showNetworkUnavailable();
+            } else {
+                showMessage(getString(R.string.internet_unavailable));
+            }
             return;
         }
 
@@ -924,6 +929,7 @@ public class RegisterBottomSheet extends DialogFragment {
                 } catch (Exception error) {
                     response = new JSONObject();
                     try {
+                        response.put("auth", ApiClient.isNetworkUnavailable(error) ? "no_internet" : "error");
                         response.put("msg", error.getMessage() == null ? "error" : error.getMessage());
                     } catch (Exception ignored) { }
                 }

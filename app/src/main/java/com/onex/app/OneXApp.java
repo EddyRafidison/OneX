@@ -12,6 +12,39 @@ import androidx.appcompat.app.AppCompatDelegate;
  * SplashActivity also paints its app-owned splash from the same saved choice.
  */
 public class OneXApp extends Application {
+    private static final Object PENDING_SIGN_IN_LOCK = new Object();
+    private static PendingSignIn pendingSignIn;
+
+    /** Credentials are held in memory only while the login flow moves to HomeActivity. */
+    public static final class PendingSignIn {
+        public final String username;
+        public final String password;
+
+        private PendingSignIn(String username, String password) {
+            this.username = username;
+            this.password = password;
+        }
+    }
+
+    public static void setPendingSignIn(String username, String password) {
+        synchronized (PENDING_SIGN_IN_LOCK) {
+            pendingSignIn = new PendingSignIn(username, password);
+        }
+    }
+
+    public static PendingSignIn consumePendingSignIn() {
+        synchronized (PENDING_SIGN_IN_LOCK) {
+            PendingSignIn value = pendingSignIn;
+            pendingSignIn = null;
+            return value;
+        }
+    }
+
+    public static void clearPendingSignIn() {
+        synchronized (PENDING_SIGN_IN_LOCK) {
+            pendingSignIn = null;
+        }
+    }
     // Mêmes valeurs que dans MainActivity
     static final String PREFS = "onex_app_preferences";
     static final String PREF_NIGHT_MODE = "night_mode";
@@ -19,6 +52,7 @@ public class OneXApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        ApiClient.initialize(getApplicationContext());
         int mode = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getInt(PREF_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
         applyNightMode(this, mode);

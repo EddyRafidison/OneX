@@ -1,4 +1,5 @@
 <resources>
+    <color name="onex_error">#FDA29B</color>
     <color name="onex_primary">#8DB4FF</color>
     <color name="onex_primary_dark">#B5CCFF</color>
     <color name="onex_secondary">#65D8C2</color>

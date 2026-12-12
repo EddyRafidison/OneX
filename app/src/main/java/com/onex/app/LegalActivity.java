@@ -26,6 +26,7 @@ public class LegalActivity extends AppCompatActivity {
     private MaterialButton confirmButton;
     private ProgressBar progress;
     private View root;
+    private NetworkStatusMonitor networkStatusMonitor;
     private boolean pageLoaded;
     private String documentType;
     private String documentVersion = "";
@@ -37,6 +38,7 @@ public class LegalActivity extends AppCompatActivity {
         setContentView(R.layout.activity_legal);
 
         root = findViewById(R.id.legalRoot);
+        networkStatusMonitor = new NetworkStatusMonitor(this, root);
         String requestedDocument = getIntent().getStringExtra(EXTRA_DOCUMENT);
         if (!"terms".equals(requestedDocument) && !"privacy".equals(requestedDocument)) {
             finish();
@@ -82,6 +84,24 @@ public class LegalActivity extends AppCompatActivity {
         loadDocument();
     }
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (networkStatusMonitor != null) networkStatusMonitor.start();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
+    }
+
+    @Override
+    protected void onStop() {
+        if (networkStatusMonitor != null) networkStatusMonitor.stop();
+        super.onStop();
+    }
+
     private String resolveLegalLanguage() {
         String language = AppCompatDelegate.getApplicationLocales().isEmpty()
                 ? java.util.Locale.getDefault().getLanguage()
@@ -118,7 +138,11 @@ public class LegalActivity extends AppCompatActivity {
                     if (progress != null) progress.setVisibility(View.GONE);
                     pageLoaded = false;
                     if (confirmButton != null) confirmButton.setEnabled(false);
-                    showError(getString(R.string.legal_load_failed));
+                    if (ApiClient.isNetworkUnavailable(error)) {
+                        if (networkStatusMonitor != null) networkStatusMonitor.refresh();
+                    } else {
+                        showError(getString(R.string.legal_load_failed));
+                    }
                 });
             }
         }, "onex-legal-loader").start();
@@ -152,6 +176,7 @@ public class LegalActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (networkStatusMonitor != null) networkStatusMonitor.stop();
         if (web != null) {
             try {
                 web.stopLoading();

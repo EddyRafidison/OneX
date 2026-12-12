@@ -39,7 +39,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Public OneX HTTPS origin
+        // Use your public OneX HTTPS origin (no trailing slash).
         buildConfigField(
             "String",
             "ONEX_API_BASE_URL",
@@ -80,6 +80,9 @@ dependencies {
     implementation(libs.androidx.navigation.fragment)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.navigation.ui)
+    implementation(libs.androidx.drawerlayout)
+    implementation(libs.play.app.update)
+    implementation(libs.zxing.core)
 }
 
 // Explicit verification entry point: run ./gradlew :app:checkDeprecatedApiUsage

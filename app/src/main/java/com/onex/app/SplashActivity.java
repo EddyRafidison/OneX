@@ -19,6 +19,9 @@ import androidx.core.os.LocaleListCompat;
 import androidx.core.splashscreen.SplashScreen;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.play.core.appupdate.AppUpdateManager;
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
+import com.google.android.play.core.install.model.UpdateAvailability;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -34,11 +37,17 @@ public final class SplashActivity extends AppCompatActivity {
     private static final String PREF_LANGUAGE = "language";
     private static final String PREF_NIGHT_MODE = "night_mode";
     private static final long MIN_SPLASH_DURATION_MS = 650L;
+    private static final long PLAY_UPDATE_CHECK_TIMEOUT_MS = 8_000L;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService integrityExecutor = Executors.newSingleThreadExecutor();
     private long splashStartedAt;
     private boolean navigationHandled;
+    private boolean integrityCheckCompleted;
+    private boolean deviceContinuationApproved;
+    private boolean playUpdateCheckCompleted;
+    private boolean playUpdateAvailable;
+    private Runnable playUpdateTimeout;
     private TextView statusView;
     private ProgressBar progressView;
 
@@ -59,12 +68,58 @@ public final class SplashActivity extends AppCompatActivity {
         progressView = findViewById(R.id.splashProgress);
         statusView.setText(R.string.splash_status_checking);
 
+        beginPlayStoreUpdateCheck();
         integrityExecutor.execute(() -> {
             DeviceIntegrityChecker.Result result = DeviceIntegrityChecker.inspect();
             long elapsed = SystemClock.elapsedRealtime() - splashStartedAt;
             long delay = Math.max(0L, MIN_SPLASH_DURATION_MS - elapsed);
             mainHandler.postDelayed(() -> handleIntegrityResult(result), delay);
         });
+    }
+
+    /**
+     * Checks Play availability during startup. Failures are deliberately silent: debug APKs,
+     * sideloaded installs and apps not yet published to Play commonly cannot use this API.
+     * The login screen opens only after this check completes or its bounded timeout expires.
+     */
+    private void beginPlayStoreUpdateCheck() {
+        if (!ApiClient.hasValidatedInternet(this)) {
+            completePlayStoreUpdateCheck(false);
+            return;
+        }
+
+        playUpdateTimeout = () -> completePlayStoreUpdateCheck(false);
+        mainHandler.postDelayed(playUpdateTimeout, PLAY_UPDATE_CHECK_TIMEOUT_MS);
+
+        try {
+            AppUpdateManager updateManager = AppUpdateManagerFactory.create(getApplicationContext());
+            updateManager.getAppUpdateInfo()
+                    .addOnSuccessListener(info -> {
+                        boolean available = info.updateAvailability()
+                                == UpdateAvailability.UPDATE_AVAILABLE;
+                        completePlayStoreUpdateCheck(available);
+                    })
+                    .addOnFailureListener(error -> completePlayStoreUpdateCheck(false));
+        } catch (RuntimeException unavailable) {
+            completePlayStoreUpdateCheck(false);
+        }
+    }
+
+    private void completePlayStoreUpdateCheck(boolean available) {
+        if (playUpdateCheckCompleted || isFinishing() || isDestroyed() || navigationHandled) return;
+        playUpdateCheckCompleted = true;
+        if (playUpdateTimeout != null) {
+            mainHandler.removeCallbacks(playUpdateTimeout);
+            playUpdateTimeout = null;
+        }
+        playUpdateAvailable = available;
+        maybeOpenLogin();
+    }
+
+    private void maybeOpenLogin() {
+        if (!integrityCheckCompleted || !deviceContinuationApproved || !playUpdateCheckCompleted
+                || navigationHandled || isFinishing() || isDestroyed()) return;
+        openLogin();
     }
 
     private void applyStoredThemeToSplash(SharedPreferences preferences) {
@@ -106,13 +161,15 @@ public final class SplashActivity extends AppCompatActivity {
     private void handleIntegrityResult(DeviceIntegrityChecker.Result result) {
         if (isFinishing() || isDestroyed() || navigationHandled) return;
 
+        integrityCheckCompleted = true;
         if (result.isCompromised()) {
             if (statusView != null) statusView.setText(R.string.splash_status_warning);
             if (progressView != null) progressView.setVisibility(View.GONE);
             showDeviceRiskDialog(result.getSignals());
         } else {
             if (statusView != null) statusView.setText(R.string.splash_status_ready);
-            openLogin();
+            deviceContinuationApproved = true;
+            maybeOpenLogin();
         }
     }
 
@@ -127,7 +184,10 @@ public final class SplashActivity extends AppCompatActivity {
         androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.device_security_warning_title)
                 .setMessage(message.toString())
-                .setPositiveButton(R.string.device_security_continue, (d, which) -> openLogin())
+                .setPositiveButton(R.string.device_security_continue, (d, which) -> {
+                    deviceContinuationApproved = true;
+                    maybeOpenLogin();
+                })
                 .setNegativeButton(R.string.device_security_exit, (d, which) -> exitApplication())
                 .setCancelable(false)
                 .create();
@@ -138,7 +198,11 @@ public final class SplashActivity extends AppCompatActivity {
     private void openLogin() {
         if (navigationHandled || isFinishing() || isDestroyed()) return;
         navigationHandled = true;
-        startActivity(new Intent(this, MainActivity.class));
+        Intent intent = new Intent(this, MainActivity.class);
+        if (playUpdateAvailable) {
+            intent.putExtra(MainActivity.EXTRA_PLAY_UPDATE_AVAILABLE, true);
+        }
+        startActivity(intent);
         finish();
     }
 
@@ -150,6 +214,7 @@ public final class SplashActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         mainHandler.removeCallbacksAndMessages(null);
+        playUpdateTimeout = null;
         integrityExecutor.shutdownNow();
         super.onDestroy();
     }

@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
         <package android:name="com.google.android.gm" />
+        <package android:name="com.android.vending" />
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -19,6 +20,11 @@
         <activity
             android:name=".LegalActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".HomeActivity"
+            android:exported="false"
+            android:theme="@style/Theme.OneX" />
 
         <activity
             android:name=".MainActivity"

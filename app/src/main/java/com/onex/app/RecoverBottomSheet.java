@@ -61,7 +61,12 @@ public class RecoverBottomSheet extends DialogFragment {
             return;
         }
         if (!ApiClient.hasValidatedInternet(requireContext())) {
-            showMessage(getString(R.string.network_error));
+            Activity host = getActivity();
+            if (host instanceof MainActivity) {
+                ((MainActivity) host).showNetworkUnavailable();
+            } else {
+                showMessage(getString(R.string.internet_unavailable));
+            }
             return;
         }
 
@@ -76,7 +81,9 @@ public class RecoverBottomSheet extends DialogFragment {
                         .put("seed", recoverySeed));
             } catch (Exception error) {
                 response = new JSONObject();
-                try { response.put("auth", "error"); } catch (Exception ignored) { }
+                try {
+                    response.put("auth", ApiClient.isNetworkUnavailable(error) ? "no_internet" : "error");
+                } catch (Exception ignored) { }
             }
             JSONObject result = response;
             hostActivity.runOnUiThread(() -> {

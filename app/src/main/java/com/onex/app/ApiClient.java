@@ -31,8 +31,36 @@ public final class ApiClient {
     private static final int MAX_LEGAL_DOCUMENT_BYTES = 2 * 1024 * 1024;
     private static final int MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024;
     private static final Pattern LEGAL_VERSION_PATTERN = Pattern.compile("^[a-f0-9]{64}$");
+    private static volatile Context applicationContext;
 
     private ApiClient() { }
+
+    /** Keeps only the process Application context for preflight checks before every HTTP request. */
+    static void initialize(Context context) {
+        applicationContext = context == null ? null : context.getApplicationContext();
+    }
+
+    public static final class NetworkUnavailableException extends IOException {
+        public NetworkUnavailableException() {
+            super("OneX requires a validated Internet connection.");
+        }
+    }
+
+    private static void requireValidatedInternet() throws NetworkUnavailableException {
+        Context context = applicationContext;
+        if (context == null || !hasValidatedInternet(context)) {
+            throw new NetworkUnavailableException();
+        }
+    }
+
+    public static boolean isNetworkUnavailable(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof NetworkUnavailableException) return true;
+            current = current.getCause();
+        }
+        return false;
+    }
 
     public static final class LegalDocument {
         public final String html;
@@ -84,10 +112,35 @@ public final class ApiClient {
         return post(path, body, null);
     }
 
+    /**
+     * Sends an authentication request with a bounded total connection/read wait.
+     * The connect and response-read timeouts are allocated from the same budget.
+     */
+    public static JSONObject postWithTimeout(String path, JSONObject body, int totalTimeoutMs) throws Exception {
+        if (totalTimeoutMs < 1000 || totalTimeoutMs > 120_000) {
+            throw new IllegalArgumentException("The OneX request timeout must be between 1 and 120 seconds.");
+        }
+        JSONObject safeBody = body == null ? new JSONObject() : body;
+        byte[] bytes = safeBody.toString().getBytes(StandardCharsets.UTF_8);
+        return postBytes(path, bytes, null, totalTimeoutMs);
+    }
+
     public static JSONObject postProtected(String path, JSONObject body, OneXDeviceAuth deviceAuth, String token) throws Exception {
         byte[] exactBody = body.toString().getBytes(StandardCharsets.UTF_8);
         Map<String, String> signedHeaders = deviceAuth.createRequestHeaders("POST", path, exactBody, token);
         return postBytes(path, exactBody, signedHeaders);
+    }
+
+    /** Sends a signed request with a maximum total wait of two minutes. */
+    public static JSONObject postProtectedWithTimeout(String path, JSONObject body,
+                                                      OneXDeviceAuth deviceAuth, String token,
+                                                      int totalTimeoutMs) throws Exception {
+        if (totalTimeoutMs < 1000 || totalTimeoutMs > 120_000) {
+            throw new IllegalArgumentException("The OneX request timeout must be between 1 and 120 seconds.");
+        }
+        byte[] exactBody = body.toString().getBytes(StandardCharsets.UTF_8);
+        Map<String, String> signedHeaders = deviceAuth.createRequestHeaders("POST", path, exactBody, token);
+        return postBytes(path, exactBody, signedHeaders, totalTimeoutMs);
     }
 
     public static JSONObject post(String path, JSONObject body, Map<String, String> headers) throws Exception {
@@ -98,6 +151,7 @@ public final class ApiClient {
 
     /** Fetches a legal page and its server-computed SHA-256 version header. */
     public static LegalDocument getLegalDocument(String path, String language) throws Exception {
+        requireValidatedInternet();
         if (!isConfigured()) throw new SecurityException("OneX HTTPS URL is not configured.");
         if (!"en".equals(language) && !"fr".equals(language)) {
             throw new IllegalArgumentException("Unsupported legal document language.");
@@ -150,11 +204,17 @@ public final class ApiClient {
     }
 
     private static JSONObject postBytes(String path, byte[] bytes, Map<String, String> headers) throws Exception {
+        return postBytes(path, bytes, headers, 0);
+    }
+
+    private static JSONObject postBytes(String path, byte[] bytes, Map<String, String> headers,
+                                        int totalTimeoutMs) throws Exception {
         if ("/app/signup".equals(path) && bytes.length > MAX_SIGNUP_BODY_BYTES) {
             throw new IllegalArgumentException("Registration payload is too large. Choose smaller front/back identity photos.");
         }
 
         if (!isConfigured()) throw new SecurityException("OneX HTTPS URL is not configured.");
+        requireValidatedInternet();
         if (path == null || !path.startsWith("/") || path.startsWith("//") || path.contains("\\") || path.contains("..")) {
             throw new IllegalArgumentException("Invalid OneX API path.");
         }
@@ -163,11 +223,16 @@ public final class ApiClient {
             throw new SecurityException("OneX API requires HTTPS.");
         }
 
+        long requestStartedAtNanos = totalTimeoutMs > 0 ? System.nanoTime() : 0L;
         HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
         connection.setRequestMethod("POST");
-        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        int connectTimeoutMs = totalTimeoutMs > 0
+                ? Math.min(CONNECT_TIMEOUT_MS, Math.max(1, totalTimeoutMs / 8))
+                : CONNECT_TIMEOUT_MS;
         int readTimeoutMs = ("/app/signup".equals(path) || "/app/recover-account".equals(path))
                 ? EMAIL_DELIVERY_READ_TIMEOUT_MS : READ_TIMEOUT_MS;
+        if (totalTimeoutMs > 0) readTimeoutMs = totalTimeoutMs;
+        connection.setConnectTimeout(connectTimeoutMs);
         connection.setReadTimeout(readTimeoutMs);
         connection.setDoOutput(true);
         connection.setInstanceFollowRedirects(false);
@@ -188,10 +253,29 @@ public final class ApiClient {
                 output.flush();
             }
 
+            if (totalTimeoutMs > 0) {
+                long elapsedMs = Math.max(0L,
+                        (System.nanoTime() - requestStartedAtNanos) / 1_000_000L);
+                long remainingMs = totalTimeoutMs - elapsedMs;
+                if (remainingMs < 1L) {
+                    throw new java.net.SocketTimeoutException("OneX authentication request timed out.");
+                }
+                connection.setReadTimeout((int) Math.min(Integer.MAX_VALUE, remainingMs));
+            }
+
             int status = connection.getResponseCode();
             InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-            String responseText = stream == null ? "" : new String(
-                    readFullyLimited(stream, MAX_JSON_RESPONSE_BYTES), StandardCharsets.UTF_8);
+            byte[] responseBytes;
+            if (stream == null) {
+                responseBytes = new byte[0];
+            } else if (totalTimeoutMs > 0) {
+                responseBytes = readFullyLimitedWithDeadline(
+                        connection, stream, MAX_JSON_RESPONSE_BYTES,
+                        requestStartedAtNanos, totalTimeoutMs);
+            } else {
+                responseBytes = readFullyLimited(stream, MAX_JSON_RESPONSE_BYTES);
+            }
+            String responseText = new String(responseBytes, StandardCharsets.UTF_8);
             JSONObject response;
             try {
                 response = TextUtils.isEmpty(responseText) ? new JSONObject() : new JSONObject(responseText);
@@ -211,6 +295,35 @@ public final class ApiClient {
         String base = BuildConfig.ONEX_API_BASE_URL == null ? "" : BuildConfig.ONEX_API_BASE_URL.trim();
         while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
         return base;
+    }
+
+    /** Reads a timed authentication response against one absolute request deadline. */
+    private static byte[] readFullyLimitedWithDeadline(HttpsURLConnection connection,
+                                                       InputStream input,
+                                                       int limit,
+                                                       long requestStartedAtNanos,
+                                                       int totalTimeoutMs) throws IOException {
+        try (InputStream stream = input; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            while (true) {
+                long elapsedMs = Math.max(0L,
+                        (System.nanoTime() - requestStartedAtNanos) / 1_000_000L);
+                long remainingMs = totalTimeoutMs - elapsedMs;
+                if (remainingMs < 1L) {
+                    throw new java.net.SocketTimeoutException("OneX authentication response timed out.");
+                }
+                connection.setReadTimeout((int) Math.min(Integer.MAX_VALUE, remainingMs));
+                int read = stream.read(buffer);
+                if (read == -1) break;
+                total += read;
+                if (total > limit) {
+                    throw new IOException("OneX API response exceeds the allowed size.");
+                }
+                output.write(buffer, 0, read);
+            }
+            return output.toByteArray();
+        }
     }
 
     private static byte[] readFullyLimited(InputStream input, int limit) throws IOException {

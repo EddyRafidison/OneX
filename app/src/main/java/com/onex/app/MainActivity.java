@@ -5,10 +5,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.method.LinkMovementMethod;
@@ -17,7 +15,6 @@ import android.text.TextPaint;
 import android.util.Patterns;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -30,14 +27,9 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
-import com.onex.security.OneXDeviceAuth;
 
 import org.json.JSONObject;
 
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     private static final String PREFS = "onex_app_preferences";
@@ -45,14 +37,15 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREF_NIGHT_MODE = "night_mode";
     private static final String PREF_LAST_USERNAME = "last_username";
     private static final String GMAIL_PACKAGE = "com.google.android.gm";
-
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    public static final String EXTRA_LOGIN_ERROR_RES = "onex.login.error.resource";
+    public static final String EXTRA_PREFILL_USERNAME = "onex.login.prefill.username";
+    public static final String EXTRA_PLAY_UPDATE_AVAILABLE = "onex.startup.play_update_available";
     private TextInputEditText etUsername;
     private TextInputEditText etPassword;
     private MaterialButton btnSignIn;
     private View root;
-    private View loginProgressOverlay;
-    private boolean busy;
+    private NetworkStatusMonitor networkStatusMonitor;
+    private boolean updateDialogShown;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -67,12 +60,15 @@ public class MainActivity extends AppCompatActivity {
         appVersion.setText(getString(R.string.app_version_format, BuildConfig.VERSION_NAME));
 
         root = findViewById(R.id.mainRoot);
+        networkStatusMonitor = new NetworkStatusMonitor(this, root);
         etUsername = findViewById(R.id.etUsername);
         etPassword = findViewById(R.id.etPassword);
         btnSignIn = findViewById(R.id.btnSignIn);
-        loginProgressOverlay = findViewById(R.id.loginProgressOverlay);
         String lastUsername = preferences.getString(PREF_LAST_USERNAME, "");
-        if (!lastUsername.isEmpty()) etUsername.setText(lastUsername);
+        String returnedUsername = getIntent().getStringExtra(EXTRA_PREFILL_USERNAME);
+        String initialUsername = returnedUsername == null || returnedUsername.trim().isEmpty()
+                ? lastUsername : returnedUsername;
+        if (!initialUsername.isEmpty()) etUsername.setText(initialUsername);
 
         TextView forgot = findViewById(R.id.tvForgotPassword);
         TextView create = findViewById(R.id.tvCreateAccount);
@@ -92,6 +88,102 @@ public class MainActivity extends AppCompatActivity {
         if (!ApiClient.isConfigured()) {
             showMessage(getString(R.string.server_not_configured));
         }
+        handleLoginReturn(getIntent());
+        handlePlayStoreUpdateIntent(getIntent());
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (networkStatusMonitor != null) networkStatusMonitor.start();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
+    }
+
+    @Override
+    protected void onStop() {
+        if (networkStatusMonitor != null) networkStatusMonitor.stop();
+        super.onStop();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleLoginReturn(intent);
+        handlePlayStoreUpdateIntent(intent);
+    }
+
+    private void handlePlayStoreUpdateIntent(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(EXTRA_PLAY_UPDATE_AVAILABLE, false)) return;
+        intent.removeExtra(EXTRA_PLAY_UPDATE_AVAILABLE);
+        if (updateDialogShown || root == null) return;
+        updateDialogShown = true;
+        root.post(() -> {
+            if (!isActivityAvailable()) return;
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.play_update_title)
+                    .setMessage(R.string.play_update_message)
+                    .setNegativeButton(R.string.play_update_ignore, (dialog, which) -> dialog.dismiss())
+                    .setPositiveButton(R.string.play_update_open_store,
+                            (dialog, which) -> openPlayStoreListing())
+                    .setCancelable(true)
+                    .show();
+        });
+    }
+
+    private void openPlayStoreListing() {
+        String appId = getPackageName();
+        Uri marketUri = Uri.parse("market://details?id=" + Uri.encode(appId));
+        Intent marketIntent = new Intent(Intent.ACTION_VIEW, marketUri);
+        marketIntent.setPackage("com.android.vending");
+        try {
+            startActivity(marketIntent);
+            return;
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            // Use the public Play Store URL when the Play Store app is unavailable.
+        }
+
+        Uri webUri = Uri.parse("https://play.google.com/store/apps/details?id=" + Uri.encode(appId));
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, webUri));
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            showMessage(getString(R.string.play_store_unavailable));
+        }
+    }
+
+    public void showNetworkUnavailable() {
+        if (networkStatusMonitor != null) {
+            networkStatusMonitor.refresh();
+        } else if (isActivityAvailable() && root != null) {
+            Snackbar.make(root, R.string.internet_unavailable, Snackbar.LENGTH_INDEFINITE)
+                    .show();
+        }
+    }
+
+    private void handleLoginReturn(Intent intent) {
+        if (intent == null) return;
+        String prefillUsername = intent.getStringExtra(EXTRA_PREFILL_USERNAME);
+        if (prefillUsername != null && !prefillUsername.trim().isEmpty() && etUsername != null) {
+            etUsername.setText(prefillUsername);
+        }
+        int messageRes = intent.getIntExtra(EXTRA_LOGIN_ERROR_RES, 0);
+        if (messageRes != 0) {
+            if (etPassword != null) etPassword.setText("");
+            if (messageRes == R.string.internet_unavailable) {
+                showNetworkUnavailable();
+            } else if (root != null) {
+                root.post(() -> {
+                    if (isActivityAvailable()) showMessage(getString(messageRes));
+                });
+            }
+            intent.removeExtra(EXTRA_LOGIN_ERROR_RES);
+        }
+        intent.removeExtra(EXTRA_PREFILL_USERNAME);
     }
 
     private boolean isDarkMode() {
@@ -118,7 +210,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void signIn() {
-        if (busy) return;
         final String username = textOf(etUsername).trim().toUpperCase(java.util.Locale.ROOT);
         final String password = textOf(etPassword);
         if (username.isEmpty() || password.isEmpty()) {
@@ -129,243 +220,19 @@ public class MainActivity extends AppCompatActivity {
             showMessage(getString(R.string.server_not_configured));
             return;
         }
-        if (!ApiClient.hasValidatedInternet(this)) {
+
+        // Do not wait for a network probe or server response before showing the home screen.
+        // Credentials remain in process memory only and are consumed by SignInViewModel.
+        OneXApp.setPendingSignIn(username, password);
+        btnSignIn.setEnabled(false);
+        try {
+            startActivity(new Intent(this, HomeActivity.class));
+            finish();
+        } catch (RuntimeException navigationError) {
+            OneXApp.clearPendingSignIn();
+            btnSignIn.setEnabled(true);
             showMessage(getString(R.string.network_error));
-            return;
         }
-
-        setBusy(true);
-        io.execute(() -> {
-            try {
-                OneXDeviceAuth deviceAuth = new OneXDeviceAuth(getApplicationContext(), username);
-                JSONObject challengePayload = new JSONObject()
-                        .put("user", username)
-                        .put("device_id", deviceAuth.getDeviceId())
-                        .put("device_public_key", deviceAuth.getPublicKeyBase64());
-                JSONObject challenge = ApiClient.post("/app/device/challenge", challengePayload);
-                if (!"device challenge created".equals(challenge.optString("auth"))) {
-                    runOnUiThreadSafely(() -> {
-                        setBusy(false);
-                        showApiError(challenge, false);
-                    });
-                    return;
-                }
-
-                String challengeId = challenge.optString("challenge_id", "");
-                String challengeMessage = challenge.optString("challenge_message", "");
-                boolean seedRequired = challenge.optBoolean("seed_required", false);
-                if (challengeId.isEmpty() || challengeMessage.isEmpty()) {
-                    runOnUiThreadSafely(() -> {
-                        setBusy(false);
-                        showMessage(getString(R.string.network_error));
-                    });
-                    return;
-                }
-
-                runOnUiThreadSafely(() -> {
-                    if (seedRequired) {
-                        setBusy(false);
-                        promptForSeed(seed -> completeSignIn(username, password, seed,
-                                deviceAuth, challengeId, challengeMessage));
-                    } else {
-                        completeSignIn(username, password, "", deviceAuth, challengeId, challengeMessage);
-                    }
-                });
-            } catch (Exception error) {
-                runOnUiThreadSafely(() -> {
-                    setBusy(false);
-                    showMessage(error instanceof IllegalArgumentException
-                            ? error.getMessage() : getString(R.string.network_error));
-                });
-            }
-        });
-    }
-
-    private interface SeedCallback { void onSeed(String seed); }
-
-    private void promptForSeed(SeedCallback callback) {
-        if (!isActivityAvailable()) return;
-        TextInputLayout wrapper = new TextInputLayout(this);
-        wrapper.setHint(getString(R.string.recovery_seed_label));
-        wrapper.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
-        TextInputEditText input = new TextInputEditText(wrapper.getContext());
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50)});
-        wrapper.addView(input);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        LinearLayout container = new LinearLayout(this);
-        container.setPadding(pad, pad, pad, 0);
-        container.addView(wrapper, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(getString(R.string.new_device_seed_required))
-                .setView(container)
-                .setNegativeButton(getString(R.string.cancel), null)
-                .setPositiveButton(getString(R.string.continue_label), null)
-                .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
-                    String seed = textOf(input);
-                    if (seed.trim().isEmpty()) {
-                        wrapper.setError(getString(R.string.required_field));
-                        return;
-                    }
-                    if (seed.length() < 10 || seed.length() > 50) {
-                        wrapper.setError(getString(R.string.invalid_seed_length));
-                        return;
-                    }
-                    dialog.dismiss();
-                    callback.onSeed(seed);
-                }));
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
-        }
-    }
-
-    private void completeSignIn(String username, String password, String seed,
-                                OneXDeviceAuth deviceAuth, String challengeId, String challengeMessage) {
-        if (!isActivityAvailable()) return;
-        setBusy(true);
-        io.execute(() -> {
-            try {
-                String signature = deviceAuth.signChallenge(challengeMessage);
-                JSONObject payload = new JSONObject()
-                        .put("user", username)
-                        .put("pswd", password)
-                        .put("seed", seed)
-                        .put("device_id", deviceAuth.getDeviceId())
-                        .put("device_challenge_id", challengeId)
-                        .put("device_signature", signature);
-                JSONObject response = ApiClient.post("/app/signin", payload);
-                if (response.optInt("msg", 0) == 1) {
-                    String token = response.optString("tkn", "");
-                    if (token.isEmpty()) throw new IllegalStateException("OneX did not return a session token.");
-                    deviceAuth.saveSessionToken(token);
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                            .putString(PREF_LAST_USERNAME, username).apply();
-                    boolean changeRequired = response.optBoolean("password_change_required", false);
-                    runOnUiThreadSafely(() -> {
-                        setBusy(false);
-                        if (changeRequired) {
-                            showMessage(getString(R.string.password_change_required));
-                            promptForNewPassword(username, password, token, deviceAuth);
-                        } else {
-                            showMessage(getString(R.string.login_success));
-                        }
-                    });
-                } else {
-                    runOnUiThreadSafely(() -> {
-                        setBusy(false);
-                        if (response.optBoolean("device_registration_required", false)) {
-                            showMessage(getString(R.string.new_device_seed_required));
-                        } else if (response.optBoolean("recovery_required", false)) {
-                            showMessage(getString(R.string.recovery_title));
-                        } else {
-                            showApiError(response, false);
-                        }
-                    });
-                }
-            } catch (Exception error) {
-                runOnUiThreadSafely(() -> {
-                    setBusy(false);
-                    showMessage(getString(R.string.network_error));
-                });
-            }
-        });
-    }
-
-    private void promptForNewPassword(String username, String temporaryPassword, String token,
-                                      OneXDeviceAuth deviceAuth) {
-        if (!isActivityAvailable()) return;
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        int horizontal = (int) (20 * getResources().getDisplayMetrics().density);
-        form.setPadding(horizontal, horizontal, horizontal, 0);
-
-        TextInputLayout newWrapper = new TextInputLayout(this);
-        newWrapper.setHint(getString(R.string.new_password));
-        newWrapper.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
-        TextInputEditText newPassword = new TextInputEditText(newWrapper.getContext());
-        newPassword.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        newPassword.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(16)});
-        newWrapper.addView(newPassword);
-        form.addView(newWrapper);
-
-        TextInputLayout confirmWrapper = new TextInputLayout(this);
-        confirmWrapper.setHint(getString(R.string.confirm_password));
-        confirmWrapper.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
-        TextInputEditText confirmPassword = new TextInputEditText(confirmWrapper.getContext());
-        confirmPassword.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        confirmPassword.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(16)});
-        confirmWrapper.addView(confirmPassword);
-        LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        second.topMargin = (int) (12 * getResources().getDisplayMetrics().density);
-        form.addView(confirmWrapper, second);
-
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(getString(R.string.password_change_required))
-                .setView(form)
-                .setNegativeButton(getString(R.string.cancel), null)
-                .setPositiveButton(getString(R.string.save_password), null)
-                .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
-                    String next = textOf(newPassword);
-                    String confirm = textOf(confirmPassword);
-                    if (next.length() < 8 || next.length() > 16) {
-                        newWrapper.setError(getString(R.string.invalid_password_length));
-                        return;
-                    }
-                    if (!next.equals(confirm) || next.equals(temporaryPassword)) {
-                        confirmWrapper.setError(getString(R.string.required_field));
-                        return;
-                    }
-                    dialog.dismiss();
-                    changePassword(username, temporaryPassword, next, token, deviceAuth);
-                }));
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
-        }
-    }
-
-    private void changePassword(String username, String oldPassword, String newPassword,
-                                String token, OneXDeviceAuth deviceAuth) {
-        if (!isActivityAvailable()) return;
-        setBusy(true);
-        io.execute(() -> {
-            try {
-                String path = "/app/modify-pin-or-password";
-                JSONObject payload = new JSONObject()
-                        .put("user", username)
-                        .put("pswd1", oldPassword)
-                        .put("pswd2", newPassword)
-                        .put("tkn", token);
-                JSONObject response = ApiClient.postProtected(path, payload, deviceAuth, token);
-                String auth = response.optString("auth", "");
-                runOnUiThreadSafely(() -> {
-                    setBusy(false);
-                    if ("updated".equals(auth) || "changed".equals(auth) || "ok".equals(auth)) {
-                        deviceAuth.clearSessionToken();
-                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                                .putString(PREF_LAST_USERNAME, username).apply();
-                        etUsername.setText(username);
-                        etPassword.setText("");
-                        showMessage(getString(R.string.password_changed));
-                    } else {
-                        showApiError(response, false);
-                    }
-                });
-            } catch (Exception error) {
-                runOnUiThreadSafely(() -> {
-                    setBusy(false);
-                    showMessage(getString(R.string.network_error));
-                });
-            }
-        });
     }
 
     public void showMessage(String message) {
@@ -385,16 +252,33 @@ public class MainActivity extends AppCompatActivity {
                 message = getString(R.string.wrong_credentials);
                 break;
             case "deactivated":
-                message = getString(R.string.network_error);
+                message = getString(R.string.account_deactivated);
                 break;
             case "account recovery required":
-                message = getString(R.string.recovery_title);
+                message = getString(R.string.account_recovery_required);
+                break;
+            case "device challenge expired":
+                message = getString(R.string.device_challenge_expired);
+                break;
+            case "invalid device proof":
+            case "invalid device key or request":
+            case "invalid device request":
+                message = getString(R.string.device_auth_failed);
+                break;
+            case "incorrect seed":
+                message = getString(R.string.incorrect_seed);
+                break;
+            case "device registration limit reached":
+                message = getString(R.string.device_registration_limit_reached);
+                break;
+            case "device registration requires a 10-to-50-character seed":
+                message = getString(R.string.new_device_seed_required);
                 break;
             case "temporary password expired":
                 message = getString(R.string.network_error);
                 break;
             case "limit reached":
-                message = getString(R.string.network_error);
+                message = getString(R.string.api_rate_limited);
                 break;
             case "email already registered":
                 message = getString(R.string.email_exists);
@@ -441,8 +325,9 @@ public class MainActivity extends AppCompatActivity {
             case "recovery email sent":
                 message = getString(R.string.recovery_success);
                 break;
-            case "invalid device request":
-            case "invalid device key or request":
+            case "no_internet":
+                showNetworkUnavailable();
+                return;
             case "temporarily unavailable":
             case "failed":
             case "error":
@@ -539,17 +424,6 @@ public class MainActivity extends AppCompatActivity {
         return message == null ? "" : message.trim();
     }
 
-    private void setBusy(boolean value) {
-        busy = value;
-        if (btnSignIn != null) {
-            btnSignIn.setEnabled(!value);
-            btnSignIn.setText(value ? R.string.signing_in : R.string.sign_in);
-        }
-        if (loginProgressOverlay != null) {
-            loginProgressOverlay.setVisibility(value ? View.VISIBLE : View.GONE);
-        }
-    }
-
     private static String textOf(TextInputEditText input) {
         return input.getText() == null ? "" : input.getText().toString();
     }
@@ -565,17 +439,4 @@ public class MainActivity extends AppCompatActivity {
         return !isFinishing() && !isDestroyed();
     }
 
-    /** Post async completions only while this Activity can safely update its views/dialogs. */
-    private void runOnUiThreadSafely(Runnable action) {
-        if (action == null || !isActivityAvailable()) return;
-        super.runOnUiThread(() -> {
-            if (isActivityAvailable()) action.run();
-        });
-    }
-
-    @Override
-    protected void onDestroy() {
-        io.shutdownNow();
-        super.onDestroy();
-    }
 }
