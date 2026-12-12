@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -102,6 +103,7 @@ public final class HomeActivity extends AppCompatActivity {
             }
         });
         accountInfoButton.setOnClickListener(v -> toggleAccountDrawer());
+        makeAccountDrawerFullWidth();
 
         viewModel = new ViewModelProvider(this).get(SignInViewModel.class);
         viewModel.getState().observe(this, this::renderState);
@@ -421,6 +423,24 @@ public final class HomeActivity extends AppCompatActivity {
                 androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE);
         if (positive != null) positive.setEnabled(enabled);
         if (negative != null) negative.setEnabled(enabled);
+    }
+
+    /**
+     * DrawerLayout retire toujours ~64 dp à la largeur d'un tiroir "match_parent".
+     * On impose donc la largeur exacte du DrawerLayout, et on la met à jour si elle change
+     * (rotation, multi-fenêtre).
+     */
+    private void makeAccountDrawerFullWidth() {
+        final View drawer = findViewById(R.id.accountInfoDrawer);
+        drawerLayout.addOnLayoutChangeListener((v, left, top, right, bottom,
+                                                oldLeft, oldTop, oldRight, oldBottom) -> {
+            int width = right - left;
+            ViewGroup.LayoutParams params = drawer.getLayoutParams();
+            if (width > 0 && params.width != width) {
+                params.width = width;
+                drawer.setLayoutParams(params);
+            }
+        });
     }
 
     private void toggleAccountDrawer() {
