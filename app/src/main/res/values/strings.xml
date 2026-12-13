@@ -280,4 +280,8 @@
     <string name="account_action_temporary_password">7-digit temporary password from your recovery email</string>
     <string name="account_action_temporary_password_rules">Enter the 7-digit temporary password sent to your registered email, then choose and confirm a new password of 8–16 characters. The temporary password expires after 10 minutes. After the change succeeds, OneX returns you to the sign-in screen.</string>
     <string name="recovery_success_next_step">Use the 7-digit temporary password from your email to sign in. OneX will automatically open the required password-change screen. The temporary password expires after 10 minutes.</string>
+    <string name="account_qr_save">Save QR code to gallery</string>
+    <string name="account_qr_saved">QR code saved to Pictures/OneX as %1$s</string>
+    <string name="account_qr_save_failed">Could not save the QR code.</string>
+    <string name="account_qr_permission_denied">Storage permission is required to save the QR code on this Android version.</string>
 </resources>

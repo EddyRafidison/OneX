@@ -1,14 +1,21 @@
 package com.onex.app;
 
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,6 +30,7 @@ import androidx.annotation.Nullable;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.lifecycle.ViewModelProvider;
@@ -41,7 +49,13 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.EnumMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
@@ -61,6 +75,11 @@ public final class HomeActivity extends AppCompatActivity {
     private TextView drawerSessionStatus;
     private TextView drawerQrUsername;
     private ImageView drawerQrCode;
+    private ImageButton saveQrButton;
+    private String currentQrValue = "";
+    private OnBackPressedCallback backCallback;
+    private ActivityResultLauncher<String> storagePermissionLauncher;
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private TextView drawerFullName;
     private TextView drawerBirthdate;
     private TextView drawerNationality;
@@ -109,6 +128,11 @@ public final class HomeActivity extends AppCompatActivity {
                         requestAccountSnapshot(true);
                     }
                 });
+        storagePermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(), granted -> {
+                    if (granted) saveQrCodeToGallery();
+                    else showMessage(getString(R.string.account_qr_permission_denied));
+                });
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
         setContentView(R.layout.activity_home);
 
@@ -122,6 +146,8 @@ public final class HomeActivity extends AppCompatActivity {
         drawerSessionStatus = findViewById(R.id.tvDrawerSessionStatus);
         drawerQrUsername = findViewById(R.id.tvDrawerQrUsername);
         drawerQrCode = findViewById(R.id.ivDrawerQrCode);
+        saveQrButton = findViewById(R.id.btnSaveQrCode);
+        saveQrButton.setOnClickListener(v -> onSaveQrClicked());
         drawerFullName = findViewById(R.id.tvDrawerFullName);
         drawerBirthdate = findViewById(R.id.tvDrawerBirthdate);
         drawerNationality = findViewById(R.id.tvDrawerNationality);
@@ -155,7 +181,7 @@ public final class HomeActivity extends AppCompatActivity {
         });
         accountInfoButton.setOnClickListener(v -> toggleAccountDrawer());
         ImageButton backButton = findViewById(R.id.btnHomeBack);
-        backButton.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        backButton.setOnClickListener(v -> handleBackNavigation());
         drawerTelegramOpen.setOnClickListener(v -> openTelegramLink());
         bindDrawerMenuActions();
         telegramPromptShown = savedInstanceState != null
@@ -171,21 +197,27 @@ public final class HomeActivity extends AppCompatActivity {
         homeUsername.setText(viewModel.getUsername().isEmpty() ? "—" : viewModel.getUsername());
         updateDrawerQrCode(initialUsername);
 
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+        backCallback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (drawerLayout.isDrawerVisible(GravityCompat.END)) {
-                    drawerLayout.closeDrawer(GravityCompat.END);
-                    return;
-                }
-                if (!authenticated) {
-                    showMessage(getString(R.string.home_auth_in_progress_back_blocked));
-                    return;
-                }
-                setEnabled(false);
-                getOnBackPressedDispatcher().onBackPressed();
+                handleBackNavigation();
             }
-        });
+        };
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
+    }
+
+    /** Point d'entrée unique : flèche du Toolbar ET bouton/geste retour du système. */
+    private void handleBackNavigation() {
+        if (drawerLayout.isDrawerVisible(GravityCompat.END)) {
+            drawerLayout.closeDrawer(GravityCompat.END);
+            return;
+        }
+        if (!authenticated) {
+            showMessage(getString(R.string.home_auth_in_progress_back_blocked));
+            return;
+        }
+        backCallback.setEnabled(false);
+        getOnBackPressedDispatcher().onBackPressed();
     }
 
     @Override
@@ -530,34 +562,130 @@ public final class HomeActivity extends AppCompatActivity {
         super.onSaveInstanceState(outState);
     }
 
+    private static final String QR_PLACEHOLDER = "XUSER-000000";
+
     private void updateDrawerQrCode(String username) {
         if (drawerQrCode == null || drawerQrUsername == null) return;
+        boolean knownUsername = username != null && !username.trim().isEmpty()
+                && !QR_PLACEHOLDER.equals(username.trim());
         String qrValue = username == null || username.trim().isEmpty()
-                ? "XUSER-000000" : username.trim();
+                ? QR_PLACEHOLDER : username.trim();
+        currentQrValue = knownUsername ? qrValue : "";
         drawerQrUsername.setText(qrValue);
         drawerQrCode.setContentDescription(getString(R.string.account_qr_code_description, qrValue));
         try {
-            int size = 360;
-            Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-            hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
-            hints.put(EncodeHintType.MARGIN, 1);
-            hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
-            BitMatrix matrix = new QRCodeWriter().encode(
-                    qrValue, BarcodeFormat.QR_CODE, size, size, hints);
-            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            int[] pixels = new int[size * size];
-            for (int y = 0; y < size; y++) {
-                int rowOffset = y * size;
-                for (int x = 0; x < size; x++) {
-                    pixels[rowOffset + x] = matrix.get(x, y) ? Color.BLACK : Color.WHITE;
-                }
-            }
-            bitmap.setPixels(pixels, 0, size, 0, 0, size, size);
-            drawerQrCode.setImageBitmap(bitmap);
+            drawerQrCode.setImageBitmap(buildQrBitmap(qrValue, 360, 1));
             drawerQrCode.setVisibility(View.VISIBLE);
+            saveQrButton.setVisibility(View.VISIBLE);
+            saveQrButton.setEnabled(knownUsername);
+            saveQrButton.setAlpha(knownUsername ? 1f : 0.4f);
         } catch (WriterException | RuntimeException generationError) {
             drawerQrCode.setImageDrawable(null);
             drawerQrCode.setVisibility(View.GONE);
+            saveQrButton.setVisibility(View.GONE);
+        }
+    }
+
+    private Bitmap buildQrBitmap(String value, int size, int marginModules) throws WriterException {
+        Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
+        hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
+        hints.put(EncodeHintType.MARGIN, marginModules);
+        hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
+        BitMatrix matrix = new QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, size, size, hints);
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        int[] pixels = new int[size * size];
+        for (int y = 0; y < size; y++) {
+            int rowOffset = y * size;
+            for (int x = 0; x < size; x++) {
+                pixels[rowOffset + x] = matrix.get(x, y) ? Color.BLACK : Color.WHITE;
+            }
+        }
+        bitmap.setPixels(pixels, 0, size, 0, 0, size, size);
+        return bitmap;
+    }
+
+    // ---- Enregistrement du QR code dans la galerie ----
+
+    private void onSaveQrClicked() {
+        if (currentQrValue.isEmpty()) return;
+        // Android 10+ : MediaStore sans permission. Android 9 et moins : permission à l'exécution.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && ContextCompat.checkSelfPermission(this,
+                android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            storagePermissionLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            return;
+        }
+        saveQrCodeToGallery();
+    }
+
+    private void saveQrCodeToGallery() {
+        final String username = currentQrValue;
+        if (username.isEmpty()) return;
+        final String fileName = safeFileName(username) + ".png";
+        ioExecutor.execute(() -> {
+            boolean saved;
+            try {
+                // Image dédiée : 1024 px, zone de silence de 4 modules, noir sur blanc, sans bouton.
+                Bitmap bitmap = buildQrBitmap(username, 1024, 4);
+                writePngToGallery(bitmap, fileName);
+                bitmap.recycle();
+                saved = true;
+            } catch (WriterException | IOException | RuntimeException error) {
+                saved = false;
+            }
+            final boolean result = saved;
+            mainHandler.post(() -> showMessage(result
+                    ? getString(R.string.account_qr_saved, fileName)
+                    : getString(R.string.account_qr_save_failed)));
+        });
+    }
+
+    private static String safeFileName(String value) {
+        String clean = value.replaceAll("[\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
+        if (clean.length() > 80) clean = clean.substring(0, 80);
+        return clean.isEmpty() ? "onex-qr" : clean;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void writePngToGallery(Bitmap bitmap, String fileName) throws IOException {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContentResolver resolver = getContentResolver();
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/OneX");
+            values.put(MediaStore.Images.Media.IS_PENDING, 1);
+            Uri uri = resolver.insert(
+                    MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+            if (uri == null) throw new IOException("MediaStore insert failed");
+            try (OutputStream out = resolver.openOutputStream(uri)) {
+                if (out == null || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                    throw new IOException("PNG write failed");
+                }
+            } catch (IOException | RuntimeException error) {
+                resolver.delete(uri, null, null);
+                throw error;
+            }
+            values.clear();
+            values.put(MediaStore.Images.Media.IS_PENDING, 0);
+            resolver.update(uri, values, null, null);
+        } else {
+            File dir = new File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "OneX");
+            if (!dir.exists() && !dir.mkdirs()) throw new IOException("Cannot create " + dir);
+            File file = new File(dir, fileName);
+            String base = fileName.substring(0, fileName.length() - 4);
+            for (int i = 1; file.exists() && i < 1000; i++) {
+                file = new File(dir, base + " (" + i + ").png");
+            }
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                    throw new IOException("PNG write failed");
+                }
+            }
+            MediaScannerConnection.scanFile(this, new String[]{file.getAbsolutePath()},
+                    new String[]{"image/png"}, null);
         }
     }
 
@@ -806,6 +934,7 @@ public final class HomeActivity extends AppCompatActivity {
             failureNavigationRunnable = null;
         }
         if (networkStatusMonitor != null) networkStatusMonitor.stop();
+        ioExecutor.shutdown();
         super.onDestroy();
     }
 }

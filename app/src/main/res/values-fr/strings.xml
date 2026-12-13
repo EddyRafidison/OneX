@@ -280,4 +280,8 @@
     <string name="account_action_temporary_password">Mot de passe temporaire à 7 chiffres reçu par e-mail</string>
     <string name="account_action_temporary_password_rules">Saisissez le mot de passe temporaire à 7 chiffres envoyé à votre adresse e-mail enregistrée, puis choisissez et confirmez un nouveau mot de passe de 8 à 16 caractères. Le mot de passe temporaire expire après 10 minutes. Après validation du changement, OneX vous ramène à la page de connexion.</string>
     <string name="recovery_success_next_step">Utilisez le mot de passe temporaire à 7 chiffres reçu par e-mail pour vous connecter. OneX ouvrira automatiquement l’écran obligatoire de changement de mot de passe. Ce mot de passe temporaire expire après 10 minutes.</string>
+    <string name="account_qr_save">Enregistrer le code QR dans la galerie</string>
+    <string name="account_qr_saved">Code QR enregistré dans Images/OneX sous le nom %1$s</string>
+    <string name="account_qr_save_failed">Impossible d’enregistrer le code QR.</string>
+    <string name="account_qr_permission_denied">L’autorisation de stockage est nécessaire pour enregistrer le code QR sur cette version d’Android.</string>
 </resources>
