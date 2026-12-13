@@ -18,16 +18,26 @@
         android:paddingStart="18dp"
         android:paddingEnd="10dp">
 
+        <ImageButton
+            android:id="@+id/btnHomeBack"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/home_toolbar_back"
+            android:padding="9dp"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="?attr/colorOnSurface" />
+
         <ImageView
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_logo_mark" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="7dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -42,7 +52,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/brand_tagline"
+                android:text="@string/greeting_tagline"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -241,25 +251,25 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/account_information_title"
+                    android:text="@string/account_primary_information"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="25sp"
+                    android:textSize="21sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="@string/account_information_subtitle"
+                    android:layout_marginTop="5dp"
+                    android:text="@string/account_primary_information_subtitle"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="24dp"
+                    android:layout_marginTop="14dp"
                     app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                    app:cardCornerRadius="20dp"
+                    app:cardCornerRadius="18dp"
                     app:cardElevation="0dp"
                     app:strokeColor="?attr/colorOutlineVariant"
                     app:strokeWidth="1dp">
@@ -268,70 +278,16 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="18dp">
+                        android:padding="16dp">
 
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/account_username_label"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="12sp" />
-
-                        <TextView
-                            android:id="@+id/tvDrawerUsername"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="5dp"
-                            android:text="—"
-                            android:textColor="?attr/colorOnSurface"
-                            android:textSize="17sp"
-                            android:textStyle="bold" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginTop="16dp"
-                            android:layout_marginBottom="14dp"
-                            android:background="?attr/colorOutlineVariant" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/account_device_label"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="12sp" />
-
-                        <TextView
-                            android:id="@+id/tvDrawerDeviceStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="5dp"
-                            android:text="@string/account_device_pending"
-                            android:textColor="?attr/colorOnSurface"
-                            android:textSize="14sp" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginTop="16dp"
-                            android:layout_marginBottom="14dp"
-                            android:background="?attr/colorOutlineVariant" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/account_session_label"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="12sp" />
-
-                        <TextView
-                            android:id="@+id/tvDrawerSessionStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="5dp"
-                            android:text="@string/account_session_pending"
-                            android:textColor="?attr/colorOnSurface"
-                            android:textSize="14sp" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_full_name" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
+                        <TextView android:id="@+id/tvDrawerFullName" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="—" android:textColor="?attr/colorOnSurface" android:textSize="15sp" android:textStyle="bold" />
+                        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="11dp" android:layout_marginBottom="10dp" android:background="?attr/colorOutlineVariant" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_birthdate" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
+                        <TextView android:id="@+id/tvDrawerBirthdate" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="—" android:textColor="?attr/colorOnSurface" android:textSize="15sp" />
+                        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="11dp" android:layout_marginBottom="10dp" android:background="?attr/colorOutlineVariant" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_nationality" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
+                        <TextView android:id="@+id/tvDrawerNationality" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="—" android:textColor="?attr/colorOnSurface" android:textSize="15sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -339,6 +295,90 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
+                    android:text="@string/account_connection_tools"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                    app:cardCornerRadius="18dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="?attr/colorOutlineVariant"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_email" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
+                        <TextView android:id="@+id/tvDrawerEmail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/account_unavailable" android:textColor="?attr/colorOnSurface" android:textSize="14sp" android:textIsSelectable="true" />
+                        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:layout_marginBottom="11dp" android:background="?attr/colorOutlineVariant" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_telegram" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:gravity="center_vertical" android:orientation="horizontal">
+                            <TextView android:id="@+id/tvDrawerTelegramUsername" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/account_unavailable" android:textColor="?attr/colorOnSurface" android:textSize="14sp" android:textIsSelectable="true" />
+                            <TextView android:id="@+id/tvDrawerTelegramOpen" android:layout_width="wrap_content" android:layout_height="40dp" android:gravity="center" android:minWidth="64dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:background="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:text="@string/account_open" android:textColor="?attr/colorPrimary" android:textSize="14sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="9dp" android:layout_marginBottom="11dp" android:background="?attr/colorOutlineVariant" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_bsc_wallet" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
+                        <TextView android:id="@+id/tvDrawerBscAddress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/account_unavailable" android:textColor="?attr/colorOnSurface" android:textSize="13sp" android:textIsSelectable="true" />
+                        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:layout_marginBottom="11dp" android:background="?attr/colorOutlineVariant" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_devices" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
+                        <TextView android:id="@+id/tvDrawerDeviceCount" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/account_device_pending" android:textColor="?attr/colorOnSurface" android:textSize="14sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvDrawerSessionStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:text="@string/account_session_pending" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:text="@string/account_menu_title"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout android:id="@+id/accountMenuContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical">
+                    <LinearLayout android:id="@+id/menuChangePassword" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_change_password">
+                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_password" app:tint="?attr/colorOnSurfaceVariant" />
+                        <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_change_password" />
+                    </LinearLayout>
+                    <View style="@style/OneX.DrawerDivider" />
+                    <LinearLayout android:id="@+id/menuChangeSeed" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_change_seed">
+                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_seed" app:tint="?attr/colorOnSurfaceVariant" />
+                        <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_change_seed" />
+                    </LinearLayout>
+                    <View style="@style/OneX.DrawerDivider" />
+                    <LinearLayout android:id="@+id/menuContact" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_contact">
+                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_contact" app:tint="?attr/colorOnSurfaceVariant" />
+                        <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_contact" />
+                    </LinearLayout>
+                    <View style="@style/OneX.DrawerDivider" />
+                    <LinearLayout android:id="@+id/menuDeleteAccount" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_delete_account">
+                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_delete_account" app:tint="@color/onex_error" />
+                        <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_delete_account" android:textColor="@color/onex_error" />
+                    </LinearLayout>
+                    <View style="@style/OneX.DrawerDivider" />
+                    <LinearLayout android:id="@+id/menuTerms" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_terms">
+                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_terms" app:tint="?attr/colorOnSurfaceVariant" />
+                        <TextView android:id="@+id/tvDrawerTerms" style="@style/OneX.DrawerMenuText" android:text="@string/menu_terms" />
+                    </LinearLayout>
+                    <View style="@style/OneX.DrawerDivider" />
+                    <LinearLayout android:id="@+id/menuPrivacy" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_privacy">
+                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_privacy" app:tint="?attr/colorOnSurfaceVariant" />
+                        <TextView android:id="@+id/tvDrawerPrivacy" style="@style/OneX.DrawerMenuText" android:text="@string/menu_privacy" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
                     android:text="@string/account_information_security_note"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="12sp" />

@@ -1,7 +1,13 @@
 <resources>
+    <!-- Compatibilité avec les layouts hérités qui référencent @style/OneX.
+         Le thème principal reste Theme.OneX, avec prise en charge DayNight. -->
+    <style name="OneX" parent="Theme.OneX" />
+
     <style name="Theme.OneX" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/onex_primary</item>
         <item name="colorSecondary">@color/onex_secondary</item>
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
         <item name="android:fontFamily">sans</item>
         <!-- System bars are styled declaratively; avoid deprecated Window color setters. -->
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
@@ -24,5 +30,32 @@
         <item name="boxCornerRadiusTopEnd">14dp</item>
         <item name="boxCornerRadiusBottomStart">14dp</item>
         <item name="boxCornerRadiusBottomEnd">14dp</item>
+    </style>
+
+    <style name="OneX.DrawerMenuItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="OneX.DrawerMenuText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="OneX.DrawerDivider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:background">?attr/colorOutlineVariant</item>
     </style>
 </resources>

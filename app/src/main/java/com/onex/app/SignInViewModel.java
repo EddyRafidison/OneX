@@ -1,6 +1,7 @@
 package com.onex.app;
 
 import android.app.Application;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -14,6 +15,7 @@ import com.onex.security.OneXDeviceAuth;
 
 import org.json.JSONObject;
 
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -54,11 +56,16 @@ public final class SignInViewModel extends AndroidViewModel {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final MutableLiveData<UiState> state = new MutableLiveData<>(
             new UiState(Status.IDLE, 10, null, 0));
+    private final MutableLiveData<JSONObject> accountSnapshot = new MutableLiveData<>();
 
     private volatile boolean cancelled;
     private volatile boolean seedSubmitted;
     private volatile boolean passwordChangeInProgress;
+    private volatile boolean accountRefreshInProgress;
     private boolean started;
+    private boolean forceRefreshPending;
+    private String forceRefreshPendingLanguage = "en";
+    private long lastAccountRefreshElapsedMs;
     private String username = "";
     private String password = "";
     private String challengeId = "";
@@ -73,6 +80,10 @@ public final class SignInViewModel extends AndroidViewModel {
 
     public LiveData<UiState> getState() {
         return state;
+    }
+
+    public LiveData<JSONObject> getAccountSnapshot() {
+        return accountSnapshot;
     }
 
     public String getUsername() {
@@ -149,7 +160,8 @@ public final class SignInViewModel extends AndroidViewModel {
                     .put("seed", seed)
                     .put("device_id", deviceAuth.getDeviceId())
                     .put("device_challenge_id", challengeId)
-                    .put("device_signature", signature);
+                    .put("device_signature", signature)
+                    .put("device_model", getDeviceModel());
             JSONObject response = postAuthenticationRequest("/app/signin", payload);
             if (response.optInt("msg", 0) != 1) {
                 fail(response, 0);
@@ -166,6 +178,7 @@ public final class SignInViewModel extends AndroidViewModel {
                     .edit().putString(PREF_LAST_USERNAME, username).apply();
 
             if (response.optBoolean("password_change_required", false)) {
+                password = "";
                 publish(new UiState(Status.PASSWORD_CHANGE_REQUIRED, 100, response, 0));
             } else {
                 password = "";
@@ -217,6 +230,80 @@ public final class SignInViewModel extends AndroidViewModel {
         });
     }
 
+
+    /**
+     * Refreshes profile, Telegram association and legal document versions using
+     * the active signed device session. No password or recovery secret is stored
+     * or replayed for background read-only refreshes.
+     */
+    public synchronized void refreshAccountSnapshot(String legalLanguage) {
+        refreshAccountSnapshot(legalLanguage, false);
+    }
+
+    public synchronized void refreshAccountSnapshot(String legalLanguage, boolean force) {
+        if (cancelled || !started || username.isEmpty() || sessionToken.isEmpty() || deviceAuth == null) return;
+        final String requestedLanguage = "fr".equalsIgnoreCase(legalLanguage) ? "fr" : "en";
+        if (accountRefreshInProgress) {
+            if (force) {
+                forceRefreshPending = true;
+                forceRefreshPendingLanguage = requestedLanguage;
+            }
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (!force && now - lastAccountRefreshElapsedMs < 15_000L) return;
+        lastAccountRefreshElapsedMs = now;
+        accountRefreshInProgress = true;
+        executor.execute(() -> {
+            try {
+                JSONObject payload = new JSONObject()
+                        .put("user", username)
+                        .put("pswd", "")
+                        .put("tkn", sessionToken)
+                        .put("session_only", true)
+                        .put("legal_language", requestedLanguage);
+                JSONObject response = ApiClient.postProtectedWithTimeout(
+                        "/app/user-last-stock", payload, deviceAuth, sessionToken, 35_000);
+                if (response.has("legal_document_updates") && response.has("account_profile")) {
+                    accountSnapshot.postValue(response);
+                }
+            } catch (Exception ignored) {
+                // Connectivity feedback is centralized by ApiClient/NetworkStatusMonitor.
+                // A transient refresh error must not navigate away from the active home screen.
+            } finally {
+                boolean runPendingRefresh;
+                String pendingLanguage;
+                synchronized (SignInViewModel.this) {
+                    accountRefreshInProgress = false;
+                    runPendingRefresh = forceRefreshPending && !cancelled;
+                    pendingLanguage = forceRefreshPendingLanguage;
+                    forceRefreshPending = false;
+                }
+                if (runPendingRefresh) {
+                    mainHandler.post(() -> refreshAccountSnapshot(pendingLanguage, true));
+                }
+            }
+        });
+    }
+
+    private static String getDeviceModel() {
+        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim();
+        String model = Build.MODEL == null ? "" : Build.MODEL.trim();
+        String combined;
+        if (model.isEmpty()) {
+            combined = manufacturer;
+        } else if (!manufacturer.isEmpty() && model.toLowerCase(Locale.ROOT)
+                .startsWith(manufacturer.toLowerCase(Locale.ROOT))) {
+            combined = model;
+        } else {
+            combined = manufacturer.isEmpty() ? model : manufacturer + " " + model;
+        }
+        combined = combined.replaceAll("[\\p{Cntrl}\\s]+", " ").trim()
+                .toUpperCase(Locale.ROOT);
+        if (combined.isEmpty()) combined = "ANDROID DEVICE";
+        return combined.length() > 100 ? combined.substring(0, 100) : combined;
+    }
+
     /** Shares one 120-second server-wait budget across the challenge and sign-in calls. */
     private JSONObject postAuthenticationRequest(String path, JSONObject payload) throws Exception {
         long remaining = AUTH_REQUEST_TIMEOUT_MS - authenticationNetworkElapsedMs;
@@ -258,6 +345,7 @@ public final class SignInViewModel extends AndroidViewModel {
 
     public void cancel() {
         cancelled = true;
+        forceRefreshPending = false;
         executor.shutdownNow();
         password = "";
         sessionToken = "";
@@ -267,6 +355,8 @@ public final class SignInViewModel extends AndroidViewModel {
     @Override
     protected void onCleared() {
         cancelled = true;
+        accountRefreshInProgress = false;
+        forceRefreshPending = false;
         executor.shutdownNow();
         password = "";
         sessionToken = "";

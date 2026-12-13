@@ -17,10 +17,15 @@ import androidx.appcompat.app.AppCompatDelegate;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.snackbar.Snackbar;
 
+import org.json.JSONObject;
+
 public class LegalActivity extends AppCompatActivity {
     public static final String EXTRA_DOCUMENT = "document";
     public static final String EXTRA_DOCUMENT_VERSION = "document_version";
     public static final String EXTRA_DOCUMENT_LANGUAGE = "document_language";
+    public static final String EXTRA_REQUIRE_ACCEPTANCE = "require_legal_acceptance";
+    public static final String EXTRA_USERNAME = "legal_username";
+    public static final String EXTRA_LEGAL_ACCEPTED = "legal_accepted";
 
     private WebView web;
     private MaterialButton confirmButton;
@@ -31,6 +36,9 @@ public class LegalActivity extends AppCompatActivity {
     private String documentType;
     private String documentVersion = "";
     private String documentLanguage = "en";
+    private boolean requireAcceptance;
+    private boolean submittingAcceptance;
+    private String accountUsername = "";
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -45,6 +53,12 @@ public class LegalActivity extends AppCompatActivity {
             return;
         }
         documentType = requestedDocument;
+        requireAcceptance = getIntent().getBooleanExtra(EXTRA_REQUIRE_ACCEPTANCE, false);
+        accountUsername = getIntent().getStringExtra(EXTRA_USERNAME);
+        if (accountUsername == null || accountUsername.trim().isEmpty()) {
+            accountUsername = getSharedPreferences("onex_app_preferences", MODE_PRIVATE)
+                    .getString("last_username", "");
+        }
 
         TextView title = findViewById(R.id.tvLegalTitle);
         title.setText("terms".equals(documentType) ? R.string.terms_title : R.string.privacy_title);
@@ -160,10 +174,72 @@ public class LegalActivity extends AppCompatActivity {
             showError(getString(R.string.legal_scroll_to_end));
             return;
         }
+        if (requireAcceptance) {
+            submitLegalAcceptance();
+            return;
+        }
+        completeAndClose(false);
+    }
+
+    private void submitLegalAcceptance() {
+        if (submittingAcceptance || accountUsername == null || accountUsername.trim().isEmpty()) return;
+        submittingAcceptance = true;
+        confirmButton.setEnabled(false);
+        progress.setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            JSONObject response = null;
+            Exception failure = null;
+            try {
+                com.onex.security.OneXDeviceAuth auth =
+                        new com.onex.security.OneXDeviceAuth(getApplicationContext(), accountUsername);
+                String token = auth.loadSessionToken();
+                if (token == null || token.isEmpty()) throw new SecurityException("OneX session expired.");
+                JSONObject payload = new JSONObject()
+                        .put("user", accountUsername)
+                        .put("tkn", token)
+                        .put("document_type", documentType)
+                        .put("document_language", documentLanguage)
+                        .put("document_version", documentVersion)
+                        .put("client_version", BuildConfig.VERSION_NAME);
+                response = ApiClient.postProtectedWithTimeout(
+                        "/app/accept-legal-update", payload, auth, token, 35_000);
+            } catch (Exception error) {
+                failure = error;
+            }
+            JSONObject finalResponse = response;
+            Exception finalFailure = failure;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                submittingAcceptance = false;
+                progress.setVisibility(View.GONE);
+                if (finalFailure != null) {
+                    confirmButton.setEnabled(pageLoaded && !web.canScrollVertically(1));
+                    if (ApiClient.isNetworkUnavailable(finalFailure)) {
+                        if (networkStatusMonitor != null) networkStatusMonitor.refresh();
+                    } else {
+                        showError(getString(R.string.legal_acceptance_failed));
+                    }
+                    return;
+                }
+                if (finalResponse != null && "accepted".equals(finalResponse.optString("auth"))) {
+                    completeAndClose(true);
+                } else if (finalResponse != null && "legal_document_updated".equals(finalResponse.optString("auth"))) {
+                    showError(getString(R.string.legal_document_changed_retry));
+                    loadDocument();
+                } else {
+                    confirmButton.setEnabled(pageLoaded && !web.canScrollVertically(1));
+                    showError(getString(R.string.legal_acceptance_failed));
+                }
+            });
+        }, "onex-legal-acceptance").start();
+    }
+
+    private void completeAndClose(boolean accepted) {
         Intent result = new Intent();
         result.putExtra(EXTRA_DOCUMENT, documentType);
         result.putExtra(EXTRA_DOCUMENT_VERSION, documentVersion);
         result.putExtra(EXTRA_DOCUMENT_LANGUAGE, documentLanguage);
+        result.putExtra(EXTRA_LEGAL_ACCEPTED, accepted);
         setResult(RESULT_OK, result);
         finish();
     }

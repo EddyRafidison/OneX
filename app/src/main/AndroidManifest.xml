@@ -18,6 +18,11 @@
         android:usesCleartextTraffic="false">
 
         <activity
+            android:name=".AccountActionActivity"
+            android:exported="false"
+            android:theme="@style/Theme.OneX" />
+
+        <activity
             android:name=".LegalActivity"
             android:exported="false" />
 

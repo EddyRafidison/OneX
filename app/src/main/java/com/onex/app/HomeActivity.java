@@ -1,8 +1,11 @@
 package com.onex.app;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,6 +20,8 @@ import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -38,9 +43,12 @@ import org.json.JSONObject;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 import java.text.DateFormat;
 import java.util.Date;
+import java.util.Locale;
 
 /** Home shell opens immediately; authentication continues securely in the background. */
 public final class HomeActivity extends AppCompatActivity {
@@ -50,11 +58,20 @@ public final class HomeActivity extends AppCompatActivity {
     private LinearProgressIndicator authProgress;
     private TextView authStatus;
     private TextView homeUsername;
-    private TextView drawerUsername;
-    private TextView drawerDeviceStatus;
     private TextView drawerSessionStatus;
     private TextView drawerQrUsername;
     private ImageView drawerQrCode;
+    private TextView drawerFullName;
+    private TextView drawerBirthdate;
+    private TextView drawerNationality;
+    private TextView drawerEmail;
+    private TextView drawerTelegramUsername;
+    private TextView drawerBscAddress;
+    private TextView drawerDeviceCount;
+    private TextView drawerTelegramOpen;
+    private String telegramBotLink;
+    private boolean telegramLinked;
+    private boolean telegramPromptShown;
     private TextView passwordDialogError;
     private View root;
     private NetworkStatusMonitor networkStatusMonitor;
@@ -67,12 +84,31 @@ public final class HomeActivity extends AppCompatActivity {
     private boolean navigationHandled;
     private boolean seedDialogShowing;
     private boolean passwordDialogShowing;
+    private boolean forcedPasswordActivityLaunched;
+    private boolean refreshOnNextResume;
+    private boolean legalUpdateDialogShowing;
+    private ActivityResultLauncher<Intent> legalDocumentLauncher;
+    private final Set<String> promptedLegalVersions = new HashSet<>();
+    private final Runnable accountRefreshRunnable = new Runnable() {
+        @Override public void run() {
+            if (!authenticated || isFinishing() || isDestroyed()) return;
+            requestAccountSnapshot(false);
+            mainHandler.postDelayed(this, 65_000L);
+        }
+    };
     private androidx.appcompat.app.AlertDialog seedDialog;
     private androidx.appcompat.app.AlertDialog passwordDialog;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        legalDocumentLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(), result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null
+                            && result.getData().getBooleanExtra(LegalActivity.EXTRA_LEGAL_ACCEPTED, false)) {
+                        requestAccountSnapshot(true);
+                    }
+                });
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
         setContentView(R.layout.activity_home);
 
@@ -83,11 +119,26 @@ public final class HomeActivity extends AppCompatActivity {
         authProgress = findViewById(R.id.homeAuthProgress);
         authStatus = findViewById(R.id.tvHomeAuthStatus);
         homeUsername = findViewById(R.id.tvHomeUsername);
-        drawerUsername = findViewById(R.id.tvDrawerUsername);
-        drawerDeviceStatus = findViewById(R.id.tvDrawerDeviceStatus);
         drawerSessionStatus = findViewById(R.id.tvDrawerSessionStatus);
         drawerQrUsername = findViewById(R.id.tvDrawerQrUsername);
         drawerQrCode = findViewById(R.id.ivDrawerQrCode);
+        drawerFullName = findViewById(R.id.tvDrawerFullName);
+        drawerBirthdate = findViewById(R.id.tvDrawerBirthdate);
+        drawerNationality = findViewById(R.id.tvDrawerNationality);
+        drawerEmail = findViewById(R.id.tvDrawerEmail);
+        drawerTelegramUsername = findViewById(R.id.tvDrawerTelegramUsername);
+        drawerBscAddress = findViewById(R.id.tvDrawerBscAddress);
+        drawerDeviceCount = findViewById(R.id.tvDrawerDeviceCount);
+        drawerTelegramOpen = findViewById(R.id.tvDrawerTelegramOpen);
+
+        // Underline interactive text programmatically: paintFlags is a TextView API,
+        // not a valid Android XML layout attribute.
+        drawerTelegramOpen.setPaintFlags(
+                drawerTelegramOpen.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        TextView drawerTerms = findViewById(R.id.tvDrawerTerms);
+        TextView drawerPrivacy = findViewById(R.id.tvDrawerPrivacy);
+        drawerTerms.setPaintFlags(drawerTerms.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        drawerPrivacy.setPaintFlags(drawerPrivacy.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
 
         authProgress.setProgress(10);
         drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, GravityCompat.END);
@@ -103,15 +154,21 @@ public final class HomeActivity extends AppCompatActivity {
             }
         });
         accountInfoButton.setOnClickListener(v -> toggleAccountDrawer());
+        ImageButton backButton = findViewById(R.id.btnHomeBack);
+        backButton.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        drawerTelegramOpen.setOnClickListener(v -> openTelegramLink());
+        bindDrawerMenuActions();
+        telegramPromptShown = savedInstanceState != null
+                && savedInstanceState.getBoolean("telegram_prompt_shown", false);
         makeAccountDrawerFullWidth();
 
         viewModel = new ViewModelProvider(this).get(SignInViewModel.class);
         viewModel.getState().observe(this, this::renderState);
+        viewModel.getAccountSnapshot().observe(this, this::renderAccountSnapshot);
         viewModel.start(OneXApp.consumePendingSignIn());
         String initialUsername = viewModel.getUsername().isEmpty()
                 ? "XUSER-000000" : viewModel.getUsername();
         homeUsername.setText(viewModel.getUsername().isEmpty() ? "—" : viewModel.getUsername());
-        drawerUsername.setText(viewModel.getUsername().isEmpty() ? "XUSER-000000" : viewModel.getUsername());
         updateDrawerQrCode(initialUsername);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -135,6 +192,7 @@ public final class HomeActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         if (networkStatusMonitor != null) networkStatusMonitor.start();
+        if (authenticated) startAccountPolling();
     }
 
     @Override
@@ -142,10 +200,17 @@ public final class HomeActivity extends AppCompatActivity {
         super.onResume();
         if (networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
         if (failureReturnPending && BuildConfig.DEBUG) scheduleFailureReturn();
+        if (authenticated) {
+            boolean forceRefresh = refreshOnNextResume;
+            refreshOnNextResume = false;
+            requestAccountSnapshot(forceRefresh);
+        }
     }
 
     @Override
     protected void onStop() {
+        mainHandler.removeCallbacks(accountRefreshRunnable);
+        if (authenticated && !isFinishing()) refreshOnNextResume = true;
         if (failureNavigationRunnable != null) {
             mainHandler.removeCallbacks(failureNavigationRunnable);
             failureNavigationRunnable = null;
@@ -177,7 +242,7 @@ public final class HomeActivity extends AppCompatActivity {
                 break;
             case PASSWORD_CHANGE_REQUIRED:
                 authStatus.setText(R.string.home_auth_password_change);
-                showPasswordChangePrompt(false);
+                launchTemporaryPasswordChangeActivity();
                 break;
             case PASSWORD_CHANGE_RUNNING:
                 authStatus.setText(R.string.home_auth_password_saving);
@@ -207,9 +272,7 @@ public final class HomeActivity extends AppCompatActivity {
                 authenticated = true;
                 authProgress.setProgress(100);
                 authStatus.setText(R.string.home_auth_ready);
-                drawerDeviceStatus.setText(state.response != null
-                        && state.response.optBoolean("device_replaced", false)
-                        ? R.string.account_device_replaced : R.string.account_device_active);
+                updateAccountProfile(state.response);
                 long expiresAt = state.response == null
                         ? 0L : state.response.optLong("device_session_expires_at_ms", 0L);
                 if (expiresAt > System.currentTimeMillis()) {
@@ -220,6 +283,8 @@ public final class HomeActivity extends AppCompatActivity {
                 } else {
                     drawerSessionStatus.setText(R.string.account_session_active);
                 }
+                showTelegramLinkPromptIfNeeded();
+                startAccountPolling();
                 break;
             case FAILED:
                 int messageRes = state.messageRes != 0
@@ -260,6 +325,209 @@ public final class HomeActivity extends AppCompatActivity {
             returnToLogin(pendingFailureMessageRes);
         };
         mainHandler.postDelayed(failureNavigationRunnable, 12_000L);
+    }
+
+    private void bindDrawerMenuActions() {
+        findViewById(R.id.menuChangePassword).setOnClickListener(v -> openAccountAction(
+                AccountActionActivity.ACTION_PASSWORD));
+        findViewById(R.id.menuChangeSeed).setOnClickListener(v -> openAccountAction(
+                AccountActionActivity.ACTION_SEED));
+        findViewById(R.id.menuContact).setOnClickListener(v -> openAccountAction(
+                AccountActionActivity.ACTION_CONTACT));
+        findViewById(R.id.menuDeleteAccount).setOnClickListener(v -> openAccountAction(
+                AccountActionActivity.ACTION_DELETE));
+        findViewById(R.id.menuTerms).setOnClickListener(v -> openLegalDocument("terms"));
+        findViewById(R.id.menuPrivacy).setOnClickListener(v -> openLegalDocument("privacy"));
+    }
+
+    private void openAccountAction(String action) {
+        if (!authenticated || navigationHandled) {
+            showMessage(getString(R.string.home_auth_in_progress_back_blocked));
+            return;
+        }
+        drawerLayout.closeDrawer(GravityCompat.END);
+        Intent intent = new Intent(this, AccountActionActivity.class);
+        intent.putExtra(AccountActionActivity.EXTRA_ACTION, action);
+        startActivity(intent);
+    }
+
+    private void openLegalDocument(String type) {
+        openLegalDocument(type, false);
+    }
+
+    private void openLegalDocument(String type, boolean requireAcceptance) {
+        if (drawerLayout != null && drawerLayout.isDrawerVisible(GravityCompat.END)) {
+            drawerLayout.closeDrawer(GravityCompat.END);
+        }
+        Intent intent = new Intent(this, LegalActivity.class);
+        intent.putExtra(LegalActivity.EXTRA_DOCUMENT, type);
+        if (requireAcceptance) {
+            intent.putExtra(LegalActivity.EXTRA_REQUIRE_ACCEPTANCE, true);
+            intent.putExtra(LegalActivity.EXTRA_USERNAME, viewModel == null ? "" : viewModel.getUsername());
+            legalDocumentLauncher.launch(intent);
+        } else {
+            startActivity(intent);
+        }
+    }
+
+    private void updateAccountProfile(JSONObject response) {
+        String unavailable = getString(R.string.account_unavailable);
+        if (response == null) {
+            drawerFullName.setText(unavailable);
+            drawerBirthdate.setText(unavailable);
+            drawerNationality.setText(unavailable);
+            drawerEmail.setText(unavailable);
+            drawerTelegramUsername.setText(unavailable);
+            drawerBscAddress.setText(unavailable);
+            drawerDeviceCount.setText(getString(R.string.account_device_count_model, 0, unavailable));
+            telegramBotLink = null;
+            telegramLinked = false;
+            return;
+        }
+
+        drawerFullName.setText(displayOrUnavailable(response.optString("full_name", ""), unavailable));
+        drawerBirthdate.setText(displayOrUnavailable(response.optString("birthdate", ""), unavailable));
+        drawerEmail.setText(displayOrUnavailable(response.optString("email", ""), unavailable));
+        drawerBscAddress.setText(displayOrUnavailable(response.optString("wallet_address", ""), unavailable));
+
+        String nationalityCode = response.optString("nationality", "").trim().toUpperCase(Locale.ROOT);
+        String nationalityLabel = unavailable;
+        if (nationalityCode.matches("[A-Z]{2}")) {
+            try {
+                CountryCatalog.Country country = CountryCatalog.load(this).findByCode(nationalityCode);
+                if (country != null) {
+                    String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
+                    nationalityLabel = country.getName(language) + " (" + nationalityCode + ")";
+                } else {
+                    nationalityLabel = nationalityCode;
+                }
+            } catch (Exception ignored) {
+                nationalityLabel = nationalityCode;
+            }
+        }
+        drawerNationality.setText(nationalityLabel);
+
+        String telegramUsername = response.optString("telegram_username", "").trim();
+        drawerTelegramUsername.setText(telegramUsername.isEmpty() || "null".equalsIgnoreCase(telegramUsername)
+                ? unavailable : telegramUsername);
+        telegramLinked = response.optBoolean("telegram_linked", false);
+        if (response.has("tg_botLink")) {
+            telegramBotLink = response.optString("tg_botLink", "").trim();
+            if (telegramBotLink.isEmpty() || "null".equalsIgnoreCase(telegramBotLink)) telegramBotLink = null;
+        }
+        drawerTelegramOpen.setEnabled(telegramBotLink != null);
+        drawerTelegramOpen.setAlpha(telegramBotLink == null ? 0.48f : 1f);
+
+        int count = Math.max(0, Math.min(1, response.optInt("registered_device_count", 0)));
+        String model = displayOrUnavailable(response.optString("current_device_model", ""), unavailable);
+        drawerDeviceCount.setText(getString(R.string.account_device_count_model, count, model));
+    }
+
+    private void startAccountPolling() {
+        mainHandler.removeCallbacks(accountRefreshRunnable);
+        if (!authenticated || isFinishing() || isDestroyed()) return;
+        requestAccountSnapshot(false);
+        mainHandler.postDelayed(accountRefreshRunnable, 65_000L);
+    }
+
+    private void requestAccountSnapshot(boolean force) {
+        if (!authenticated || viewModel == null || isFinishing() || isDestroyed()) return;
+        if (!force && !getLifecycle().getCurrentState().isAtLeast(
+                androidx.lifecycle.Lifecycle.State.STARTED)) return;
+        String language = getResources().getConfiguration().getLocales().isEmpty()
+                ? "en" : getResources().getConfiguration().getLocales().get(0).getLanguage();
+        viewModel.refreshAccountSnapshot("fr".equalsIgnoreCase(language) ? "fr" : "en", force);
+    }
+
+    private void renderAccountSnapshot(JSONObject response) {
+        if (response == null || !authenticated || isFinishing() || isDestroyed()) return;
+        JSONObject profile = response.optJSONObject("account_profile");
+        if (profile == null) profile = response;
+        boolean wasTelegramLinked = telegramLinked;
+        updateAccountProfile(profile);
+        if (!wasTelegramLinked && telegramLinked && root != null) {
+            Snackbar.make(root, R.string.telegram_linked_success, Snackbar.LENGTH_LONG).show();
+        }
+        handleLegalDocumentUpdates(response.optJSONObject("legal_document_updates"));
+    }
+
+    private void handleLegalDocumentUpdates(JSONObject updates) {
+        if (updates == null || legalUpdateDialogShowing || isFinishing() || isDestroyed()) return;
+        for (String documentType : new String[]{"terms", "privacy"}) {
+            JSONObject status = updates.optJSONObject(documentType);
+            if (status == null || !status.optBoolean("updated", false)) continue;
+            String version = status.optString("current_version", "").trim();
+            if (!version.matches("[a-f0-9]{64}")) continue;
+            String promptKey = documentType + ":" + version;
+            if (promptedLegalVersions.contains(promptKey)) continue;
+            promptedLegalVersions.add(promptKey);
+            legalUpdateDialogShowing = true;
+            int documentTitle = "terms".equals(documentType)
+                    ? R.string.terms_title : R.string.privacy_title;
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.legal_update_available_title)
+                    .setMessage(getString(R.string.legal_update_available_message,
+                            getString(documentTitle)))
+                    .setPositiveButton(R.string.legal_review_now, (dialog, which) ->
+                            openLegalDocument(documentType, true))
+                    .setNegativeButton(R.string.later, (dialog, which) -> dialog.dismiss())
+                    .setOnDismissListener(dialog -> legalUpdateDialogShowing = false)
+                    .show();
+            return;
+        }
+    }
+
+    private void launchTemporaryPasswordChangeActivity() {
+        if (forcedPasswordActivityLaunched || isFinishing() || isDestroyed()) return;
+        forcedPasswordActivityLaunched = true;
+        Intent intent = new Intent(this, AccountActionActivity.class);
+        intent.putExtra(AccountActionActivity.EXTRA_ACTION, AccountActionActivity.ACTION_TEMP_PASSWORD);
+        startActivity(intent);
+        // The forced change flow must not leave the authenticated HomeActivity behind the form.
+        finish();
+    }
+
+    private String displayOrUnavailable(String value, String fallback) {
+        if (value == null) return fallback;
+        String normalized = value.trim();
+        return normalized.isEmpty() || "null".equalsIgnoreCase(normalized) ? fallback : normalized;
+    }
+
+    private void openTelegramLink() {
+        if (telegramBotLink == null || telegramBotLink.isEmpty()) {
+            showMessage(getString(R.string.account_unavailable));
+            return;
+        }
+        try {
+            Uri uri = Uri.parse(telegramBotLink);
+            if (!"https".equalsIgnoreCase(uri.getScheme())
+                    || !"t.me".equalsIgnoreCase(uri.getHost())
+                    || uri.getUserInfo() != null || uri.getFragment() != null) {
+                showMessage(getString(R.string.account_unavailable));
+                return;
+            }
+            Intent open = new Intent(Intent.ACTION_VIEW, uri);
+            startActivity(open);
+        } catch (ActivityNotFoundException | SecurityException | IllegalArgumentException error) {
+            showMessage(getString(R.string.account_unavailable));
+        }
+    }
+
+    private void showTelegramLinkPromptIfNeeded() {
+        if (telegramLinked || telegramBotLink == null || telegramPromptShown || isFinishing() || isDestroyed()) return;
+        telegramPromptShown = true;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.telegram_link_prompt_title)
+                .setMessage(R.string.telegram_link_prompt_message)
+                .setPositiveButton(R.string.close, (dialog, which) -> dialog.dismiss())
+                .setCancelable(true)
+                .show();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@androidx.annotation.NonNull Bundle outState) {
+        outState.putBoolean("telegram_prompt_shown", telegramPromptShown);
+        super.onSaveInstanceState(outState);
     }
 
     private void updateDrawerQrCode(String username) {
