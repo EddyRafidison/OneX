@@ -165,8 +165,13 @@ public final class AccountActionFragment extends Fragment {
         if (viewModel == null || viewModel.isRunning()) return;
         clearErrors();
         String current = valueOf(currentPassword);
-        if (current.isEmpty()) {
-            currentLayout.setError(getString(R.string.account_action_required));
+        if (AccountActionActivity.ACTION_TEMP_PASSWORD.equals(action)) {
+            if (!current.matches("\\d{7}")) {
+                currentLayout.setError(getString(R.string.account_action_temporary_current_password_length));
+                return;
+            }
+        } else if (current.length() < 8 || current.length() > 16) {
+            currentLayout.setError(getString(R.string.account_action_current_password_length));
             return;
         }
 

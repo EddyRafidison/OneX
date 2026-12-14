@@ -26,6 +26,11 @@
             android:theme="@style/Theme.OneX" />
 
         <activity
+            android:name=".BalanceActionActivity"
+            android:exported="false"
+            android:theme="@style/Theme.OneX" />
+
+        <activity
             android:name=".LegalActivity"
             android:exported="false" />
 

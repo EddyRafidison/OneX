@@ -146,7 +146,7 @@
                             android:layout_height="wrap_content"
                             android:autofillHints="password"
                             android:inputType="textPassword"
-                            android:maxLength="4096" />
+                            android:maxLength="16" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <TextView

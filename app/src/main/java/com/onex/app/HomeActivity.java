@@ -80,9 +80,10 @@ public final class HomeActivity extends AppCompatActivity {
     private TextView balanceInitialAssetValue;
     private HorizontalScrollView balanceXtuScroll;
     private HorizontalScrollView balanceInitialAssetScroll;
-    private boolean balancesVisible = true;
+    private boolean balancesVisible = false;
     private String latestBalanceXtu = "0";
     private String latestBalanceInitialAsset = "0";
+    private String latestFreeXtuBalance = "";
     private TextView drawerSessionStatus;
     private TextView drawerQrUsername;
     private ImageView drawerQrCode;
@@ -509,6 +510,17 @@ public final class HomeActivity extends AppCompatActivity {
             if (!initial.isEmpty() && !"null".equalsIgnoreCase(initial)) {
                 latestBalanceInitialAsset = initial;
             }
+
+            // Keep the latest spendable XTU-free amount in memory only. It can be passed to
+            // the action screen for immediate display without persisting financial data or
+            // making a network request on screen entry. The server revalidates it at submission.
+            JSONObject freeBalance = response.optJSONObject("xtu_free");
+            if (freeBalance != null) {
+                String available = freeBalance.optString("available", "").trim();
+                if (available.matches("\\d{1,30}(?:\\.\\d{1,18})?")) {
+                    latestFreeXtuBalance = available;
+                }
+            }
         }
         renderBalanceValues();
     }
@@ -532,7 +544,7 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     /**
-     * Les soldes sont affichés au plus grand corps possible, centrés et sur une seule ligne.
+     * Les soldes sont affichés au plus grand corps possible, alignés à gauche et sur une seule ligne.
      * Si un solde est très long, la taille diminue jusqu'à un minimum lisible ; au-delà,
      * le HorizontalScrollView permet de faire défiler le texte.
      */
@@ -564,7 +576,7 @@ public final class HomeActivity extends AppCompatActivity {
         int[] actionIds = {
                 R.id.btnRecharge,        // + : recharger
                 R.id.btnTransfer,        // − : transférer
-                R.id.btnSellDirect,      // vendre directement
+                R.id.btnSellDirect,      // activer la campagne vendeur
                 R.id.btnWithdrawToWallet // retirer vers le portefeuille
         };
         for (int id : actionIds) {
@@ -572,14 +584,28 @@ public final class HomeActivity extends AppCompatActivity {
         }
     }
 
-    /** Point d'entrée des 4 actions ; les écrans correspondants restent à brancher ici. */
+    /** Opens the dedicated financial FragmentActivity without probing the network on entry. */
     private void onBalanceActionClicked(int actionId) {
-        if (actionId == R.id.btnRecharge
-                || actionId == R.id.btnTransfer
-                || actionId == R.id.btnSellDirect
-                || actionId == R.id.btnWithdrawToWallet) {
-            showMessage(getString(R.string.home_action_coming_soon));
+        if (!authenticated || navigationHandled) {
+            showMessage(getString(R.string.home_auth_in_progress_back_blocked));
+            return;
         }
+        final String action;
+        if (actionId == R.id.btnRecharge) {
+            action = BalanceActionActivity.ACTION_DEPOSIT;
+        } else if (actionId == R.id.btnTransfer) {
+            action = BalanceActionActivity.ACTION_TRANSFER;
+        } else if (actionId == R.id.btnSellDirect) {
+            action = BalanceActionActivity.ACTION_SELL;
+        } else if (actionId == R.id.btnWithdrawToWallet) {
+            action = BalanceActionActivity.ACTION_WITHDRAW;
+        } else {
+            return;
+        }
+        Intent intent = new Intent(this, BalanceActionActivity.class);
+        intent.putExtra(BalanceActionActivity.EXTRA_ACTION, action);
+        intent.putExtra(BalanceActionActivity.EXTRA_LAST_FREE_XTU_BALANCE, latestFreeXtuBalance);
+        startActivity(intent);
     }
 
     private String formatBalance(String rawValue) {

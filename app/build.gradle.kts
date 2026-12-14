@@ -39,7 +39,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Use your public OneX HTTPS origin (no trailing slash).
+        // Public OneX HTTPS origin (no trailing slash).
         buildConfigField(
             "String",
             "ONEX_API_BASE_URL",

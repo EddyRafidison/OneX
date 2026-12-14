@@ -18,6 +18,7 @@ public final class AccountActionActivity extends AppCompatActivity {
     public static final String ACTION_DELETE = "delete";
 
     private NetworkStatusMonitor networkStatusMonitor;
+    private boolean networkMonitorRequested;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -47,13 +48,13 @@ public final class AccountActionActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (networkStatusMonitor != null) networkStatusMonitor.start();
+        if (networkMonitorRequested && networkStatusMonitor != null) networkStatusMonitor.start();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
+        if (networkMonitorRequested && networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
     }
 
     @Override
@@ -63,7 +64,11 @@ public final class AccountActionActivity extends AppCompatActivity {
     }
 
     public void refreshNetworkWarning() {
-        if (networkStatusMonitor != null) networkStatusMonitor.refresh();
+        networkMonitorRequested = true;
+        if (networkStatusMonitor != null) {
+            networkStatusMonitor.start();
+            networkStatusMonitor.refresh();
+        }
     }
 
     static boolean isSupportedAction(String action) {
