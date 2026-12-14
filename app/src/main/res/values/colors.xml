@@ -17,4 +17,8 @@
     <color name="splash_dark_text">#EEF2FA</color>
     <color name="splash_light_secondary_text">#667085</color>
     <color name="splash_dark_secondary_text">#A8B1C2</color>
+    <color name="balance_xtu_badge_bg">#D1FAE5</color>
+    <color name="balance_xtu_badge_text">#05603A</color>
+    <color name="balance_root_badge_bg">#E9D7FE</color>
+    <color name="balance_root_badge_text">#6941C6</color>
 </resources>

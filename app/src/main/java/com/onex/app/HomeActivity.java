@@ -53,6 +53,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.EnumMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -61,6 +63,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import java.text.DateFormat;
+import java.text.NumberFormat;
 import java.util.Date;
 import java.util.Locale;
 
@@ -70,8 +73,12 @@ public final class HomeActivity extends AppCompatActivity {
     private DrawerLayout drawerLayout;
     private ImageButton accountInfoButton;
     private LinearProgressIndicator authProgress;
-    private TextView authStatus;
-    private TextView homeUsername;
+    private ImageButton balanceVisibilityButton;
+    private TextView balanceXtuValue;
+    private TextView balanceInitialAssetValue;
+    private boolean balancesVisible = true;
+    private String latestBalanceXtu = "0";
+    private String latestBalanceInitialAsset = "0";
     private TextView drawerSessionStatus;
     private TextView drawerQrUsername;
     private ImageView drawerQrCode;
@@ -141,8 +148,14 @@ public final class HomeActivity extends AppCompatActivity {
         drawerLayout = findViewById(R.id.homeDrawerLayout);
         accountInfoButton = findViewById(R.id.btnAccountInfo);
         authProgress = findViewById(R.id.homeAuthProgress);
-        authStatus = findViewById(R.id.tvHomeAuthStatus);
-        homeUsername = findViewById(R.id.tvHomeUsername);
+        balanceVisibilityButton = findViewById(R.id.btnToggleBalances);
+        balanceXtuValue = findViewById(R.id.tvBalanceXtu);
+        balanceInitialAssetValue = findViewById(R.id.tvBalanceInitialAsset);
+        balanceVisibilityButton.setOnClickListener(v -> {
+            balancesVisible = !balancesVisible;
+            renderBalanceValues();
+        });
+        renderBalanceValues();
         drawerSessionStatus = findViewById(R.id.tvDrawerSessionStatus);
         drawerQrUsername = findViewById(R.id.tvDrawerQrUsername);
         drawerQrCode = findViewById(R.id.ivDrawerQrCode);
@@ -194,7 +207,6 @@ public final class HomeActivity extends AppCompatActivity {
         viewModel.start(OneXApp.consumePendingSignIn());
         String initialUsername = viewModel.getUsername().isEmpty()
                 ? "XUSER-000000" : viewModel.getUsername();
-        homeUsername.setText(viewModel.getUsername().isEmpty() ? "—" : viewModel.getUsername());
         updateDrawerQrCode(initialUsername);
 
         backCallback = new OnBackPressedCallback(true) {
@@ -253,31 +265,20 @@ public final class HomeActivity extends AppCompatActivity {
 
     private void renderState(SignInViewModel.UiState state) {
         if (state == null || navigationHandled) return;
-        authProgress.setProgress(state.progress);
+        if (authProgress != null) authProgress.setProgress(state.progress);
         switch (state.status) {
             case IDLE:
-                authStatus.setText(R.string.home_auth_starting);
-                break;
             case REQUESTING_CHALLENGE:
-                authStatus.setText(R.string.home_auth_requesting);
+            case SIGNING_IN:
+                // The horizontal toolbar progress indicator is the sole sign-in status UI.
                 break;
             case WAITING_FOR_SEED:
-                if (viewModel.isSeedSubmissionInProgress()) {
-                    authStatus.setText(R.string.home_auth_verifying);
-                } else {
-                    authStatus.setText(R.string.home_auth_waiting_seed);
-                    showSeedPrompt();
-                }
-                break;
-            case SIGNING_IN:
-                authStatus.setText(R.string.home_auth_verifying);
+                if (!viewModel.isSeedSubmissionInProgress()) showSeedPrompt();
                 break;
             case PASSWORD_CHANGE_REQUIRED:
-                authStatus.setText(R.string.home_auth_password_change);
                 launchTemporaryPasswordChangeActivity();
                 break;
             case PASSWORD_CHANGE_RUNNING:
-                authStatus.setText(R.string.home_auth_password_saving);
                 if (!passwordDialogShowing) showPasswordChangePrompt(true);
                 setPasswordDialogButtonsEnabled(false);
                 break;
@@ -295,15 +296,13 @@ public final class HomeActivity extends AppCompatActivity {
                 } else {
                     showMessage(getString(passwordErrorRes));
                 }
-                authStatus.setText(R.string.home_auth_password_change);
                 break;
             case PASSWORD_CHANGED:
                 returnToLogin(R.string.password_changed);
                 break;
             case SUCCESS:
                 authenticated = true;
-                authProgress.setProgress(100);
-                authStatus.setText(R.string.home_auth_ready);
+                if (authProgress != null) authProgress.setProgress(100);
                 updateAccountProfile(state.response);
                 long expiresAt = state.response == null
                         ? 0L : state.response.optLong("device_session_expires_at_ms", 0L);
@@ -329,8 +328,7 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void handleSignInFailure(int messageRes) {
-        authStatus.setText(messageRes);
-        authProgress.setProgress(10);
+        if (authProgress != null) authProgress.setProgress(10);
         if (messageRes == R.string.internet_unavailable && networkStatusMonitor != null) {
             networkStatusMonitor.refresh();
         } else {
@@ -473,6 +471,7 @@ public final class HomeActivity extends AppCompatActivity {
 
     private void renderAccountSnapshot(JSONObject response) {
         if (response == null || !authenticated || isFinishing() || isDestroyed()) return;
+        renderBalances(response);
         JSONObject profile = response.optJSONObject("account_profile");
         if (profile == null) profile = response;
         boolean wasTelegramLinked = telegramLinked;
@@ -481,6 +480,61 @@ public final class HomeActivity extends AppCompatActivity {
             Snackbar.make(root, R.string.telegram_linked_success, Snackbar.LENGTH_LONG).show();
         }
         handleLegalDocumentUpdates(response.optJSONObject("legal_document_updates"));
+    }
+
+    /** Reads exact decimal strings from /app/user-last-stock without converting balances to double. */
+    private void renderBalances(JSONObject response) {
+        if (response != null) {
+            String xtu = response.optString("balance_xtu", "").trim();
+            if (xtu.isEmpty() || "null".equalsIgnoreCase(xtu)) {
+                // Compatibility with older servers that only returned the legacy numeric msg.
+                xtu = response.optString("msg", "").trim();
+            }
+            String initial = response.optString("balance_initial_asset", "").trim();
+            if (!xtu.isEmpty() && !"null".equalsIgnoreCase(xtu)) latestBalanceXtu = xtu;
+            if (!initial.isEmpty() && !"null".equalsIgnoreCase(initial)) {
+                latestBalanceInitialAsset = initial;
+            }
+        }
+        renderBalanceValues();
+    }
+
+    private void renderBalanceValues() {
+        if (balanceXtuValue == null || balanceInitialAssetValue == null
+                || balanceVisibilityButton == null) return;
+        if (balancesVisible) {
+            balanceXtuValue.setText(formatBalance(latestBalanceXtu));
+            balanceInitialAssetValue.setText(formatBalance(latestBalanceInitialAsset));
+            balanceVisibilityButton.setImageResource(R.drawable.ic_visibility);
+            balanceVisibilityButton.setContentDescription(getString(R.string.balance_hide));
+        } else {
+            String masked = "••••••••";
+            balanceXtuValue.setText(masked);
+            balanceInitialAssetValue.setText(masked);
+            balanceVisibilityButton.setImageResource(R.drawable.ic_visibility_off);
+            balanceVisibilityButton.setContentDescription(getString(R.string.balance_show));
+        }
+    }
+
+    private String formatBalance(String rawValue) {
+        if (rawValue == null || rawValue.trim().isEmpty()) {
+            return "0";
+        }
+        try {
+            BigDecimal amount = new BigDecimal(rawValue.trim());
+            if (amount.signum() < 0) return "0";
+            Locale locale = getResources().getConfiguration().getLocales().isEmpty()
+                    ? Locale.ENGLISH : getResources().getConfiguration().getLocales().get(0);
+            NumberFormat formatter = NumberFormat.getNumberInstance(locale);
+            formatter.setGroupingUsed(true);
+            formatter.setMinimumFractionDigits(0);
+            int fractionDigits = Math.max(0, amount.stripTrailingZeros().scale());
+            formatter.setMaximumFractionDigits(Math.min(340, fractionDigits));
+            formatter.setRoundingMode(RoundingMode.DOWN);
+            return formatter.format(amount);
+        } catch (NumberFormatException error) {
+            return "0";
+        }
     }
 
     private void handleLegalDocumentUpdates(JSONObject updates) {

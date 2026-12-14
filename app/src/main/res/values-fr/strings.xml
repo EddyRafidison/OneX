@@ -284,4 +284,10 @@
     <string name="account_qr_saved">Code QR enregistré dans Images/OneX sous le nom %1$s</string>
     <string name="account_qr_save_failed">Impossible d’enregistrer le code QR.</string>
     <string name="account_qr_permission_denied">L’autorisation de stockage est nécessaire pour enregistrer le code QR sur cette version d’Android.</string>
+    <string name="home_balances_title">Vos soldes</string>
+    <string name="balance_show">Afficher les soldes</string>
+    <string name="balance_hide">Masquer les soldes</string>
+    <string name="balance_pending">0</string>
+    <string name="balance_xtu_badge">XTU</string>
+    <string name="balance_root_badge">Root</string>
 </resources>

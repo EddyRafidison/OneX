@@ -98,34 +98,17 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="22dp"
-                android:paddingTop="30dp"
-                android:paddingEnd="22dp"
-                android:paddingBottom="32dp">
-
-                <TextView
-                    android:id="@+id/tvHomeWelcome"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/home_welcome_title"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/home_welcome_subtitle"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="14sp" />
+                android:paddingStart="14dp"
+                android:paddingTop="18dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="28dp">
 
                 <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardHomeBalances"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="26dp"
                     app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                    app:cardCornerRadius="24dp"
+                    app:cardCornerRadius="20dp"
                     app:cardElevation="1dp"
                     app:strokeColor="?attr/colorOutlineVariant"
                     app:strokeWidth="1dp">
@@ -134,59 +117,174 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="22dp">
+                        android:paddingStart="12dp"
+                        android:paddingTop="14dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="14dp">
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/home_security_title"
+                            android:text="@string/home_balances_title"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="17sp"
+                            android:textSize="15sp"
                             android:textStyle="bold" />
 
-                        <TextView
-                            android:id="@+id/tvHomeAuthStatus"
+                        <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:drawablePadding="8dp"
-                            android:text="@string/home_auth_starting"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="14sp" />
+                            android:layout_height="88dp"
+                            android:layout_marginTop="8dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginTop="18dp"
-                            android:layout_marginBottom="16dp"
-                            android:background="?attr/colorOutlineVariant" />
+                            <com.google.android.material.card.MaterialCardView
+                                android:layout_width="64dp"
+                                android:layout_height="64dp"
+                                android:layout_gravity="center_vertical"
+                                app:cardBackgroundColor="?attr/colorSurface"
+                                app:cardCornerRadius="16dp"
+                                app:cardElevation="0dp"
+                                app:strokeColor="?attr/colorOutlineVariant"
+                                app:strokeWidth="1dp">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/account_username_label"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="12sp" />
+                                <ImageButton
+                                    android:id="@+id/btnToggleBalances"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:contentDescription="@string/balance_hide"
+                                    android:padding="18dp"
+                                    android:scaleType="centerInside"
+                                    android:src="@drawable/ic_visibility"
+                                    app:tint="?attr/colorPrimary" />
+                            </com.google.android.material.card.MaterialCardView>
 
-                        <TextView
-                            android:id="@+id/tvHomeUsername"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="—"
-                            android:textColor="?attr/colorOnSurface"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
+                            <View
+                                android:layout_width="1dp"
+                                android:layout_height="72dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_marginEnd="8dp"
+                                android:background="?attr/colorOutlineVariant" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="88dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="0dp"
+                                    android:layout_weight="1"
+                                    android:gravity="center"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="16dp"
+                                        android:layout_gravity="end"
+                                        android:background="@drawable/bg_balance_xtu_badge"
+                                        android:gravity="center"
+                                        android:paddingStart="7dp"
+                                        android:paddingEnd="7dp"
+                                        android:text="@string/balance_xtu_badge"
+                                        android:textColor="@color/balance_xtu_badge_text"
+                                        android:textSize="9sp"
+                                        android:textStyle="bold" />
+
+                                    <HorizontalScrollView
+                                        android:id="@+id/scrollBalanceXtu"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="0dp"
+                                        android:layout_weight="1"
+                                        android:fillViewport="true"
+                                        android:gravity="center"
+                                        android:overScrollMode="never"
+                                        android:scrollbars="none">
+
+                                        <TextView
+                                            android:id="@+id/tvBalanceXtu"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="match_parent"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:fontFeatureSettings="tnum"
+                                            android:gravity="center"
+                                            android:includeFontPadding="false"
+                                            android:longClickable="false"
+                                            android:clickable="false"
+                                            android:focusable="false"
+                                            android:maxLines="1"
+                                            android:paddingStart="3dp"
+                                            android:paddingEnd="3dp"
+                                            android:text="0"
+                                            android:textColor="?attr/colorOnSurface"
+                                            android:textDirection="ltr"
+                                            android:textIsSelectable="false"
+                                            android:textSize="19sp"
+                                            android:textStyle="bold" />
+                                    </HorizontalScrollView>
+                                </LinearLayout>
+
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:background="?attr/colorOutlineVariant" />
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="0dp"
+                                    android:layout_weight="1"
+                                    android:gravity="center"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="16dp"
+                                        android:layout_gravity="end"
+                                        android:background="@drawable/bg_balance_root_badge"
+                                        android:gravity="center"
+                                        android:paddingStart="7dp"
+                                        android:paddingEnd="7dp"
+                                        android:text="@string/balance_root_badge"
+                                        android:textColor="@color/balance_root_badge_text"
+                                        android:textSize="9sp"
+                                        android:textStyle="bold" />
+
+                                    <HorizontalScrollView
+                                        android:id="@+id/scrollBalanceInitialAsset"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="0dp"
+                                        android:layout_weight="1"
+                                        android:fillViewport="true"
+                                        android:gravity="center"
+                                        android:overScrollMode="never"
+                                        android:scrollbars="none">
+
+                                        <TextView
+                                            android:id="@+id/tvBalanceInitialAsset"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="match_parent"
+                                            android:fontFamily="sans-serif"
+                                            android:fontFeatureSettings="tnum"
+                                            android:gravity="center"
+                                            android:includeFontPadding="false"
+                                            android:longClickable="false"
+                                            android:clickable="false"
+                                            android:focusable="false"
+                                            android:maxLines="1"
+                                            android:paddingStart="3dp"
+                                            android:paddingEnd="3dp"
+                                            android:text="0"
+                                            android:textColor="?attr/colorOnSurface"
+                                            android:textDirection="ltr"
+                                            android:textIsSelectable="false"
+                                            android:textSize="14sp" />
+                                    </HorizontalScrollView>
+                                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="22dp"
-                    android:text="@string/home_account_drawer_hint"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
             </LinearLayout>
         </ScrollView>
 
