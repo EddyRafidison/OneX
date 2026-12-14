@@ -21,4 +21,16 @@
     <color name="balance_xtu_badge_text">#05603A</color>
     <color name="balance_root_badge_bg">#E9D7FE</color>
     <color name="balance_root_badge_text">#6941C6</color>
+    <color name="action_icon">#FFFFFFFF</color>
+    <color name="action_ripple">#66FFFFFF</color>
+    <color name="action_highlight">#4DFFFFFF</color>
+    <color name="action_highlight_end">#00FFFFFF</color>
+    <color name="action_recharge_start">#12A15E</color>
+    <color name="action_recharge_end">#067647</color>
+    <color name="action_transfer_start">#2E7CF6</color>
+    <color name="action_transfer_end">#1849A9</color>
+    <color name="action_sell_start">#E67A0A</color>
+    <color name="action_sell_end">#B54708</color>
+    <color name="action_withdraw_start">#7F56D9</color>
+    <color name="action_withdraw_end">#53389E</color>
 </resources>

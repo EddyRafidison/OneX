@@ -284,10 +284,19 @@
     <string name="account_qr_saved">Code QR enregistré dans Images/OneX sous le nom %1$s</string>
     <string name="account_qr_save_failed">Impossible d’enregistrer le code QR.</string>
     <string name="account_qr_permission_denied">L’autorisation de stockage est nécessaire pour enregistrer le code QR sur cette version d’Android.</string>
-    <string name="home_balances_title">Vos soldes</string>
     <string name="balance_show">Afficher les soldes</string>
     <string name="balance_hide">Masquer les soldes</string>
     <string name="balance_pending">0</string>
     <string name="balance_xtu_badge">XTU</string>
     <string name="balance_root_badge">Root</string>
+    <string name="home_figures_title">Vos chiffres</string>
+    <string name="home_action_recharge">Recharger</string>
+    <string name="home_action_transfer">Transférer</string>
+    <string name="home_action_sell">Vendre</string>
+    <string name="home_action_withdraw">Retirer</string>
+    <string name="home_action_recharge_desc">Recharger votre solde</string>
+    <string name="home_action_transfer_desc">Transférer des fonds</string>
+    <string name="home_action_sell_desc">Vendre directement</string>
+    <string name="home_action_withdraw_desc">Retirer vers votre portefeuille</string>
+    <string name="home_action_coming_soon">Cette fonctionnalité sera bientôt disponible.</string>
 </resources>

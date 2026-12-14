@@ -17,9 +17,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.InputType;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -76,6 +78,8 @@ public final class HomeActivity extends AppCompatActivity {
     private ImageButton balanceVisibilityButton;
     private TextView balanceXtuValue;
     private TextView balanceInitialAssetValue;
+    private HorizontalScrollView balanceXtuScroll;
+    private HorizontalScrollView balanceInitialAssetScroll;
     private boolean balancesVisible = true;
     private String latestBalanceXtu = "0";
     private String latestBalanceInitialAsset = "0";
@@ -151,10 +155,20 @@ public final class HomeActivity extends AppCompatActivity {
         balanceVisibilityButton = findViewById(R.id.btnToggleBalances);
         balanceXtuValue = findViewById(R.id.tvBalanceXtu);
         balanceInitialAssetValue = findViewById(R.id.tvBalanceInitialAsset);
+        balanceXtuScroll = findViewById(R.id.scrollBalanceXtu);
+        balanceInitialAssetScroll = findViewById(R.id.scrollBalanceInitialAsset);
         balanceVisibilityButton.setOnClickListener(v -> {
             balancesVisible = !balancesVisible;
             renderBalanceValues();
         });
+        // Réajuste la taille des chiffres quand la largeur disponible change (rotation, multi-fenêtre).
+        View.OnLayoutChangeListener balanceWidthListener = (v, left, top, right, bottom,
+                                                           oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) fitBalanceTexts();
+        };
+        balanceXtuScroll.addOnLayoutChangeListener(balanceWidthListener);
+        balanceInitialAssetScroll.addOnLayoutChangeListener(balanceWidthListener);
+        bindBalanceActions();
         renderBalanceValues();
         drawerSessionStatus = findViewById(R.id.tvDrawerSessionStatus);
         drawerQrUsername = findViewById(R.id.tvDrawerQrUsername);
@@ -513,6 +527,58 @@ public final class HomeActivity extends AppCompatActivity {
             balanceInitialAssetValue.setText(masked);
             balanceVisibilityButton.setImageResource(R.drawable.ic_visibility_off);
             balanceVisibilityButton.setContentDescription(getString(R.string.balance_show));
+        }
+        fitBalanceTexts();
+    }
+
+    /**
+     * Les soldes sont affichés au plus grand corps possible, centrés et sur une seule ligne.
+     * Si un solde est très long, la taille diminue jusqu'à un minimum lisible ; au-delà,
+     * le HorizontalScrollView permet de faire défiler le texte.
+     */
+    private void fitBalanceTexts() {
+        if (balanceXtuScroll == null || balanceInitialAssetScroll == null) return;
+        balanceXtuScroll.post(() -> fitBalanceText(balanceXtuValue, balanceXtuScroll, 32f, 16f));
+        balanceInitialAssetScroll.post(() ->
+                fitBalanceText(balanceInitialAssetValue, balanceInitialAssetScroll, 20f, 12f));
+    }
+
+    private void fitBalanceText(TextView view, HorizontalScrollView holder, float maxSp, float minSp) {
+        if (view == null || holder == null) return;
+        int available = holder.getWidth() - holder.getPaddingLeft() - holder.getPaddingRight()
+                - view.getPaddingLeft() - view.getPaddingRight();
+        if (available <= 0) return;
+        CharSequence text = view.getText();
+        float size = maxSp;
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        while (size > minSp && view.getPaint().measureText(text, 0, text.length()) > available) {
+            size -= 1f;
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        }
+        holder.scrollTo(0, 0);
+    }
+
+    // ---- Boutons d'action sous les soldes ----
+
+    private void bindBalanceActions() {
+        int[] actionIds = {
+                R.id.btnRecharge,        // + : recharger
+                R.id.btnTransfer,        // − : transférer
+                R.id.btnSellDirect,      // vendre directement
+                R.id.btnWithdrawToWallet // retirer vers le portefeuille
+        };
+        for (int id : actionIds) {
+            findViewById(id).setOnClickListener(v -> onBalanceActionClicked(v.getId()));
+        }
+    }
+
+    /** Point d'entrée des 4 actions ; les écrans correspondants restent à brancher ici. */
+    private void onBalanceActionClicked(int actionId) {
+        if (actionId == R.id.btnRecharge
+                || actionId == R.id.btnTransfer
+                || actionId == R.id.btnSellDirect
+                || actionId == R.id.btnWithdrawToWallet) {
+            showMessage(getString(R.string.home_action_coming_soon));
         }
     }
 

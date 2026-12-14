@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bouton rond : dégradé + reflet en haut (effet 3D) + ripple circulaire clair -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/action_ripple">
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <gradient
+                        android:angle="315"
+                        android:endColor="@color/action_transfer_end"
+                        android:startColor="@color/action_transfer_start"
+                        android:type="linear" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="oval">
+                    <gradient
+                        android:angle="270"
+                        android:centerColor="@color/action_highlight_end"
+                        android:endColor="@color/action_highlight_end"
+                        android:startColor="@color/action_highlight"
+                        android:type="linear" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape android:shape="oval">
+            <solid android:color="@android:color/white" />
+        </shape>
+    </item>
+</ripple>

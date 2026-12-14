@@ -62,6 +62,9 @@ public class LegalActivity extends AppCompatActivity {
 
         TextView title = findViewById(R.id.tvLegalTitle);
         title.setText("terms".equals(documentType) ? R.string.terms_title : R.string.privacy_title);
+        setTitle("terms".equals(documentType) ? R.string.terms_title : R.string.privacy_title);
+        findViewById(R.id.btnLegalBack).setOnClickListener(
+                view -> getOnBackPressedDispatcher().onBackPressed());
         web = findViewById(R.id.webLegal);
         progress = findViewById(R.id.legalProgress);
         confirmButton = findViewById(R.id.btnConfirmLegal);

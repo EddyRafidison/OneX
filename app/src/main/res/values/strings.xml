@@ -284,10 +284,19 @@
     <string name="account_qr_saved">QR code saved to Pictures/OneX as %1$s</string>
     <string name="account_qr_save_failed">Could not save the QR code.</string>
     <string name="account_qr_permission_denied">Storage permission is required to save the QR code on this Android version.</string>
-    <string name="home_balances_title">Your balances</string>
     <string name="balance_show">Show balances</string>
     <string name="balance_hide">Hide balances</string>
     <string name="balance_pending">0</string>
     <string name="balance_xtu_badge">XTU</string>
     <string name="balance_root_badge">Root</string>
+    <string name="home_figures_title">Your figures</string>
+    <string name="home_action_recharge">Top up</string>
+    <string name="home_action_transfer">Transfer</string>
+    <string name="home_action_sell">Sell</string>
+    <string name="home_action_withdraw">Withdraw</string>
+    <string name="home_action_recharge_desc">Top up your balance</string>
+    <string name="home_action_transfer_desc">Transfer funds</string>
+    <string name="home_action_sell_desc">Sell directly</string>
+    <string name="home_action_withdraw_desc">Withdraw to your wallet</string>
+    <string name="home_action_coming_soon">This feature is coming soon.</string>
 </resources>
