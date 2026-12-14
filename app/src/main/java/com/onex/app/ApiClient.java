@@ -174,6 +174,7 @@ public final class ApiClient {
         connection.setRequestProperty("Accept", "text/html");
         connection.setRequestProperty("Cache-Control", "no-cache, no-store");
 
+        ApiRequestProgressManager.RequestHandle progressHandle = ApiRequestProgressManager.beginRequest();
         try {
             int status = connection.getResponseCode();
             if (status != HttpsURLConnection.HTTP_OK) {
@@ -199,7 +200,12 @@ public final class ApiClient {
             }
             return new LegalDocument(html, version.trim(), language);
         } finally {
-            connection.disconnect();
+            try {
+                connection.disconnect();
+            } finally {
+                // Never leave the process-wide progress counter active, even if cleanup fails.
+                progressHandle.close();
+            }
         }
     }
 
@@ -246,6 +252,9 @@ public final class ApiClient {
             }
         }
 
+        // Preflight has already confirmed validated Internet. The shared bar is shown only
+        // for an actual HTTP exchange, never for an offline preflight failure.
+        ApiRequestProgressManager.RequestHandle progressHandle = ApiRequestProgressManager.beginRequest();
         try {
             connection.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream output = connection.getOutputStream()) {
@@ -287,7 +296,12 @@ public final class ApiClient {
             response.put("_http_status", status);
             return response;
         } finally {
-            connection.disconnect();
+            try {
+                connection.disconnect();
+            } finally {
+                // Never leave the process-wide progress counter active, even if cleanup fails.
+                progressHandle.close();
+            }
         }
     }
 

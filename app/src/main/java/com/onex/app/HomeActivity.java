@@ -36,6 +36,8 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
@@ -67,6 +69,7 @@ import java.util.Set;
 import java.text.DateFormat;
 import java.text.NumberFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /** Home shell opens immediately; authentication continues securely in the background. */
@@ -84,6 +87,7 @@ public final class HomeActivity extends AppCompatActivity {
     private String latestBalanceXtu = "0";
     private String latestBalanceInitialAsset = "0";
     private String latestFreeXtuBalance = "";
+    private boolean hasReceivedAccountBalances;
     private TextView drawerSessionStatus;
     private TextView drawerQrUsername;
     private ImageView drawerQrCode;
@@ -106,6 +110,18 @@ public final class HomeActivity extends AppCompatActivity {
     private TextView passwordDialogError;
     private View root;
     private NetworkStatusMonitor networkStatusMonitor;
+    private ApiRequestProgressManager.Subscription requestProgressSubscription;
+    private static final int HOME_HISTORY_PREVIEW_LIMIT = 5;
+    private View homeHistorySection;
+    private RecyclerView homeHistoryRecycler;
+    private TextView homeHistoryEmpty;
+    private TransactionHistoryAdapter homeHistoryAdapter;
+    private String homeHistoryUsername = "";
+    private final ExecutorService historyUiExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "onex-home-history-ui-db");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable failureNavigationRunnable;
     private boolean failureReturnPending;
@@ -149,7 +165,14 @@ public final class HomeActivity extends AppCompatActivity {
         setContentView(R.layout.activity_home);
 
         root = findViewById(R.id.homeRoot);
+        configureHomeHistoryPreview();
         networkStatusMonitor = new NetworkStatusMonitor(this, root);
+        networkStatusMonitor.setOnValidatedInternetListener(() -> {
+            if (authenticated && !isFinishing() && !isDestroyed()) {
+                requestAccountSnapshot(true);
+                syncTransactionHistory();
+            }
+        });
         drawerLayout = findViewById(R.id.homeDrawerLayout);
         accountInfoButton = findViewById(R.id.btnAccountInfo);
         authProgress = findViewById(R.id.homeAuthProgress);
@@ -194,7 +217,6 @@ public final class HomeActivity extends AppCompatActivity {
         drawerTerms.setPaintFlags(drawerTerms.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
         drawerPrivacy.setPaintFlags(drawerPrivacy.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
 
-        authProgress.setProgress(10);
         drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, GravityCompat.END);
         drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
             @Override
@@ -233,6 +255,74 @@ public final class HomeActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, backCallback);
     }
 
+    private void configureHomeHistoryPreview() {
+        homeHistorySection = findViewById(R.id.sectionHomeHistory);
+        homeHistoryRecycler = findViewById(R.id.rvHomeTransactionHistory);
+        homeHistoryEmpty = findViewById(R.id.tvHomeHistoryEmpty);
+        TextView seeAll = findViewById(R.id.tvHomeHistorySeeAll);
+        homeHistoryRecycler.setLayoutManager(new LinearLayoutManager(this));
+        // The parent home ScrollView handles vertical gestures; the preview is deliberately
+        // short (five rows) and does not create a second nested scrolling viewport.
+        homeHistoryRecycler.setNestedScrollingEnabled(false);
+        homeHistoryRecycler.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        homeHistorySection.setVisibility(View.GONE);
+        seeAll.setOnClickListener(view -> openHistoryActivity());
+    }
+
+    private void initializeHomeHistoryPreview() {
+        if (!authenticated || viewModel == null || isFinishing() || isDestroyed()) return;
+        String username = viewModel.getUsername();
+        if (username == null || username.trim().isEmpty()) return;
+        username = username.trim().toUpperCase(Locale.ROOT);
+        if (!username.equals(homeHistoryUsername) || homeHistoryAdapter == null) {
+            homeHistoryUsername = username;
+            homeHistoryAdapter = new TransactionHistoryAdapter(username);
+            homeHistoryRecycler.setAdapter(homeHistoryAdapter);
+        }
+        homeHistorySection.setVisibility(View.VISIBLE);
+        loadHomeHistoryPreview();
+    }
+
+    private void loadHomeHistoryPreview() {
+        if (!authenticated || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()
+                || isFinishing() || isDestroyed()) return;
+        final String requestedUsername = homeHistoryUsername;
+        try {
+            historyUiExecutor.execute(() -> {
+                List<TransactionEntity> records;
+                try {
+                    records = TransactionHistoryRepository.getStoredPage(
+                            getApplicationContext(), requestedUsername, HOME_HISTORY_PREVIEW_LIMIT, 0);
+                } catch (RuntimeException databaseError) {
+                    records = new java.util.ArrayList<>();
+                }
+                final List<TransactionEntity> result = records;
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed() || !authenticated
+                            || !requestedUsername.equals(homeHistoryUsername)
+                            || homeHistoryAdapter == null) return;
+                    homeHistoryAdapter.replaceAll(result);
+                    boolean empty = result.isEmpty();
+                    homeHistoryEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+                    homeHistoryRecycler.setVisibility(empty ? View.GONE : View.VISIBLE);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // Activity is being destroyed; the next Home instance will reload Room data.
+        }
+    }
+
+    private void openHistoryActivity() {
+        if (!authenticated || navigationHandled) {
+            showMessage(getString(R.string.home_auth_in_progress_back_blocked));
+            return;
+        }
+        if (drawerLayout != null && drawerLayout.isDrawerVisible(GravityCompat.END)) {
+            drawerLayout.closeDrawer(GravityCompat.END);
+        }
+        startActivity(new Intent(this, HistoryActivity.class));
+    }
+
     /** Point d'entrée unique : flèche du Toolbar ET bouton/geste retour du système. */
     private void handleBackNavigation() {
         if (drawerLayout.isDrawerVisible(GravityCompat.END)) {
@@ -250,6 +340,9 @@ public final class HomeActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        if (authProgress != null) {
+            requestProgressSubscription = ApiRequestProgressManager.bind(authProgress);
+        }
         if (networkStatusMonitor != null) networkStatusMonitor.start();
         if (authenticated) startAccountPolling();
     }
@@ -263,6 +356,7 @@ public final class HomeActivity extends AppCompatActivity {
             boolean forceRefresh = refreshOnNextResume;
             refreshOnNextResume = false;
             requestAccountSnapshot(forceRefresh);
+            syncTransactionHistory();
         }
     }
 
@@ -275,12 +369,15 @@ public final class HomeActivity extends AppCompatActivity {
             failureNavigationRunnable = null;
         }
         if (networkStatusMonitor != null) networkStatusMonitor.stop();
+        if (requestProgressSubscription != null) {
+            requestProgressSubscription.close();
+            requestProgressSubscription = null;
+        }
         super.onStop();
     }
 
     private void renderState(SignInViewModel.UiState state) {
         if (state == null || navigationHandled) return;
-        if (authProgress != null) authProgress.setProgress(state.progress);
         switch (state.status) {
             case IDLE:
             case REQUESTING_CHALLENGE:
@@ -317,7 +414,7 @@ public final class HomeActivity extends AppCompatActivity {
                 break;
             case SUCCESS:
                 authenticated = true;
-                if (authProgress != null) authProgress.setProgress(100);
+                initializeHomeHistoryPreview();
                 updateAccountProfile(state.response);
                 long expiresAt = state.response == null
                         ? 0L : state.response.optLong("device_session_expires_at_ms", 0L);
@@ -331,6 +428,7 @@ public final class HomeActivity extends AppCompatActivity {
                 }
                 showTelegramLinkPromptIfNeeded();
                 startAccountPolling();
+                syncTransactionHistory();
                 break;
             case FAILED:
                 int messageRes = state.messageRes != 0
@@ -343,7 +441,6 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void handleSignInFailure(int messageRes) {
-        if (authProgress != null) authProgress.setProgress(10);
         if (messageRes == R.string.internet_unavailable && networkStatusMonitor != null) {
             networkStatusMonitor.refresh();
         } else {
@@ -379,6 +476,7 @@ public final class HomeActivity extends AppCompatActivity {
                 AccountActionActivity.ACTION_SEED));
         findViewById(R.id.menuContact).setOnClickListener(v -> openAccountAction(
                 AccountActionActivity.ACTION_CONTACT));
+        findViewById(R.id.menuHistory).setOnClickListener(v -> openHistoryActivity());
         findViewById(R.id.menuDeleteAccount).setOnClickListener(v -> openAccountAction(
                 AccountActionActivity.ACTION_DELETE));
         findViewById(R.id.menuTerms).setOnClickListener(v -> openLegalDocument("terms"));
@@ -475,6 +573,23 @@ public final class HomeActivity extends AppCompatActivity {
         mainHandler.postDelayed(accountRefreshRunnable, 65_000L);
     }
 
+    private void syncTransactionHistory() {
+        if (!authenticated || viewModel == null || isFinishing() || isDestroyed()) return;
+        String username = viewModel.getUsername();
+        if (username == null || username.trim().isEmpty()) return;
+        // Render locally cached records immediately; replace the preview when the incremental
+        // sync has durably committed its page and cursor to Room.
+        loadHomeHistoryPreview();
+        TransactionHistoryRepository.syncLatest(getApplicationContext(), username, result -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (result != null && result.networkUnavailable && networkStatusMonitor != null) {
+                networkStatusMonitor.refresh();
+                return;
+            }
+            if (result != null && result.success) loadHomeHistoryPreview();
+        });
+    }
+
     private void requestAccountSnapshot(boolean force) {
         if (!authenticated || viewModel == null || isFinishing() || isDestroyed()) return;
         if (!force && !getLifecycle().getCurrentState().isAtLeast(
@@ -500,6 +615,8 @@ public final class HomeActivity extends AppCompatActivity {
     /** Reads exact decimal strings from /app/user-last-stock without converting balances to double. */
     private void renderBalances(JSONObject response) {
         if (response != null) {
+            String previousXtu = latestBalanceXtu;
+            String previousInitialAsset = latestBalanceInitialAsset;
             String xtu = response.optString("balance_xtu", "").trim();
             if (xtu.isEmpty() || "null".equalsIgnoreCase(xtu)) {
                 // Compatibility with older servers that only returned the legacy numeric msg.
@@ -521,6 +638,14 @@ public final class HomeActivity extends AppCompatActivity {
                     latestFreeXtuBalance = available;
                 }
             }
+            boolean balanceChanged = hasReceivedAccountBalances
+                    && (!latestBalanceXtu.equals(previousXtu)
+                    || !latestBalanceInitialAsset.equals(previousInitialAsset));
+            hasReceivedAccountBalances = true;
+            // A credited deposit or a finalized external operation can land later than the
+            // initiating request. Synchronize history only when the server reports a balance
+            // change, not on every periodic /app/user-last-stock poll.
+            if (balanceChanged) syncTransactionHistory();
         }
         renderBalanceValues();
     }
@@ -1081,6 +1206,7 @@ public final class HomeActivity extends AppCompatActivity {
         }
         if (networkStatusMonitor != null) networkStatusMonitor.stop();
         ioExecutor.shutdown();
+        historyUiExecutor.shutdown();
         super.onDestroy();
     }
 }

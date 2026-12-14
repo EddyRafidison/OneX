@@ -1,0 +1,236 @@
+package com.onex.app;
+
+import android.os.Bundle;
+import android.view.View;
+import android.widget.ImageButton;
+import android.widget.TextView;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.snackbar.Snackbar;
+
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Displays locally stored transaction history and fetches older pages only as the user scrolls. */
+public final class HistoryActivity extends AppCompatActivity {
+    private static final int LOCAL_PAGE_SIZE = 50;
+    private static final String PREFS = "onex_app_preferences";
+    private static final String PREF_LAST_USERNAME = "last_username";
+
+    private final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "onex-history-ui-db");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private View root;
+    private RecyclerView recyclerView;
+    private TextView emptyView;
+    private TransactionHistoryAdapter adapter;
+    private String username = "";
+    private int loadedCount;
+    private int totalStoredCount;
+    private boolean loadingMore;
+    private boolean serverOlderExhausted;
+    private NetworkStatusMonitor networkStatusMonitor;
+    private ApiRequestProgressManager.Subscription progressSubscription;
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_history);
+        root = findViewById(R.id.historyRoot);
+        recyclerView = findViewById(R.id.rvTransactionHistory);
+        emptyView = findViewById(R.id.tvHistoryEmpty);
+        networkStatusMonitor = new NetworkStatusMonitor(this, root);
+        networkStatusMonitor.setOnValidatedInternetListener(this::syncLatest);
+
+        username = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString(PREF_LAST_USERNAME, "").trim();
+        if (username.isEmpty()) {
+            finish();
+            return;
+        }
+
+        TextView title = findViewById(R.id.tvHistoryTitle);
+        title.setText(R.string.history_title);
+        setTitle(R.string.history_title);
+        ImageButton back = findViewById(R.id.btnHistoryBack);
+        back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+
+        adapter = new TransactionHistoryAdapter(username);
+        LinearLayoutManager layoutManager = new LinearLayoutManager(this);
+        recyclerView.setLayoutManager(layoutManager);
+        recyclerView.setAdapter(adapter);
+        recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@androidx.annotation.NonNull RecyclerView recyclerView,
+                                   int dx, int dy) {
+                if (dy > 0 && layoutManager.findLastVisibleItemPosition()
+                        >= adapter.getItemCount() - 6) {
+                    loadNextPage();
+                }
+            }
+        });
+        findViewById(R.id.btnHistoryRefresh).setOnClickListener(view -> syncLatest());
+        loadLocalFirstPage();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // The History Activity may itself be the foreground screen after returning from
+        // another app. Refresh on every foreground return even if network never went offline.
+        syncLatest();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        progressSubscription = ApiRequestProgressManager.bind(
+                findViewById(R.id.historyProgress));
+        if (networkStatusMonitor != null) networkStatusMonitor.start();
+    }
+
+    @Override
+    protected void onStop() {
+        if (networkStatusMonitor != null) networkStatusMonitor.stop();
+        if (progressSubscription != null) {
+            progressSubscription.close();
+            progressSubscription = null;
+        }
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        databaseExecutor.shutdown();
+        super.onDestroy();
+    }
+
+    private void loadLocalFirstPage() {
+        databaseExecutor.execute(() -> {
+            List<TransactionEntity> page = TransactionHistoryRepository.getStoredPage(
+                    getApplicationContext(), username, LOCAL_PAGE_SIZE, 0);
+            int count = TransactionHistoryDatabase.getInstance(getApplicationContext())
+                    .transactionHistoryDao().getStoredCount(username);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || adapter == null) return;
+                loadedCount = page.size();
+                totalStoredCount = count;
+                adapter.replaceAll(page);
+                updateEmptyState();
+            });
+        });
+    }
+
+    private void syncLatest() {
+        if (isFinishing() || isDestroyed() || username.isEmpty()) return;
+        TransactionHistoryRepository.syncLatest(getApplicationContext(), username, result -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (result != null && result.networkUnavailable) {
+                networkStatusMonitor.start();
+                networkStatusMonitor.refresh();
+                return;
+            }
+            if (result != null && result.success && !result.skipped) {
+                loadLocalFirstPage();
+            } else if (result != null && !result.success && !result.networkUnavailable) {
+                Snackbar.make(root, R.string.history_sync_failed, Snackbar.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void loadNextPage() {
+        if (loadingMore || isFinishing() || isDestroyed()) return;
+        loadingMore = true;
+        if (loadedCount < totalStoredCount) {
+            loadNextLocalPage();
+            return;
+        }
+        databaseExecutor.execute(() -> {
+            TransactionHistoryStateEntity state = TransactionHistoryRepository.getSyncState(
+                    getApplicationContext(), username);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    loadingMore = false;
+                    return;
+                }
+                if (state == null || !state.hasOlder || serverOlderExhausted) {
+                    serverOlderExhausted = true;
+                    loadingMore = false;
+                    return;
+                }
+                TransactionHistoryRepository.loadOlder(getApplicationContext(), username, result -> {
+                    if (isFinishing() || isDestroyed()) {
+                        loadingMore = false;
+                        return;
+                    }
+                    if (result != null && result.networkUnavailable) {
+                        networkStatusMonitor.start();
+                        networkStatusMonitor.refresh();
+                        loadingMore = false;
+                        return;
+                    }
+                    if (result != null && result.skipped) {
+                        loadingMore = false;
+                        recyclerView.postDelayed(this::loadNextPage, 900L);
+                        return;
+                    }
+                    if (result == null || !result.success) {
+                        Snackbar.make(root, R.string.history_older_load_failed, Snackbar.LENGTH_LONG).show();
+                        loadingMore = false;
+                        return;
+                    }
+                    if (result.newTransactions == 0 && !result.hasMore) serverOlderExhausted = true;
+                    databaseExecutor.execute(() -> {
+                        int newCount = TransactionHistoryDatabase.getInstance(getApplicationContext())
+                                .transactionHistoryDao().getStoredCount(username);
+                        List<TransactionEntity> page = TransactionHistoryRepository.getStoredPage(
+                                getApplicationContext(), username, LOCAL_PAGE_SIZE, loadedCount);
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            totalStoredCount = newCount;
+                            adapter.append(page);
+                            loadedCount += page.size();
+                            loadingMore = false;
+                            updateEmptyState();
+                        });
+                    });
+                });
+            });
+        });
+    }
+
+    private void loadNextLocalPage() {
+        final int offset = loadedCount;
+        databaseExecutor.execute(() -> {
+            List<TransactionEntity> page = TransactionHistoryRepository.getStoredPage(
+                    getApplicationContext(), username, LOCAL_PAGE_SIZE, offset);
+            int count = TransactionHistoryDatabase.getInstance(getApplicationContext())
+                    .transactionHistoryDao().getStoredCount(username);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    loadingMore = false;
+                    return;
+                }
+                adapter.append(page);
+                loadedCount += page.size();
+                totalStoredCount = count;
+                loadingMore = false;
+                updateEmptyState();
+            });
+        });
+    }
+
+    private void updateEmptyState() {
+        if (emptyView == null || adapter == null) return;
+        emptyView.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+        recyclerView.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
+    }
+}

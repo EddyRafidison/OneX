@@ -41,7 +41,6 @@ public final class AccountActionFragment extends Fragment {
     private TextInputEditText message;
     private TextInputEditText deleteConfirmation;
     private TextView errorText;
-    private View progress;
     private MaterialButton submitButton;
     private boolean handledSuccess;
 
@@ -85,7 +84,6 @@ public final class AccountActionFragment extends Fragment {
         message = view.findViewById(R.id.etActionMessage);
         deleteConfirmation = view.findViewById(R.id.etActionDeleteConfirm);
         errorText = view.findViewById(R.id.tvActionError);
-        progress = view.findViewById(R.id.actionProgress);
         submitButton = view.findViewById(R.id.btnActionSubmit);
 
         configureAction(heading, rules);
@@ -237,14 +235,12 @@ public final class AccountActionFragment extends Fragment {
         }
         submitButton.setEnabled(false);
         submitButton.setText(R.string.account_action_sending);
-        progress.setVisibility(View.VISIBLE);
         errorText.setVisibility(View.GONE);
         viewModel.submit(action, username, current, next, subjectText, messageText);
     }
 
     private void renderResult(AccountActionViewModel.ResultState state) {
         if (!isAdded() || state == null || !action.equals(state.action)) return;
-        progress.setVisibility(state.loading ? View.VISIBLE : View.GONE);
         submitButton.setEnabled(!state.loading);
         submitButton.setText(AccountActionActivity.ACTION_DELETE.equals(action)
                 ? R.string.menu_delete_account : R.string.account_action_submit);

@@ -35,6 +35,9 @@ public final class NetworkStatusMonitor {
     private boolean registered;
     private boolean dismissing;
     private boolean openingSettings;
+    private boolean hasReportedNetworkState;
+    private boolean lastReportedValidatedInternet;
+    private Runnable validatedInternetListener;
 
     private final ConnectivityManager.NetworkCallback callback =
             new ConnectivityManager.NetworkCallback() {
@@ -62,6 +65,11 @@ public final class NetworkStatusMonitor {
         this.anchor = anchor;
         this.connectivityManager = (ConnectivityManager) activity.getSystemService(
                 Context.CONNECTIVITY_SERVICE);
+    }
+
+    /** Optional callback invoked only when a previously unavailable network becomes validated. */
+    public void setOnValidatedInternetListener(Runnable listener) {
+        validatedInternetListener = listener;
     }
 
     public void start() {
@@ -118,9 +126,16 @@ public final class NetworkStatusMonitor {
 
     private void updateConnectivity(boolean hasInternet) {
         if (!active || activity.isFinishing() || activity.isDestroyed()) return;
+        boolean becameValidated = hasReportedNetworkState
+                && !lastReportedValidatedInternet && hasInternet;
+        hasReportedNetworkState = true;
+        lastReportedValidatedInternet = hasInternet;
         if (hasInternet) {
             openingSettings = false;
             dismissOfflineSnackbar();
+            if (becameValidated && validatedInternetListener != null) {
+                validatedInternetListener.run();
+            }
         } else if (!openingSettings) {
             showOfflineSnackbar();
         }

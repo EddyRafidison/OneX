@@ -54,7 +54,6 @@ public final class BalanceActionFragment extends Fragment {
     private MaterialButton submitButton;
     private MaterialButton copyAddressButton;
     private MaterialButton statusButton;
-    private View progress;
     private View resultCard;
     private TextView resultTitle;
     private TextView resultText;
@@ -126,7 +125,6 @@ public final class BalanceActionFragment extends Fragment {
         submitButton = view.findViewById(R.id.btnBalanceActionSubmit);
         copyAddressButton = view.findViewById(R.id.btnBalanceActionCopyAddress);
         statusButton = view.findViewById(R.id.btnBalanceActionStatus);
-        progress = view.findViewById(R.id.balanceActionProgress);
         resultCard = view.findViewById(R.id.cardBalanceActionResult);
         resultTitle = view.findViewById(R.id.tvBalanceActionResultTitle);
         resultText = view.findViewById(R.id.tvBalanceActionResult);
@@ -460,7 +458,6 @@ public final class BalanceActionFragment extends Fragment {
 
     private void renderResult(BalanceActionViewModel.ResultState state) {
         if (!isAdded() || state == null || !action.equals(state.action)) return;
-        progress.setVisibility(state.loading ? View.VISIBLE : View.GONE);
         submitButton.setEnabled(!state.loading);
         statusButton.setEnabled(!state.loading);
         amountInput.setEnabled(!state.loading);
@@ -488,8 +485,12 @@ public final class BalanceActionFragment extends Fragment {
         }
         if (state.statusLookup) {
             if (state.response != null) {
-                if (hasResponseError(state.response)) showServerError(state.response);
-                else renderStatusResponse(state.response);
+                if (hasResponseError(state.response)) {
+                    showServerError(state.response);
+                } else {
+                    renderStatusResponse(state.response);
+                    requestHistorySyncAfterFinancialAction();
+                }
             } else {
                 showError(R.string.balance_action_server_error);
             }
@@ -513,9 +514,32 @@ public final class BalanceActionFragment extends Fragment {
             } else if (BalanceActionActivity.ACTION_WITHDRAW.equals(action)) {
                 renderWithdrawalAccepted(state.response);
             }
+            // A deposit-instructions response is not a credited transaction. All accepted
+            // financial/account operations are checked incrementally; later deposit credits
+            // are detected by HomeActivity when its returned balances actually change.
+            if (!BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
+                requestHistorySyncAfterFinancialAction();
+            }
             return;
         }
         showServerError(state.response);
+    }
+
+    private void requestHistorySyncAfterFinancialAction() {
+        if (!isAdded()) return;
+        android.app.Activity host = getActivity();
+        if (!(host instanceof BalanceActionActivity) || host.isFinishing()) return;
+        String username = requireContext().getSharedPreferences(
+                "onex_app_preferences", android.content.Context.MODE_PRIVATE)
+                .getString("last_username", "");
+        if (username == null || username.trim().isEmpty()) return;
+        android.content.Context appContext = requireContext().getApplicationContext();
+        TransactionHistoryRepository.syncLatest(appContext, username, result -> {
+            if (host.isFinishing() || host.isDestroyed()) return;
+            if (result != null && result.networkUnavailable) {
+                ((BalanceActionActivity) host).refreshNetworkWarning();
+            }
+        });
     }
 
     private void renderDepositInstructions(JSONObject response) {

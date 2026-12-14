@@ -18,6 +18,7 @@ public final class AccountActionActivity extends AppCompatActivity {
     public static final String ACTION_DELETE = "delete";
 
     private NetworkStatusMonitor networkStatusMonitor;
+    private ApiRequestProgressManager.Subscription requestProgressSubscription;
     private boolean networkMonitorRequested;
 
     @Override
@@ -48,6 +49,8 @@ public final class AccountActionActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        requestProgressSubscription = ApiRequestProgressManager.bind(
+                findViewById(R.id.apiRequestProgress));
         if (networkMonitorRequested && networkStatusMonitor != null) networkStatusMonitor.start();
     }
 
@@ -60,6 +63,10 @@ public final class AccountActionActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         if (networkStatusMonitor != null) networkStatusMonitor.stop();
+        if (requestProgressSubscription != null) {
+            requestProgressSubscription.close();
+            requestProgressSubscription = null;
+        }
         super.onStop();
     }
 

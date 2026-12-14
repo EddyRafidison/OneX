@@ -432,4 +432,20 @@
     <string name="balance_action_free_balance_loading">Actualisation du dernier solde XTU libre disponible…</string>
     <string name="balance_action_free_balance_refresh_unavailable">Le dernier solde XTU libre n’a pas pu être actualisé. OneX le vérifiera de nouveau avant de traiter votre demande.</string>
     <string name="balance_action_recipient_system_hint">Destination OneX (fixe en mode décaissement)</string>
+
+    <!-- Transaction history -->
+    <string name="menu_history">Historique des transactions</string>
+    <string name="home_recent_transactions">Transactions récentes</string>
+    <string name="home_history_view_all">Tout voir</string>
+    <string name="history_title">Historique des transactions</string>
+    <string name="history_refresh">Synchroniser l’historique</string>
+    <string name="history_sync_hint">Les nouvelles transactions sont synchronisées de manière sécurisée. Faites défiler vers le bas pour charger les transactions plus anciennes ; chaque réponse contient au maximum 50 opérations.</string>
+    <string name="history_empty">Aucune transaction n’a encore été enregistrée pour ce compte.</string>
+    <string name="history_sync_failed">L’historique des transactions n’a pas pu être synchronisé. Veuillez réessayer.</string>
+    <string name="history_older_load_failed">Les anciennes transactions n’ont pas pu être chargées. Veuillez réessayer.</string>
+    <string name="history_transaction_number">Transaction n° %1$s</string>
+    <string name="history_amount_xtu">%1$s XTU</string>
+    <string name="history_to_account">Vers : %1$s</string>
+    <string name="history_from_account">De : %1$s</string>
+    <string name="history_fees_xtu">Frais : %1$s XTU</string>
 </resources>

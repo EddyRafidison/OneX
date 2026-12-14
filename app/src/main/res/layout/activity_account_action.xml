@@ -35,6 +35,15 @@
             android:textSize="18sp"
             android:textStyle="bold" />
     </LinearLayout>
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/apiRequestProgress"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:indeterminate="true"
+        android:visibility="gone"
+        app:indicatorColor="?attr/colorPrimary"
+        app:trackColor="?attr/colorSurfaceContainerHighest"
+        app:trackThickness="4dp" />
     <FrameLayout
         android:id="@+id/actionFragmentContainer"
         android:layout_width="match_parent"

@@ -83,6 +83,9 @@ dependencies {
     implementation(libs.androidx.drawerlayout)
     implementation(libs.play.app.update)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.room.runtime)
+    annotationProcessor(libs.androidx.room.compiler)
+    implementation(libs.androidx.recyclerview)
 }
 
 // Explicit verification entry point: run ./gradlew :app:checkDeprecatedApiUsage

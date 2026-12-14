@@ -136,15 +136,7 @@
             android:textColor="@color/onex_error"
             android:textSize="13sp"
             android:visibility="gone" />
-        <com.google.android.material.progressindicator.LinearProgressIndicator
-            android:id="@+id/actionProgress"
-            android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:layout_marginTop="15dp"
-            android:indeterminate="true"
-            android:visibility="gone"
-            app:indicatorColor="?attr/colorPrimary" />
-        <com.google.android.material.button.MaterialButton
+                <com.google.android.material.button.MaterialButton
             android:id="@+id/btnActionSubmit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

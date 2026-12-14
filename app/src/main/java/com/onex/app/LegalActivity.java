@@ -7,7 +7,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -15,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 
 import org.json.JSONObject;
@@ -29,7 +29,8 @@ public class LegalActivity extends AppCompatActivity {
 
     private WebView web;
     private MaterialButton confirmButton;
-    private ProgressBar progress;
+    private LinearProgressIndicator progress;
+    private ApiRequestProgressManager.Subscription requestProgressSubscription;
     private View root;
     private NetworkStatusMonitor networkStatusMonitor;
     private boolean pageLoaded;
@@ -91,7 +92,6 @@ public class LegalActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 if (isFinishing() || isDestroyed() || web == null || view != web) return;
                 pageLoaded = true;
-                if (progress != null) progress.setVisibility(View.GONE);
                 view.post(LegalActivity.this::updateConfirmButton);
             }
         });
@@ -104,6 +104,7 @@ public class LegalActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        requestProgressSubscription = ApiRequestProgressManager.bind(progress);
         if (networkStatusMonitor != null) networkStatusMonitor.start();
     }
 
@@ -116,6 +117,10 @@ public class LegalActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         if (networkStatusMonitor != null) networkStatusMonitor.stop();
+        if (requestProgressSubscription != null) {
+            requestProgressSubscription.close();
+            requestProgressSubscription = null;
+        }
         super.onStop();
     }
 
@@ -128,12 +133,10 @@ public class LegalActivity extends AppCompatActivity {
 
     private void loadDocument() {
         if (!ApiClient.isConfigured()) {
-            progress.setVisibility(View.GONE);
             showError(getString(R.string.server_not_configured));
             return;
         }
         confirmButton.setEnabled(false);
-        progress.setVisibility(View.VISIBLE);
         String path = "/app/privacy-terms-info?l=" + documentLanguage + "&r=" + documentType;
         new Thread(() -> {
             try {
@@ -152,8 +155,7 @@ public class LegalActivity extends AppCompatActivity {
             } catch (Exception error) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed() || web == null) return;
-                    if (progress != null) progress.setVisibility(View.GONE);
-                    pageLoaded = false;
+                        pageLoaded = false;
                     if (confirmButton != null) confirmButton.setEnabled(false);
                     if (ApiClient.isNetworkUnavailable(error)) {
                         if (networkStatusMonitor != null) networkStatusMonitor.refresh();
@@ -188,7 +190,6 @@ public class LegalActivity extends AppCompatActivity {
         if (submittingAcceptance || accountUsername == null || accountUsername.trim().isEmpty()) return;
         submittingAcceptance = true;
         confirmButton.setEnabled(false);
-        progress.setVisibility(View.VISIBLE);
         new Thread(() -> {
             JSONObject response = null;
             Exception failure = null;
@@ -214,8 +215,7 @@ public class LegalActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 submittingAcceptance = false;
-                progress.setVisibility(View.GONE);
-                if (finalFailure != null) {
+                    if (finalFailure != null) {
                     confirmButton.setEnabled(pageLoaded && !web.canScrollVertically(1));
                     if (ApiClient.isNetworkUnavailable(finalFailure)) {
                         if (networkStatusMonitor != null) networkStatusMonitor.refresh();

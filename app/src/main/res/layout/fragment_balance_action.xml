@@ -206,15 +206,7 @@
             android:textSize="13sp"
             android:visibility="gone" />
 
-        <com.google.android.material.progressindicator.LinearProgressIndicator
-            android:id="@+id/balanceActionProgress"
-            android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:layout_marginTop="15dp"
-            android:indeterminate="true"
-            android:visibility="gone"
-            app:indicatorColor="?attr/colorPrimary" />
-
+        
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBalanceActionSubmit"
             android:layout_width="match_parent"
