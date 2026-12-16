@@ -151,9 +151,8 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
                     || !parser.format(parsed).equals(utc)) return utc;
 
             Locale appLocale = Locale.getDefault();
-            if (context != null && context.getResources() != null
-                    && !context.getResources().getConfiguration().getLocales().isEmpty()) {
-                appLocale = context.getResources().getConfiguration().getLocales().get(0);
+            if (context != null && context.getResources() != null) {
+                appLocale = AppLocale.primaryLocale(context);
             }
             DateFormat display = DateFormat.getDateTimeInstance(
                     DateFormat.MEDIUM, DateFormat.SHORT, appLocale);

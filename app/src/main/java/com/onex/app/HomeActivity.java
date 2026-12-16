@@ -1,19 +1,17 @@
 package com.onex.app;
 
-import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.res.ColorStateList;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Paint;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
@@ -22,25 +20,27 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.View;
-import android.widget.AdapterView;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.WindowManager;
 import android.widget.HorizontalScrollView;
 import android.widget.ArrayAdapter;
+import android.widget.AdapterView;
 import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListPopupWindow;
+import android.widget.PopupWindow;
 import android.widget.TextView;
-import android.widget.Toast;
 import android.view.inputmethod.InputMethodManager;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
@@ -51,7 +51,9 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
@@ -66,8 +68,6 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import org.json.JSONObject;
 import org.json.JSONArray;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
@@ -90,6 +90,15 @@ public final class HomeActivity extends AppCompatActivity {
     private SignInViewModel viewModel;
     private DrawerLayout drawerLayout;
     private ImageButton accountInfoButton;
+    private ImageButton notificationButton;
+    private BadgeDrawable notificationBadge;
+    private ListPopupWindow notificationPopup;
+    private NotificationPopupAdapter notificationPopupAdapter;
+    private String notificationUsername = "";
+    private String latestNotificationsRevision = "0";
+    private int latestNotificationsUnreadCount;
+    private boolean notificationSyncUnavailable = true;
+    private boolean notificationSyncOffline;
     private LinearProgressIndicator authProgress;
     private ImageButton balanceVisibilityButton;
     private TextView balanceXtuValue;
@@ -113,19 +122,15 @@ public final class HomeActivity extends AppCompatActivity {
     private ImageButton saveQrButton;
     private String currentQrValue = "";
     private OnBackPressedCallback backCallback;
-    private ActivityResultLauncher<String> storagePermissionLauncher;
+    private ActivityResultLauncher<String> createQrDocumentLauncher;
+    private String pendingQrDocumentUsername = "";
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private TextView drawerFullName;
     private TextView drawerBirthdate;
     private TextView drawerNationality;
     private TextView drawerEmail;
-    private TextView drawerTelegramUsername;
     private TextView drawerBscAddress;
     private TextView drawerDeviceCount;
-    private TextView drawerTelegramOpen;
-    private String telegramBotLink;
-    private boolean telegramLinked;
-    private boolean telegramPromptShown;
     private TextView passwordDialogError;
     private View root;
     private NetworkStatusMonitor networkStatusMonitor;
@@ -188,11 +193,8 @@ public final class HomeActivity extends AppCompatActivity {
                         requestAccountSnapshot(true);
                     }
                 });
-        storagePermissionLauncher = registerForActivityResult(
-                new ActivityResultContracts.RequestPermission(), granted -> {
-                    if (granted) saveQrCodeToGallery();
-                    else showMessage(getString(R.string.account_qr_permission_denied));
-                });
+        createQrDocumentLauncher = registerForActivityResult(
+                new ActivityResultContracts.CreateDocument("image/png"), this::saveQrCodeToDocument);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
         setContentView(R.layout.activity_home);
 
@@ -203,10 +205,18 @@ public final class HomeActivity extends AppCompatActivity {
             if (authenticated && !isFinishing() && !isDestroyed()) {
                 requestAccountSnapshot(true);
                 syncTransactionHistory();
+                syncNotifications(true);
             }
         });
         drawerLayout = findViewById(R.id.homeDrawerLayout);
         accountInfoButton = findViewById(R.id.btnAccountInfo);
+        notificationButton = findViewById(R.id.btnHomeNotifications);
+        initializeNotificationBadge();
+        notificationButton.setOnClickListener(v -> toggleNotificationsPopup());
+        notificationButton.setClickable(true);
+        notificationButton.setFocusable(true);
+        notificationButton.setEnabled(true);
+        notificationButton.setAlpha(1f);
         authProgress = findViewById(R.id.homeAuthProgress);
         balanceVisibilityButton = findViewById(R.id.btnToggleBalances);
         balanceXtuValue = findViewById(R.id.tvBalanceXtu);
@@ -221,7 +231,7 @@ public final class HomeActivity extends AppCompatActivity {
             balancesVisible = !balancesVisible;
             renderBalanceValues();
         });
-        // Réajuste la taille des chiffres quand la largeur disponible change (rotation, multi-fenêtre).
+        // Refit the balance text whenever its available width changes (rotation or multi-window).
         View.OnLayoutChangeListener balanceWidthListener = (v, left, top, right, bottom,
                                                            oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left != oldRight - oldLeft) fitBalanceTexts();
@@ -239,15 +249,10 @@ public final class HomeActivity extends AppCompatActivity {
         drawerBirthdate = findViewById(R.id.tvDrawerBirthdate);
         drawerNationality = findViewById(R.id.tvDrawerNationality);
         drawerEmail = findViewById(R.id.tvDrawerEmail);
-        drawerTelegramUsername = findViewById(R.id.tvDrawerTelegramUsername);
         drawerBscAddress = findViewById(R.id.tvDrawerBscAddress);
         drawerDeviceCount = findViewById(R.id.tvDrawerDeviceCount);
-        drawerTelegramOpen = findViewById(R.id.tvDrawerTelegramOpen);
 
-        // Underline interactive text programmatically: paintFlags is a TextView API,
-        // not a valid Android XML layout attribute.
-        drawerTelegramOpen.setPaintFlags(
-                drawerTelegramOpen.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        // Underline legal-document links programmatically; paintFlags is a TextView API.
         TextView drawerTerms = findViewById(R.id.tvDrawerTerms);
         TextView drawerPrivacy = findViewById(R.id.tvDrawerPrivacy);
         drawerTerms.setPaintFlags(drawerTerms.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
@@ -268,10 +273,7 @@ public final class HomeActivity extends AppCompatActivity {
         accountInfoButton.setOnClickListener(v -> toggleAccountDrawer());
         ImageButton backButton = findViewById(R.id.btnHomeBack);
         backButton.setOnClickListener(v -> handleBackNavigation());
-        drawerTelegramOpen.setOnClickListener(v -> openTelegramLink());
         bindDrawerMenuActions();
-        telegramPromptShown = savedInstanceState != null
-                && savedInstanceState.getBoolean("telegram_prompt_shown", false);
         makeAccountDrawerFullWidth();
 
         viewModel = new ViewModelProvider(this).get(SignInViewModel.class);
@@ -378,7 +380,7 @@ public final class HomeActivity extends AppCompatActivity {
     private void applyHomeHistorySearch() {
         if (isFinishing() || isDestroyed()) return;
         if (!authenticated || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()) {
-            showHistorySearchToast(R.string.history_search_not_ready);
+            showHistorySearchMessage(R.string.history_search_not_ready);
             return;
         }
         if (homeHistorySearchRunning) return;
@@ -446,13 +448,13 @@ public final class HomeActivity extends AppCompatActivity {
                     if (failureMessage != 0) {
                         restoreHomeHistorySearchState(previousTerm, previousDirection,
                                 previousSearchActive);
-                        showHistorySearchToast(failureMessage);
+                        showHistorySearchMessage(failureMessage);
                         return;
                     }
 
                     renderHomeHistoryRows(result, resultCount, searchMode);
                     if (result.isEmpty()) {
-                        showHistorySearchToast(R.string.history_search_no_results_snackbar);
+                        showHistorySearchMessage(R.string.history_search_no_results_snackbar);
                     }
                 });
             });
@@ -462,7 +464,7 @@ public final class HomeActivity extends AppCompatActivity {
             homeHistorySearchButton.setAlpha(1f);
             restoreHomeHistorySearchState(previousTerm, previousDirection,
                     previousSearchActive);
-            showHistorySearchToast(R.string.history_search_cannot_start);
+            showHistorySearchMessage(R.string.history_search_cannot_start);
         }
     }
 
@@ -588,8 +590,12 @@ public final class HomeActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
-    /** Point d'entrée unique : flèche du Toolbar ET bouton/geste retour du système. */
+    /** Handles the Toolbar back arrow and the system back gesture through one entry point. */
     private void handleBackNavigation() {
+        if (notificationPopup != null && notificationPopup.isShowing()) {
+            notificationPopup.dismiss();
+            return;
+        }
         if (drawerLayout.isDrawerVisible(GravityCompat.END)) {
             drawerLayout.closeDrawer(GravityCompat.END);
             return;
@@ -622,6 +628,7 @@ public final class HomeActivity extends AppCompatActivity {
             refreshOnNextResume = false;
             requestAccountSnapshot(forceRefresh);
             syncTransactionHistory();
+            syncNotifications(false);
             if (!pendingXtuFingerprint.isEmpty()
                     && !pendingXtuFingerprint.equals(acknowledgedPendingXtuFingerprint)) {
                 mainHandler.post(this::showPendingXtuSnackbar);
@@ -631,6 +638,7 @@ public final class HomeActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        if (notificationPopup != null && notificationPopup.isShowing()) notificationPopup.dismiss();
         mainHandler.removeCallbacks(accountRefreshRunnable);
         if (authenticated && !isFinishing()) refreshOnNextResume = true;
         if (failureNavigationRunnable != null) {
@@ -696,7 +704,15 @@ public final class HomeActivity extends AppCompatActivity {
                 } else {
                     drawerSessionStatus.setText(R.string.account_session_active);
                 }
-                showTelegramLinkPromptIfNeeded();
+                String authenticatedUsername = viewModel.getUsername();
+                notificationUsername = authenticatedUsername == null ? ""
+                        : authenticatedUsername.trim().toUpperCase(Locale.ROOT);
+                if (notificationButton != null) {
+                    notificationButton.setEnabled(true);
+                    notificationButton.setAlpha(1f);
+                }
+                if (state.response != null) updateNotificationMarker(state.response, true);
+                refreshNotificationPreview();
                 startAccountPolling();
                 syncTransactionHistory();
                 break;
@@ -746,6 +762,10 @@ public final class HomeActivity extends AppCompatActivity {
                 AccountActionActivity.ACTION_SEED));
         findViewById(R.id.menuContact).setOnClickListener(v -> openAccountAction(
                 AccountActionActivity.ACTION_CONTACT));
+        findViewById(R.id.menuNotifications).setOnClickListener(v -> {
+            syncNotifications(true);
+            openNotificationsActivity();
+        });
         findViewById(R.id.menuHistory).setOnClickListener(v -> openHistoryActivity());
         findViewById(R.id.menuDeleteAccount).setOnClickListener(v -> openAccountAction(
                 AccountActionActivity.ACTION_DELETE));
@@ -790,11 +810,8 @@ public final class HomeActivity extends AppCompatActivity {
             drawerBirthdate.setText(unavailable);
             drawerNationality.setText(unavailable);
             drawerEmail.setText(unavailable);
-            drawerTelegramUsername.setText(unavailable);
             drawerBscAddress.setText(unavailable);
             drawerDeviceCount.setText(getString(R.string.account_device_count_model, 0, unavailable));
-            telegramBotLink = null;
-            telegramLinked = false;
             return;
         }
 
@@ -809,7 +826,7 @@ public final class HomeActivity extends AppCompatActivity {
             try {
                 CountryCatalog.Country country = CountryCatalog.load(this).findByCode(nationalityCode);
                 if (country != null) {
-                    String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
+                    String language = AppLocale.primaryLanguage(this);
                     nationalityLabel = country.getName(language) + " (" + nationalityCode + ")";
                 } else {
                     nationalityLabel = nationalityCode;
@@ -819,17 +836,6 @@ public final class HomeActivity extends AppCompatActivity {
             }
         }
         drawerNationality.setText(nationalityLabel);
-
-        String telegramUsername = response.optString("telegram_username", "").trim();
-        drawerTelegramUsername.setText(telegramUsername.isEmpty() || "null".equalsIgnoreCase(telegramUsername)
-                ? unavailable : telegramUsername);
-        telegramLinked = response.optBoolean("telegram_linked", false);
-        if (response.has("tg_botLink")) {
-            telegramBotLink = response.optString("tg_botLink", "").trim();
-            if (telegramBotLink.isEmpty() || "null".equalsIgnoreCase(telegramBotLink)) telegramBotLink = null;
-        }
-        drawerTelegramOpen.setEnabled(telegramBotLink != null);
-        drawerTelegramOpen.setAlpha(telegramBotLink == null ? 0.48f : 1f);
 
         int count = Math.max(0, Math.min(1, response.optInt("registered_device_count", 0)));
         String model = displayOrUnavailable(response.optString("current_device_model", ""), unavailable);
@@ -860,12 +866,265 @@ public final class HomeActivity extends AppCompatActivity {
         });
     }
 
+    private void updateNotificationMarker(JSONObject response, boolean force) {
+        if (response == null || !authenticated || viewModel == null) return;
+        String revision = response.optString("notifications_revision",
+                response.optString("latest_notification_id", latestNotificationsRevision));
+        if (revision == null || !revision.matches("\\d{1,20}")) revision = latestNotificationsRevision;
+        latestNotificationsRevision = revision;
+        latestNotificationsUnreadCount = Math.max(0,
+                response.optInt("unread_count", latestNotificationsUnreadCount));
+        syncNotifications(force);
+    }
+
+    private void syncNotifications(boolean force) {
+        if (!authenticated || viewModel == null || isFinishing() || isDestroyed()) return;
+        String username = viewModel.getUsername();
+        if (username == null || username.trim().isEmpty()) return;
+        notificationUsername = username.trim().toUpperCase(Locale.ROOT);
+        final String account = notificationUsername;
+        // Render the local Room copy immediately; do not make the toolbar badge wait for
+        // a potentially slow network request to finish.
+        refreshNotificationPreview();
+        NotificationRepository.syncIfChanged(getApplicationContext(), account,
+                latestNotificationsRevision, latestNotificationsUnreadCount, force, result -> {
+                    if (isFinishing() || isDestroyed()
+                            || !account.equals(notificationUsername)) return;
+                    notificationSyncOffline = result != null && result.networkUnavailable;
+                    notificationSyncUnavailable = result == null
+                            || result.accessRevoked
+                            || (!result.success && !result.networkUnavailable);
+                    if (result != null && result.networkUnavailable && networkStatusMonitor != null) {
+                        networkStatusMonitor.refresh();
+                    }
+                    refreshNotificationPreview();
+                });
+    }
+
+    private void refreshNotificationPreview() {
+        if (notificationUsername == null || notificationUsername.isEmpty()) {
+            updateNotificationBadge(0);
+            if (notificationPopupAdapter != null) {
+                notificationPopupAdapter.update(java.util.Collections.emptyList(), 0,
+                        false, true);
+            }
+            return;
+        }
+        final String account = notificationUsername;
+        NotificationRepository.loadRecent(getApplicationContext(), account, 5,
+                (items, unreadCount, state) -> {
+                    if (isFinishing() || isDestroyed()
+                            || !account.equals(notificationUsername)) return;
+                    updateNotificationBadge(unreadCount);
+                    if (notificationPopupAdapter != null) {
+                        boolean offline = notificationSyncOffline
+                                || !ApiClient.hasValidatedInternet(getApplicationContext());
+                        boolean accessUnavailable = !authenticated
+                                || (state != null && state.accessRevoked);
+                        boolean unavailable = accessUnavailable
+                                || (!offline && (state == null || notificationSyncUnavailable));
+                        notificationPopupAdapter.update(items, unreadCount, offline, unavailable);
+                    }
+                });
+    }
+
+    /**
+     * Uses Material Components' BadgeDrawable instead of a hand-built TextView badge.
+     * The drawable is hosted in the notification button's ViewOverlay, so no additional
+     * view is inserted into the Toolbar hierarchy.
+     */
+    private void initializeNotificationBadge() {
+        if (notificationButton == null || notificationBadge != null) return;
+
+        notificationBadge = BadgeDrawable.create(this);
+        notificationBadge.setBadgeGravity(BadgeDrawable.TOP_END);
+        notificationBadge.setBackgroundColor(ContextCompat.getColor(this, R.color.notification_badge_background));
+        notificationBadge.setBadgeTextColor(Color.WHITE);
+        notificationBadge.setMaxCharacterCount(3);
+        notificationBadge.setHorizontalOffset(dp(3));
+        notificationBadge.setVerticalOffset(dp(3));
+        notificationBadge.setVisible(false);
+
+        // The button may not be measured yet during onCreate. Update the badge coordinates
+        // after layout and whenever the anchor dimensions change (rotation/multi-window).
+        notificationButton.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                                       oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (notificationBadge != null) {
+                notificationBadge.updateBadgeCoordinates(notificationButton);
+            }
+        });
+        notificationButton.post(() -> {
+            if (isFinishing() || isDestroyed() || notificationButton == null
+                    || notificationBadge == null) return;
+            notificationBadge.updateBadgeCoordinates(notificationButton);
+            notificationButton.getOverlay().add(notificationBadge);
+        });
+    }
+
+    private void updateNotificationBadge(int unreadCount) {
+        if (notificationBadge == null || notificationButton == null) return;
+        int count = Math.max(0, unreadCount);
+        if (count == 0) {
+            notificationBadge.clearNumber();
+            notificationBadge.setVisible(false);
+            notificationButton.setContentDescription(getString(R.string.notifications_open));
+            return;
+        }
+        notificationBadge.setNumber(count);
+        notificationBadge.setVisible(true);
+        notificationButton.setContentDescription(getString(
+                R.string.notifications_badge_content_description, count));
+    }
+
+    private void toggleNotificationsPopup() {
+        if (notificationPopup != null && notificationPopup.isShowing()) {
+            notificationPopup.dismiss();
+            return;
+        }
+        if (notificationPopup == null) {
+            notificationPopupAdapter = new NotificationPopupAdapter(this,
+                    new NotificationPopupAdapter.Listener() {
+                        @Override
+                        public void onNotificationClick(NotificationEntity notification) {
+                            if (notificationPopup != null) notificationPopup.dismiss();
+                            NotificationRepository.markRead(getApplicationContext(), notificationUsername,
+                                    notification.notificationId, saved -> {
+                                        if (isFinishing() || isDestroyed()) return;
+                                        refreshNotificationPreview();
+                                        openNotificationFromHome(notification);
+                                    });
+                        }
+
+                        @Override
+                        public void onSeeAllClick() {
+                            openNotificationsActivity();
+                        }
+                    });
+            notificationPopup = new ListPopupWindow(this);
+            notificationPopup.setAnchorView(findViewById(R.id.homeToolbar));
+            notificationPopup.setAdapter(notificationPopupAdapter);
+            notificationPopup.setOnItemClickListener((parent, view, position, id) ->
+                    notificationPopupAdapter.dispatchClick(position));
+            notificationPopup.setModal(true);
+            notificationPopup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
+            notificationPopup.setDropDownGravity(Gravity.END);
+            notificationPopup.setVerticalOffset(dp(7));
+            int maxWidth = dp(440);
+            int availableWidth = Math.max(dp(1),
+                    getResources().getDisplayMetrics().widthPixels - dp(24));
+            notificationPopup.setWidth(Math.min(maxWidth, availableWidth));
+            notificationPopup.setHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
+            GradientDrawable popupBackground = new GradientDrawable();
+            popupBackground.setColor(MaterialColors.getColor(root,
+                    com.google.android.material.R.attr.colorSurface));
+            popupBackground.setCornerRadius(dp(18));
+            popupBackground.setStroke(dp(1), MaterialColors.getColor(root,
+                    com.google.android.material.R.attr.colorOutlineVariant));
+            notificationPopup.setBackgroundDrawable(popupBackground);
+        }
+        refreshNotificationPreview();
+        notificationPopup.show();
+        // Explicitly opening the inbox is a synchronization trigger, but Room remains visible
+        // immediately while the signed request runs in the background.
+        if (authenticated && notificationUsername != null && !notificationUsername.isEmpty()) {
+            syncNotifications(true);
+        } else {
+            refreshNotificationPreview();
+        }
+    }
+
+    private void openNotificationsActivity() {
+        if (!authenticated || notificationUsername.isEmpty()) {
+            showMessage(getString(R.string.home_auth_in_progress_back_blocked));
+            return;
+        }
+        if (notificationPopup != null && notificationPopup.isShowing()) notificationPopup.dismiss();
+        if (drawerLayout != null && drawerLayout.isDrawerVisible(GravityCompat.END)) {
+            drawerLayout.closeDrawer(GravityCompat.END);
+        }
+        Intent intent = new Intent(this, NotificationsActivity.class);
+        intent.putExtra(NotificationsActivity.EXTRA_USERNAME, notificationUsername);
+        intent.putExtra(NotificationsActivity.EXTRA_REVISION, latestNotificationsRevision);
+        intent.putExtra(NotificationsActivity.EXTRA_UNREAD_COUNT, latestNotificationsUnreadCount);
+        startActivity(intent);
+    }
+
+    private void openNotificationFromHome(NotificationEntity notification) {
+        String screen = safeNotificationScreen(notification);
+        switch (screen) {
+            case "history":
+                openHistoryActivity();
+                break;
+            case "seller":
+                openBalanceActionFromNotification(BalanceActionActivity.ACTION_SELL);
+                break;
+            case "security":
+                openAccountAction(AccountActionActivity.ACTION_PASSWORD);
+                break;
+            case "legal":
+                openLegalDocument(notification.reasonCode.toLowerCase(Locale.ROOT).contains("privacy")
+                        ? "privacy" : "terms");
+                break;
+            case "account":
+                toggleAccountDrawer();
+                break;
+            case "notifications":
+                openNotificationsActivity();
+                break;
+            case "home":
+            default:
+                if (drawerLayout != null && drawerLayout.isDrawerVisible(GravityCompat.END)) {
+                    drawerLayout.closeDrawer(GravityCompat.END);
+                }
+                break;
+        }
+    }
+
+    private String safeNotificationScreen(NotificationEntity notification) {
+        String requested = "";
+        try {
+            JSONObject payload = notification.payloadJson == null
+                    ? null : new JSONObject(notification.payloadJson);
+            if (payload != null) requested = payload.optString("screen", "");
+        } catch (Exception ignored) {
+            requested = "";
+        }
+        switch (requested) {
+            case "home":
+            case "history":
+            case "seller":
+            case "security":
+            case "legal":
+            case "account":
+            case "notifications":
+                return requested;
+            default:
+                switch (notification.category) {
+                    case "transaction":
+                    case "deposit":
+                    case "withdrawal": return "history";
+                    case "seller": return "seller";
+                    case "security": return "security";
+                    case "legal": return "legal";
+                    case "remuneration": return "home";
+                    default: return "account";
+                }
+        }
+    }
+
+    private void openBalanceActionFromNotification(String action) {
+        if (!authenticated) return;
+        Intent intent = new Intent(this, BalanceActionActivity.class);
+        intent.putExtra(BalanceActionActivity.EXTRA_ACTION, action);
+        intent.putExtra(BalanceActionActivity.EXTRA_LAST_FREE_XTU_BALANCE, latestFreeXtuBalance);
+        startActivity(intent);
+    }
+
     private void requestAccountSnapshot(boolean force) {
         if (!authenticated || viewModel == null || isFinishing() || isDestroyed()) return;
         if (!force && !getLifecycle().getCurrentState().isAtLeast(
                 androidx.lifecycle.Lifecycle.State.STARTED)) return;
-        String language = getResources().getConfiguration().getLocales().isEmpty()
-                ? "en" : getResources().getConfiguration().getLocales().get(0).getLanguage();
+        String language = AppLocale.primaryLanguage(this);
         viewModel.refreshAccountSnapshot("fr".equalsIgnoreCase(language) ? "fr" : "en", force);
     }
 
@@ -877,11 +1136,8 @@ public final class HomeActivity extends AppCompatActivity {
                 "watching".equalsIgnoreCase(response.optString("remuneration_status", ""))));
         JSONObject profile = response.optJSONObject("account_profile");
         if (profile == null) profile = response;
-        boolean wasTelegramLinked = telegramLinked;
         updateAccountProfile(profile);
-        if (!wasTelegramLinked && telegramLinked && root != null) {
-            Snackbar.make(root, R.string.telegram_linked_success, Snackbar.LENGTH_LONG).show();
-        }
+        updateNotificationMarker(response, false);
         handleLegalDocumentUpdates(response.optJSONObject("legal_document_updates"));
     }
 
@@ -942,9 +1198,8 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     /**
-     * Les soldes sont affichés au plus grand corps possible, alignés à gauche et sur une seule ligne.
-     * Si un solde est très long, la taille diminue jusqu'à un minimum lisible ; au-delà,
-     * le HorizontalScrollView permet de faire défiler le texte.
+     * Balances use the largest possible left-aligned single-line text size.
+     * Very long values shrink to a readable minimum; the HorizontalScrollView handles overflow.
      */
     private void fitBalanceTexts() {
         if (balanceXtuScroll == null || balanceInitialAssetScroll == null) return;
@@ -968,7 +1223,7 @@ public final class HomeActivity extends AppCompatActivity {
         holder.scrollTo(0, 0);
     }
 
-    // ---- Boutons d'action sous les soldes ----
+    // ---- Action buttons below the balances ----
 
     private void bindBalanceActions() {
         int[] actionIds = {
@@ -1013,8 +1268,7 @@ public final class HomeActivity extends AppCompatActivity {
         try {
             BigDecimal amount = new BigDecimal(rawValue.trim());
             if (amount.signum() < 0) return "0";
-            Locale locale = getResources().getConfiguration().getLocales().isEmpty()
-                    ? Locale.ENGLISH : getResources().getConfiguration().getLocales().get(0);
+            Locale locale = AppLocale.primaryLocale(this);
             NumberFormat formatter = NumberFormat.getNumberInstance(locale);
             formatter.setGroupingUsed(true);
             formatter.setMinimumFractionDigits(0);
@@ -1267,43 +1521,6 @@ public final class HomeActivity extends AppCompatActivity {
         return normalized.isEmpty() || "null".equalsIgnoreCase(normalized) ? fallback : normalized;
     }
 
-    private void openTelegramLink() {
-        if (telegramBotLink == null || telegramBotLink.isEmpty()) {
-            showMessage(getString(R.string.account_unavailable));
-            return;
-        }
-        try {
-            Uri uri = Uri.parse(telegramBotLink);
-            if (!"https".equalsIgnoreCase(uri.getScheme())
-                    || !"t.me".equalsIgnoreCase(uri.getHost())
-                    || uri.getUserInfo() != null || uri.getFragment() != null) {
-                showMessage(getString(R.string.account_unavailable));
-                return;
-            }
-            Intent open = new Intent(Intent.ACTION_VIEW, uri);
-            startActivity(open);
-        } catch (ActivityNotFoundException | SecurityException | IllegalArgumentException error) {
-            showMessage(getString(R.string.account_unavailable));
-        }
-    }
-
-    private void showTelegramLinkPromptIfNeeded() {
-        if (telegramLinked || telegramBotLink == null || telegramPromptShown || isFinishing() || isDestroyed()) return;
-        telegramPromptShown = true;
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.telegram_link_prompt_title)
-                .setMessage(R.string.telegram_link_prompt_message)
-                .setPositiveButton(R.string.close, (dialog, which) -> dialog.dismiss())
-                .setCancelable(true)
-                .show();
-    }
-
-    @Override
-    protected void onSaveInstanceState(@androidx.annotation.NonNull Bundle outState) {
-        outState.putBoolean("telegram_prompt_shown", telegramPromptShown);
-        super.onSaveInstanceState(outState);
-    }
-
     private static final String QR_PLACEHOLDER = "XUSER-000000";
 
     private void updateDrawerQrCode(String username) {
@@ -1346,35 +1563,63 @@ public final class HomeActivity extends AppCompatActivity {
         return bitmap;
     }
 
-    // ---- Enregistrement du QR code dans la galerie ----
+    // ---- Save the QR code to the device gallery or a user-selected location ----
 
     private void onSaveQrClicked() {
         if (currentQrValue.isEmpty()) return;
-        // Android 10+ : MediaStore sans permission. Android 9 et moins : permission à l'exécution.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
-                && ContextCompat.checkSelfPermission(this,
-                android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            storagePermissionLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE);
-            return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveQrCodeToGallery();
+        } else {
+            pendingQrDocumentUsername = currentQrValue;
+            showMessage(getString(R.string.account_qr_choose_destination));
+            createQrDocumentLauncher.launch(safeFileName(pendingQrDocumentUsername) + ".png");
         }
-        saveQrCodeToGallery();
     }
 
+    private void saveQrCodeToDocument(@Nullable Uri destination) {
+        String username = pendingQrDocumentUsername;
+        pendingQrDocumentUsername = "";
+        if (destination == null || username.isEmpty()) return;
+        final String fileName = safeFileName(username) + ".png";
+        ioExecutor.execute(() -> {
+            boolean saved = false;
+            Bitmap bitmap = null;
+            try {
+                bitmap = buildQrBitmap(username, 1024, 4);
+                try (OutputStream output = getContentResolver().openOutputStream(destination)) {
+                    if (output == null || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                        throw new IOException("PNG write failed");
+                    }
+                }
+                saved = true;
+            } catch (WriterException | IOException | RuntimeException error) {
+                saved = false;
+            } finally {
+                if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+            }
+            final boolean result = saved;
+            mainHandler.post(() -> showMessage(result
+                    ? getString(R.string.account_qr_saved_to_location, fileName)
+                    : getString(R.string.account_qr_save_failed)));
+        });
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
     private void saveQrCodeToGallery() {
         final String username = currentQrValue;
         if (username.isEmpty()) return;
         final String fileName = safeFileName(username) + ".png";
         ioExecutor.execute(() -> {
             boolean saved;
+            Bitmap bitmap = null;
             try {
-                // Image dédiée : 1024 px, zone de silence de 4 modules, noir sur blanc, sans bouton.
-                Bitmap bitmap = buildQrBitmap(username, 1024, 4);
+                bitmap = buildQrBitmap(username, 1024, 4);
                 writePngToGallery(bitmap, fileName);
-                bitmap.recycle();
                 saved = true;
             } catch (WriterException | IOException | RuntimeException error) {
                 saved = false;
+            } finally {
+                if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
             }
             final boolean result = saved;
             mainHandler.post(() -> showMessage(result
@@ -1389,47 +1634,30 @@ public final class HomeActivity extends AppCompatActivity {
         return clean.isEmpty() ? "onex-qr" : clean;
     }
 
-    @SuppressWarnings("deprecation")
+    @RequiresApi(Build.VERSION_CODES.Q)
     private void writePngToGallery(Bitmap bitmap, String fileName) throws IOException {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ContentResolver resolver = getContentResolver();
-            ContentValues values = new ContentValues();
-            values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
-            values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
-            values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/OneX");
-            values.put(MediaStore.Images.Media.IS_PENDING, 1);
-            Uri uri = resolver.insert(
-                    MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
-            if (uri == null) throw new IOException("MediaStore insert failed");
-            try (OutputStream out = resolver.openOutputStream(uri)) {
-                if (out == null || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
-                    throw new IOException("PNG write failed");
-                }
-            } catch (IOException | RuntimeException error) {
-                resolver.delete(uri, null, null);
-                throw error;
+        ContentResolver resolver = getContentResolver();
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
+        values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+        values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/OneX");
+        values.put(MediaStore.Images.Media.IS_PENDING, 1);
+        Uri uri = resolver.insert(
+                MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        if (uri == null) throw new IOException("MediaStore insert failed");
+        try (OutputStream output = resolver.openOutputStream(uri)) {
+            if (output == null || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                throw new IOException("PNG write failed");
             }
-            values.clear();
-            values.put(MediaStore.Images.Media.IS_PENDING, 0);
-            resolver.update(uri, values, null, null);
-        } else {
-            File dir = new File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "OneX");
-            if (!dir.exists() && !dir.mkdirs()) throw new IOException("Cannot create " + dir);
-            File file = new File(dir, fileName);
-            String base = fileName.substring(0, fileName.length() - 4);
-            for (int i = 1; file.exists() && i < 1000; i++) {
-                file = new File(dir, base + " (" + i + ").png");
-            }
-            try (FileOutputStream out = new FileOutputStream(file)) {
-                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
-                    throw new IOException("PNG write failed");
-                }
-            }
-            MediaScannerConnection.scanFile(this, new String[]{file.getAbsolutePath()},
-                    new String[]{"image/png"}, null);
+        } catch (IOException | RuntimeException error) {
+            resolver.delete(uri, null, null);
+            throw error;
         }
+        values.clear();
+        values.put(MediaStore.Images.Media.IS_PENDING, 0);
+        resolver.update(uri, values, null, null);
     }
+
 
     private void showSeedPrompt() {
         if (seedDialogShowing || navigationHandled || isFinishing() || isDestroyed()) return;
@@ -1564,9 +1792,9 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     /**
-     * DrawerLayout retire toujours ~64 dp à la largeur d'un tiroir "match_parent".
-     * On impose donc la largeur exacte du DrawerLayout, et on la met à jour si elle change
-     * (rotation, multi-fenêtre).
+     * DrawerLayout leaves approximately 64 dp unused when a drawer uses match_parent.
+     * Set the drawer width to the exact DrawerLayout width and update it when dimensions change
+     * (rotation or multi-window).
      */
     private void makeAccountDrawerFullWidth() {
         final View drawer = findViewById(R.id.accountInfoDrawer);
@@ -1664,9 +1892,8 @@ public final class HomeActivity extends AppCompatActivity {
         finish();
     }
 
-    private void showHistorySearchToast(int messageRes) {
-        if (isFinishing() || isDestroyed()) return;
-        Toast.makeText(getApplicationContext(), getString(messageRes), Toast.LENGTH_LONG).show();
+    private void showHistorySearchMessage(int messageRes) {
+        showMessage(getString(messageRes));
     }
 
     private void showMessage(String message) {
@@ -1678,6 +1905,14 @@ public final class HomeActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (notificationPopup != null) {
+            notificationPopup.dismiss();
+            notificationPopup = null;
+        }
+        if (notificationButton != null && notificationBadge != null) {
+            notificationButton.getOverlay().remove(notificationBadge);
+            notificationBadge = null;
+        }
         if (failureNavigationRunnable != null) {
             mainHandler.removeCallbacks(failureNavigationRunnable);
             failureNavigationRunnable = null;

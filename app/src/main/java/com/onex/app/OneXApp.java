@@ -45,7 +45,7 @@ public class OneXApp extends Application {
             pendingSignIn = null;
         }
     }
-    // Mêmes valeurs que dans MainActivity
+    // Keep these values in sync with MainActivity.
     static final String PREFS = "onex_app_preferences";
     static final String PREF_NIGHT_MODE = "night_mode";
 

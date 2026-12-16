@@ -1,5 +1,6 @@
 <resources>
     <color name="onex_interaction_ripple">#66A8C7FF</color>
+    <color name="notification_badge_background">#B42318</color>
     <color name="onex_error">#FDA29B</color>
     <color name="onex_primary">#8DB4FF</color>
     <color name="onex_primary_dark">#B5CCFF</color>

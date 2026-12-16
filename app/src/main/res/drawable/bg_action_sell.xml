@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bouton rond : dégradé + reflet en haut (effet 3D) + ripple circulaire clair -->
+<!-- Circular button with a gradient, top highlight, and light circular ripple. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/action_ripple">
     <item>

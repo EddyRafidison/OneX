@@ -213,14 +213,10 @@
     <string name="account_nationality">Nationalité</string>
     <string name="account_connection_tools">Coordonnées et connexion</string>
     <string name="account_email">Adresse e-mail enregistrée</string>
-    <string name="account_telegram">Compte Telegram lié</string>
     <string name="account_bsc_wallet">Adresse BSC enregistrée</string>
     <string name="account_devices">Appareils enregistrés</string>
     <string name="account_device_count_model">%1$d (%2$s)</string>
     <string name="account_unavailable">Non disponible</string>
-    <string name="account_open">Ouvrir</string>
-    <string name="telegram_link_prompt_title">Lier votre compte Telegram</string>
-    <string name="telegram_link_prompt_message">Votre compte OneX n’est pas encore lié à Telegram. Pour activer les notifications Telegram, ouvrez le tiroir des informations du compte puis sélectionnez « Ouvrir » à droite de la ligne du compte Telegram.</string>
     <string name="account_menu_title">Paramètres du compte</string>
     <string name="menu_change_password">Modifier le mot de passe</string>
     <string name="menu_change_seed">Modifier la phrase secrète</string>
@@ -276,14 +272,18 @@
     <string name="legal_review_now">Consulter maintenant</string>
     <string name="legal_acceptance_failed">OneX n’a pas pu enregistrer votre confirmation. Vérifiez votre connexion et réessayez.</string>
     <string name="legal_document_changed_retry">Le document a été modifié pendant sa consultation. La dernière version vient d’être chargée ; veuillez la consulter à nouveau.</string>
-    <string name="telegram_linked_success">Votre compte Telegram a été lié avec succès.</string>
     <string name="account_action_temporary_password">Mot de passe temporaire à 7 chiffres reçu par e-mail</string>
     <string name="account_action_temporary_password_rules">Saisissez le mot de passe temporaire à 7 chiffres envoyé à votre adresse e-mail enregistrée, puis choisissez et confirmez un nouveau mot de passe de 8 à 16 caractères. Le mot de passe temporaire expire après 10 minutes. Après validation du changement, OneX vous ramène à la page de connexion.</string>
     <string name="recovery_success_next_step">Utilisez le mot de passe temporaire à 7 chiffres reçu par e-mail pour vous connecter. OneX ouvrira automatiquement l’écran obligatoire de changement de mot de passe. Ce mot de passe temporaire expire après 10 minutes.</string>
     <string name="account_qr_save">Enregistrer le code QR dans la galerie</string>
     <string name="account_qr_saved">Code QR enregistré dans Images/OneX sous le nom %1$s</string>
     <string name="account_qr_save_failed">Impossible d’enregistrer le code QR.</string>
-    <string name="account_qr_permission_denied">L’autorisation de stockage est nécessaire pour enregistrer le code QR sur cette version d’Android.</string>
+    <string name="account_qr_choose_destination">Choisissez l’emplacement où enregistrer l’image QR.</string>
+    <string name="account_qr_saved_to_location">Image QR enregistrée sous le nom %1$s.</string>
+    <string name="permission_continue">Continuer</string>
+    <string name="permission_try_again">Réessayer</string>
+    <string name="permission_open_settings">Paramètres de l’application</string>
+    <string name="permission_settings_unavailable">Les paramètres de l’application ne peuvent pas être ouverts sur cet appareil.</string>
     <string name="balance_show">Afficher les soldes</string>
     <string name="balance_hide">Masquer les soldes</string>
     <string name="balance_pending">0</string>
@@ -475,6 +475,8 @@
     <string name="qr_scan_instruction">Placez le QR code OneX du destinataire dans le cadre. Vous pouvez également choisir une image dans vos fichiers.</string>
     <string name="qr_scan_open_file">Choisir une image QR dans les fichiers</string>
     <string name="qr_scan_close">Fermer le scanner QR</string>
+    <string name="qr_scan_camera_rationale">Autorisez l’accès à la caméra pour scanner les codes QR. Vous pouvez aussi choisir une image dans vos fichiers.</string>
+    <string name="qr_scan_camera_settings">L’accès à la caméra est désactivé. Autorisez-le dans les paramètres pour scanner en direct, ou choisissez une image dans vos fichiers.</string>
     <string name="qr_scan_camera_permission">L’accès à la caméra est nécessaire pour scanner un QR code. Vous pouvez aussi choisir une image dans vos fichiers.</string>
     <string name="qr_scan_camera_unavailable">La caméra n’a pas pu être démarrée sur cet appareil.</string>
     <string name="qr_scan_not_found">Aucun QR code n’a été détecté dans cette image. Choisissez une image plus nette.</string>
@@ -526,4 +528,26 @@
     </string-array>
 
     <string name="history_search_local_hint">Les résultats affichent les transactions déjà enregistrées sur cet appareil. Utilisez Actualiser pour synchroniser d’abord, puis consulter les résultats locaux mis à jour.</string>
+
+    <!-- In-app notifications -->
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_open">Ouvrir les notifications</string>
+    <string name="notifications_see_all">Voir tout</string>
+    <string name="notifications_unread_count">Non lues : %1$d</string>
+    <string name="notifications_unread_count_offline">%1$d non lues · Hors ligne</string>
+    <string name="notifications_unread_accessibility">notifications non lues</string>
+    <string name="notifications_badge_content_description">%1$d notifications non lues</string>
+    <string name="notifications_empty">Vous êtes à jour. Les nouvelles informations apparaîtront ici.</string>
+    <string name="notifications_empty_offline">Aucune notification enregistrée. Connectez-vous à Internet pour actualiser.</string>
+    <string name="notifications_unavailable">Les notifications sont momentanément indisponibles. Veuillez réessayer plus tard.</string>
+    <string name="notifications_mark_all_read">Tout marquer comme lu</string>
+    <string name="notifications_offline">Hors ligne — les notifications enregistrées restent disponibles. Connexion requise pour actualiser.</string>
+    <string name="notifications_syncing">Synchronisation des notifications…</string>
+    <string name="notifications_sync_failed">Impossible d’actualiser les notifications. Les éléments enregistrés restent disponibles.</string>
+    <string name="notifications_access_revoked">Votre session OneX n’est plus valide. Reconnectez-vous pour accéder aux notifications.</string>
+    <string name="notifications_load_older">Charger les notifications précédentes</string>
+    <string name="notifications_older_failed">Impossible de charger les notifications précédentes. Réessayez.</string>
+    <string name="notifications_generic_title">Information OneX</string>
+    <string name="notifications_generic_body">Ouvrez OneX pour consulter cette information.</string>
+    <!-- End in-app notifications -->
 </resources>

@@ -8,9 +8,6 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
 
     <application
         android:name="com.onex.app.OneXApp"
@@ -40,6 +37,11 @@
 
         <activity
             android:name=".HistoryActivity"
+            android:exported="false"
+            android:theme="@style/Theme.OneX" />
+
+        <activity
+            android:name=".NotificationsActivity"
             android:exported="false"
             android:theme="@style/Theme.OneX" />
 

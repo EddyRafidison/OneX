@@ -213,14 +213,10 @@
     <string name="account_nationality">Nationality</string>
     <string name="account_connection_tools">Account and connection details</string>
     <string name="account_email">Registered email</string>
-    <string name="account_telegram">Linked Telegram account</string>
     <string name="account_bsc_wallet">Registered BSC address</string>
     <string name="account_devices">Registered devices</string>
     <string name="account_device_count_model">%1$d (%2$s)</string>
     <string name="account_unavailable">Unavailable</string>
-    <string name="account_open">Open</string>
-    <string name="telegram_link_prompt_title">Link your Telegram account</string>
-    <string name="telegram_link_prompt_message">Your OneX account is not yet linked to Telegram. To enable Telegram notifications, open the account drawer and select “Open” beside the Telegram account entry.</string>
     <string name="account_menu_title">Account settings</string>
     <string name="menu_change_password">Change password</string>
     <string name="menu_change_seed">Change secret phrase</string>
@@ -276,14 +272,18 @@
     <string name="legal_review_now">Review now</string>
     <string name="legal_acceptance_failed">OneX could not record your confirmation. Please check your connection and try again.</string>
     <string name="legal_document_changed_retry">The document changed while it was open. The latest version has been loaded; please review it again.</string>
-    <string name="telegram_linked_success">Your Telegram account has been linked successfully.</string>
     <string name="account_action_temporary_password">7-digit temporary password from your recovery email</string>
     <string name="account_action_temporary_password_rules">Enter the 7-digit temporary password sent to your registered email, then choose and confirm a new password of 8–16 characters. The temporary password expires after 10 minutes. After the change succeeds, OneX returns you to the sign-in screen.</string>
     <string name="recovery_success_next_step">Use the 7-digit temporary password from your email to sign in. OneX will automatically open the required password-change screen. The temporary password expires after 10 minutes.</string>
     <string name="account_qr_save">Save QR code to gallery</string>
     <string name="account_qr_saved">QR code saved to Pictures/OneX as %1$s</string>
     <string name="account_qr_save_failed">Could not save the QR code.</string>
-    <string name="account_qr_permission_denied">Storage permission is required to save the QR code on this Android version.</string>
+    <string name="account_qr_choose_destination">Choose where to save the QR image.</string>
+    <string name="account_qr_saved_to_location">QR image saved as %1$s.</string>
+    <string name="permission_continue">Continue</string>
+    <string name="permission_try_again">Try again</string>
+    <string name="permission_open_settings">App settings</string>
+    <string name="permission_settings_unavailable">App settings could not be opened on this device.</string>
     <string name="balance_show">Show balances</string>
     <string name="balance_hide">Hide balances</string>
     <string name="balance_pending">0</string>
@@ -475,6 +475,8 @@
     <string name="qr_scan_instruction">Place the recipient’s OneX QR code inside the frame. You can also choose an image from your files.</string>
     <string name="qr_scan_open_file">Choose QR code image from files</string>
     <string name="qr_scan_close">Close QR scanner</string>
+    <string name="qr_scan_camera_rationale">Allow camera access to scan QR codes. You can also choose an image from your files.</string>
+    <string name="qr_scan_camera_settings">Camera access is disabled. Allow it in app settings to use live scanning, or choose an image from your files.</string>
     <string name="qr_scan_camera_permission">Camera access is needed to scan a QR code. You can still choose an image from your files.</string>
     <string name="qr_scan_camera_unavailable">The camera could not be started on this device.</string>
     <string name="qr_scan_not_found">No QR code was detected in this image. Choose a clearer image.</string>
@@ -526,4 +528,26 @@
     </string-array>
 
     <string name="history_search_local_hint">Search results show transactions already stored on this device. Use Refresh to synchronize first, then review the updated local results.</string>
+
+    <!-- In-app notifications -->
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_open">Open notifications</string>
+    <string name="notifications_see_all">See all</string>
+    <string name="notifications_unread_count">Unread: %1$d</string>
+    <string name="notifications_unread_count_offline">%1$d unread · Offline</string>
+    <string name="notifications_unread_accessibility">unread notifications</string>
+    <string name="notifications_badge_content_description">%1$d unread notifications</string>
+    <string name="notifications_empty">You are all caught up. New updates will appear here.</string>
+    <string name="notifications_empty_offline">No saved notifications. Connect to the Internet to refresh.</string>
+    <string name="notifications_unavailable">Notifications are temporarily unavailable. Please try again later.</string>
+    <string name="notifications_mark_all_read">Mark all read</string>
+    <string name="notifications_offline">Offline — saved notifications remain available. Connect to refresh.</string>
+    <string name="notifications_syncing">Synchronizing notifications…</string>
+    <string name="notifications_sync_failed">Notifications could not be refreshed. Your saved items are still available.</string>
+    <string name="notifications_access_revoked">Your OneX session is no longer valid. Sign in again to access notifications.</string>
+    <string name="notifications_load_older">Load older notifications</string>
+    <string name="notifications_older_failed">Older notifications could not be loaded. Please try again.</string>
+    <string name="notifications_generic_title">OneX update</string>
+    <string name="notifications_generic_body">Open OneX to view this update.</string>
+    <!-- End in-app notifications -->
 </resources>

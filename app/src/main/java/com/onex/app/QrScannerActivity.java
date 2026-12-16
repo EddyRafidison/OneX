@@ -2,6 +2,8 @@ package com.onex.app;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.provider.Settings;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -21,6 +23,7 @@ import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
 import androidx.core.content.ContextCompat;
+import androidx.core.app.ActivityCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 import com.google.mlkit.vision.barcode.BarcodeScanner;
@@ -49,6 +52,9 @@ public final class QrScannerActivity extends AppCompatActivity {
     private final AtomicBoolean processingFrame = new AtomicBoolean(false);
     private final AtomicBoolean processingFile = new AtomicBoolean(false);
     private final AtomicBoolean resultDelivered = new AtomicBoolean(false);
+    private final AtomicBoolean cameraStartInProgress = new AtomicBoolean(false);
+    private boolean cameraBound;
+    private boolean awaitingPermissionSettingsReturn;
     private BarcodeScanner barcodeScanner;
     private ActivityResultLauncher<String> cameraPermissionLauncher;
     private ActivityResultLauncher<String[]> openDocumentLauncher;
@@ -82,24 +88,90 @@ public final class QrScannerActivity extends AppCompatActivity {
                 == PackageManager.PERMISSION_GRANTED) {
             startCamera();
         } else {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+            requestCameraPermission();
+        }
+    }
+
+    private static final String PERMISSION_PREFERENCES = "onex_runtime_permissions";
+    private static final String KEY_CAMERA_PERMISSION_REQUESTED = "camera_requested";
+
+    private void requestCameraPermission() {
+        boolean requestedBefore = getSharedPreferences(PERMISSION_PREFERENCES, MODE_PRIVATE)
+                .getBoolean(KEY_CAMERA_PERMISSION_REQUESTED, false);
+        if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA)) {
+            Snackbar.make(root, R.string.qr_scan_camera_rationale, Snackbar.LENGTH_INDEFINITE)
+                    .setAction(R.string.permission_continue, view -> launchCameraPermissionRequest())
+                    .show();
+        } else if (requestedBefore) {
+            Snackbar.make(root, R.string.qr_scan_camera_settings, Snackbar.LENGTH_INDEFINITE)
+                    .setAction(R.string.permission_open_settings, view -> openAppPermissionSettings())
+                    .show();
+        } else {
+            launchCameraPermissionRequest();
+        }
+    }
+
+    private void launchCameraPermissionRequest() {
+        getSharedPreferences(PERMISSION_PREFERENCES, MODE_PRIVATE).edit()
+                .putBoolean(KEY_CAMERA_PERMISSION_REQUESTED, true).apply();
+        cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+    }
+
+    private void openAppPermissionSettings() {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", getPackageName(), null));
+        try {
+            awaitingPermissionSettingsReturn = true;
+            startActivity(intent);
+        } catch (ActivityNotFoundException unavailable) {
+            awaitingPermissionSettingsReturn = false;
+            Snackbar.make(root, R.string.permission_settings_unavailable, Snackbar.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (awaitingPermissionSettingsReturn) {
+            awaitingPermissionSettingsReturn = false;
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                    == PackageManager.PERMISSION_GRANTED) {
+                startCamera();
+            } else {
+                requestCameraPermission();
+            }
+            return;
+        }
+        if (!resultDelivered.get() && !processingFile.get()
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            startCamera();
         }
     }
 
     private void showCameraPermissionMessage() {
         if (isFinishing() || isDestroyed()) return;
         Snackbar.make(root, R.string.qr_scan_camera_permission, Snackbar.LENGTH_INDEFINITE)
-                .setAction(R.string.qr_scan_open_file, view ->
-                        openDocumentLauncher.launch(new String[]{"image/*"}))
+                .setAction(R.string.permission_try_again, view -> requestCameraPermission())
                 .show();
     }
 
     private void startCamera() {
-        if (isFinishing() || isDestroyed()) return;
-        ListenableFuture<ProcessCameraProvider> providerFuture = ProcessCameraProvider.getInstance(this);
+        if (isFinishing() || isDestroyed() || cameraBound
+                || !cameraStartInProgress.compareAndSet(false, true)) return;
+        ListenableFuture<ProcessCameraProvider> providerFuture;
+        try {
+            providerFuture = ProcessCameraProvider.getInstance(this);
+        } catch (RuntimeException unavailable) {
+            cameraStartInProgress.set(false);
+            Snackbar.make(root, R.string.qr_scan_camera_unavailable, Snackbar.LENGTH_LONG).show();
+            return;
+        }
         providerFuture.addListener(() -> {
-            if (isFinishing() || isDestroyed()) return;
             try {
+                if (isFinishing() || isDestroyed()
+                        || ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                        != PackageManager.PERMISSION_GRANTED) return;
                 cameraProvider = providerFuture.get();
                 Preview preview = new Preview.Builder().build();
                 preview.setSurfaceProvider(previewView.getSurfaceProvider());
@@ -115,8 +187,14 @@ public final class QrScannerActivity extends AppCompatActivity {
                 cameraProvider.unbindAll();
                 cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA,
                         preview, imageAnalysis);
+                cameraBound = true;
             } catch (Exception exception) {
-                Snackbar.make(root, R.string.qr_scan_camera_unavailable, Snackbar.LENGTH_LONG).show();
+                cameraBound = false;
+                if (!isFinishing() && !isDestroyed()) {
+                    Snackbar.make(root, R.string.qr_scan_camera_unavailable, Snackbar.LENGTH_LONG).show();
+                }
+            } finally {
+                cameraStartInProgress.set(false);
             }
         }, ContextCompat.getMainExecutor(this));
     }
@@ -157,6 +235,7 @@ public final class QrScannerActivity extends AppCompatActivity {
     private void scanSelectedImage(@Nullable Uri uri) {
         if (uri == null || resultDelivered.get() || !processingFile.compareAndSet(false, true)) return;
         if (cameraProvider != null) cameraProvider.unbindAll();
+        cameraBound = false;
         instructionText.setText(R.string.qr_scan_processing);
         cameraExecutor.execute(() -> {
             try {
@@ -217,6 +296,7 @@ public final class QrScannerActivity extends AppCompatActivity {
     private void deliverQrValue(@NonNull String rawValue) {
         if (isFinishing() || isDestroyed() || !resultDelivered.compareAndSet(false, true)) return;
         if (cameraProvider != null) cameraProvider.unbindAll();
+        cameraBound = false;
         Intent result = new Intent();
         result.putExtra(EXTRA_QR_VALUE, rawValue);
         setResult(RESULT_OK, result);
@@ -227,6 +307,7 @@ public final class QrScannerActivity extends AppCompatActivity {
     protected void onDestroy() {
         if (imageAnalysis != null) imageAnalysis.clearAnalyzer();
         if (cameraProvider != null) cameraProvider.unbindAll();
+        cameraBound = false;
         if (barcodeScanner != null) barcodeScanner.close();
         cameraExecutor.shutdown();
         super.onDestroy();

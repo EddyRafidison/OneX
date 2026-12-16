@@ -232,7 +232,7 @@ public final class SignInViewModel extends AndroidViewModel {
 
 
     /**
-     * Refreshes profile, Telegram association and legal document versions using
+     * Refreshes profile and legal document versions using
      * the active signed device session. No password or recovery secret is stored
      * or replayed for background read-only refreshes.
      */

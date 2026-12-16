@@ -441,9 +441,7 @@ public final class BalanceActionFragment extends Fragment {
         try {
             BigDecimal amount = new BigDecimal(rawAmount);
             NumberFormat formatter = NumberFormat.getNumberInstance(
-                    requireContext().getResources().getConfiguration().getLocales().isEmpty()
-                            ? Locale.ENGLISH
-                            : requireContext().getResources().getConfiguration().getLocales().get(0));
+                    AppLocale.primaryLocale(requireContext()));
             formatter.setGroupingUsed(true);
             formatter.setMinimumFractionDigits(0);
             formatter.setMaximumFractionDigits(Math.min(18,

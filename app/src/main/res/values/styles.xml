@@ -1,6 +1,6 @@
 <resources>
-    <!-- Compatibilité avec les layouts hérités qui référencent @style/OneX.
-         Le thème principal reste Theme.OneX, avec prise en charge DayNight. -->
+    <!-- Compatibility alias for legacy layouts that reference @style/OneX.
+         Theme.OneX remains the primary theme and supports DayNight. -->
     <style name="OneX" parent="Theme.OneX" />
 
     <style name="Theme.OneX" parent="Theme.Material3.DayNight.NoActionBar">

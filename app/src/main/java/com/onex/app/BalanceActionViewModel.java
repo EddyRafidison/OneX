@@ -415,8 +415,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     }
 
     private String currentLegalLanguage() {
-        android.os.LocaleList locales = getApplication().getResources().getConfiguration().getLocales();
-        String language = locales.isEmpty() ? Locale.getDefault().getLanguage() : locales.get(0).getLanguage();
+        String language = AppLocale.primaryLanguage(getApplication());
         return "fr".equalsIgnoreCase(language) ? "fr" : "en";
     }
 

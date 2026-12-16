@@ -56,7 +56,7 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Titre de l'écran, placé après le logo et le slogan ; la taille s'adapte à la place restante. -->
+        <!-- The screen title follows the logo and tagline and scales to the remaining width. -->
         <TextView
             android:id="@+id/tvHomeTitle"
             android:layout_width="0dp"
@@ -73,6 +73,25 @@
             app:autoSizeMinTextSize="11sp"
             app:autoSizeStepGranularity="0.5sp"
             app:autoSizeTextType="uniform" />
+
+        <FrameLayout
+            android:id="@+id/notificationButtonContainer"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+            <ImageButton
+                android:id="@+id/btnHomeNotifications"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_icon_button_ripple"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/notifications_open"
+                android:padding="11dp"
+                android:src="@drawable/ic_notifications"
+                app:tint="?attr/colorOnSurface" />
+        </FrameLayout>
 
         <ImageButton
             android:id="@+id/btnAccountInfo"
@@ -118,8 +137,8 @@
                 android:clipToPadding="false"
                 android:orientation="vertical">
 
-                <!-- Zone des soldes : sans cadre, sans titre ; seule une ligne en bas (le bas du
-                     Toolbar fait déjà office de bordure en haut). -->
+                <!-- Balance area without a card or title; only a bottom divider is needed because
+                     the Toolbar already provides the top edge. -->
                 <LinearLayout
                     android:id="@+id/sectionHomeBalances"
                     android:layout_width="match_parent"
@@ -208,7 +227,7 @@
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- Ligne séparatrice en deux segments, avec l'œil au centre (sans fond). -->
+                    <!-- Two-part divider with the visibility control centered and no background. -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="40dp"
@@ -326,9 +345,9 @@
                             android:textStyle="bold" />
                     </LinearLayout>
 
-                    <!-- 4 boutons ronds : un au début, un à la fin, les 2 autres répartis au centre
-                         (intervalles égaux). Marges -4dp : le bord des boutons s'aligne sur celui des
-                         textes (colonnes de 64dp pour des boutons de 56dp). -->
+                    <!-- Four circular buttons: one at each end and two evenly spaced in the middle.
+                         Negative 4 dp margins align the button edges with the text columns
+                         (64 dp columns for 56 dp buttons). -->
                     <LinearLayout
                         android:id="@+id/rowBalanceActions"
                         android:layout_width="match_parent"
@@ -689,8 +708,8 @@
                     android:paddingTop="8dp"
                     android:paddingBottom="20dp">
 
-                    <!-- Le bouton est un voisin du QR code (jamais superposé) ; l'espaceur de gauche
-                         garde le QR code centré. -->
+                    <!-- The button sits beside the QR code without overlapping it; the leading spacer
+                         keeps the QR code centered. -->
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -816,12 +835,6 @@
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_email" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
                         <TextView android:id="@+id/tvDrawerEmail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/account_unavailable" android:textColor="?attr/colorOnSurface" android:textSize="14sp" android:textIsSelectable="true" />
                         <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:layout_marginBottom="11dp" android:background="?attr/colorOutlineVariant" />
-                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_telegram" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
-                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:gravity="center_vertical" android:orientation="horizontal">
-                            <TextView android:id="@+id/tvDrawerTelegramUsername" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/account_unavailable" android:textColor="?attr/colorOnSurface" android:textSize="14sp" android:textIsSelectable="true" />
-                            <TextView android:id="@+id/tvDrawerTelegramOpen" android:layout_width="wrap_content" android:layout_height="40dp" android:gravity="center" android:minWidth="64dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:background="@drawable/bg_text_click_ripple" android:clickable="true" android:focusable="true" android:text="@string/account_open" android:textColor="?attr/colorPrimary" android:textSize="14sp" android:textStyle="bold" />
-                        </LinearLayout>
-                        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="9dp" android:layout_marginBottom="11dp" android:background="?attr/colorOutlineVariant" />
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/account_bsc_wallet" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
                         <TextView android:id="@+id/tvDrawerBscAddress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/account_unavailable" android:textColor="?attr/colorOnSurface" android:textSize="13sp" android:textIsSelectable="true" />
                         <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:layout_marginBottom="11dp" android:background="?attr/colorOutlineVariant" />
@@ -854,6 +867,11 @@
                     <LinearLayout android:id="@+id/menuContact" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_contact">
                         <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_contact" app:tint="?attr/colorOnSurfaceVariant" />
                         <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_contact" />
+                    </LinearLayout>
+                    <View style="@style/OneX.DrawerDivider" />
+                    <LinearLayout android:id="@+id/menuNotifications" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/notifications_title">
+                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_notifications" app:tint="?attr/colorOnSurfaceVariant" />
+                        <TextView style="@style/OneX.DrawerMenuText" android:text="@string/notifications_title" />
                     </LinearLayout>
                     <View style="@style/OneX.DrawerDivider" />
                     <LinearLayout android:id="@+id/menuHistory" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_history">

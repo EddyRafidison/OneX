@@ -208,7 +208,7 @@ public final class AccountActionFragment extends Fragment {
                 return;
             }
         } else if (AccountActionActivity.ACTION_DELETE.equals(action)) {
-            String expected = "fr".equalsIgnoreCase(getResources().getConfiguration().getLocales().get(0).getLanguage())
+            String expected = "fr".equalsIgnoreCase(AppLocale.primaryLanguage(requireContext()))
                     ? "SUPPRIMER" : "DELETE";
             if (!expected.equals(valueOf(deleteConfirmation).trim())) {
                 deleteConfirmLayout.setError(getString(R.string.account_action_delete_keyword));

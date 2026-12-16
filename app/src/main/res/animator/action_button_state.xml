@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Le bouton "se soulève" quand on appuie dessus -->
+<!-- Raise the button slightly while it is pressed. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <objectAnimator
