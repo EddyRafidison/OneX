@@ -54,7 +54,8 @@
         android:layout_marginTop="18dp"
         android:text="@string/send_recovery"
         android:textAllCaps="false"
-        app:cornerRadius="16dp" />
+        app:cornerRadius="16dp"
+        app:rippleColor="@color/onex_interaction_ripple" />
     </LinearLayout>
 
     <FrameLayout

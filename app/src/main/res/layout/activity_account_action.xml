@@ -18,7 +18,7 @@
             android:id="@+id/btnActionBack"
             android:layout_width="44dp"
             android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_icon_button_ripple"
             android:contentDescription="@string/account_action_back"
             android:padding="10dp"
             android:src="@drawable/ic_arrow_back"

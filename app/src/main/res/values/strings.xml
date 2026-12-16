@@ -507,4 +507,23 @@
     <string name="history_detail_unit_price">Historical unit price</string>
     <string name="history_detail_date">Local date and time</string>
     <string name="history_detail_reference">Reference</string>
+
+    <string name="history_search_username_hint">Username</string>
+    <string name="history_search_action">Search transactions</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_filter_incoming">Incoming</string>
+    <string name="history_filter_outgoing">Outgoing</string>
+    <string name="history_search_results_title">Search results</string>
+    <string name="history_search_no_results">No transactions match these criteria.</string>
+    <string name="history_search_not_ready">History search is not ready yet. Please wait until your account data has loaded.</string>
+    <string name="history_search_database_error">Unable to search the transactions stored on this device. Please try again.</string>
+    <string name="history_search_no_results_snackbar">No transactions match the selected username and filter.</string>
+    <string name="history_search_cannot_start">The search could not be started. Please try again.</string>
+    <string-array name="home_history_filter_options">
+        <item>@string/history_filter_all</item>
+        <item>@string/history_filter_incoming</item>
+        <item>@string/history_filter_outgoing</item>
+    </string-array>
+
+    <string name="history_search_local_hint">Search results show transactions already stored on this device. Use Refresh to synchronize first, then review the updated local results.</string>
 </resources>

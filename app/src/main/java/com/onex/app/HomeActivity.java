@@ -18,17 +18,26 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.InputType;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.View;
+import android.widget.AdapterView;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.view.WindowManager;
 import android.widget.HorizontalScrollView;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import android.widget.Spinner;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+import android.view.inputmethod.InputMethodManager;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
@@ -127,8 +136,19 @@ public final class HomeActivity extends AppCompatActivity {
     private View homeHistoryEmptyContainer;
     private RecyclerView homeHistoryRecycler;
     private TextView homeHistoryEmpty;
+    private TextView homeHistoryTitle;
+    private TextView homeHistorySeeAll;
+    private EditText homeHistorySearchInput;
+    private Spinner homeHistoryFilterSpinner;
+    private ImageButton homeHistorySearchButton;
     private TransactionHistoryAdapter homeHistoryAdapter;
     private String homeHistoryUsername = "";
+    private String homeHistorySearchTerm = "";
+    private int homeHistorySearchDirection = 0;
+    private int homeHistorySearchGeneration = 0;
+    private boolean homeHistorySearchActive = false;
+    private boolean homeHistorySearchPending = false;
+    private boolean homeHistorySearchRunning = false;
     private final ExecutorService historyUiExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "onex-home-history-ui-db");
         thread.setDaemon(true);
@@ -277,19 +297,57 @@ public final class HomeActivity extends AppCompatActivity {
         homeHistoryEmptyContainer = findViewById(R.id.homeHistoryEmptyContainer);
         homeHistoryRecycler = findViewById(R.id.rvHomeTransactionHistory);
         homeHistoryEmpty = findViewById(R.id.tvHomeHistoryEmpty);
-        TextView seeAll = findViewById(R.id.tvHomeHistorySeeAll);
+        homeHistoryTitle = findViewById(R.id.tvHomeHistoryTitle);
+        homeHistorySeeAll = findViewById(R.id.tvHomeHistorySeeAll);
+        homeHistorySearchInput = findViewById(R.id.etHomeHistorySearchUsername);
+        homeHistoryFilterSpinner = findViewById(R.id.spHomeHistoryFilter);
+        homeHistorySearchButton = findViewById(R.id.btnHomeHistorySearch);
+
         homeHistoryRecycler.setLayoutManager(new LinearLayoutManager(this));
         // The parent home ScrollView handles vertical gestures; the preview is deliberately
         // short (five rows) and does not create a second nested scrolling viewport.
         homeHistoryRecycler.setNestedScrollingEnabled(false);
         homeHistoryRecycler.setOverScrollMode(View.OVER_SCROLL_NEVER);
         homeHistoryHeader.setVisibility(View.GONE);
+        homeHistorySeeAll.setVisibility(View.GONE);
         homeHistoryEmptyContainer.setVisibility(View.VISIBLE);
         homeHistoryRecycler.setVisibility(View.GONE);
-        // Keep the history area visible even before authentication/local data loading.
-        // The centered empty illustration sits directly below the four financial actions.
         homeHistorySection.setVisibility(View.VISIBLE);
-        seeAll.setOnClickListener(view -> openHistoryActivity());
+
+        ArrayAdapter<CharSequence> filterAdapter = ArrayAdapter.createFromResource(
+                this, R.array.home_history_filter_options, R.layout.item_history_filter_selected);
+        filterAdapter.setDropDownViewResource(R.layout.item_history_filter_dropdown);
+        homeHistoryFilterSpinner.setAdapter(filterAdapter);
+        homeHistoryFilterSpinner.setSelection(0);
+        homeHistorySearchButton.setEnabled(true);
+        homeHistorySearchButton.setAlpha(1f);
+        homeHistorySearchButton.setOnClickListener(view -> applyHomeHistorySearch());
+        homeHistorySearchInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                updateHomeHistorySearchPendingState();
+            }
+            @Override public void afterTextChanged(Editable editable) { }
+        });
+        homeHistoryFilterSpinner.setOnItemSelectedListener(
+                new AdapterView.OnItemSelectedListener() {
+                    @Override public void onItemSelected(AdapterView<?> parent, View view,
+                                                         int position, long id) {
+                        String typed = homeHistorySearchInput.getText() == null ? ""
+                                : homeHistorySearchInput.getText().toString().trim();
+                        updateHomeHistorySearchPendingState();
+                    }
+                    @Override public void onNothingSelected(AdapterView<?> parent) { }
+                });
+        homeHistorySearchInput.setOnEditorActionListener((textView, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH
+                    || actionId == EditorInfo.IME_ACTION_DONE) {
+                applyHomeHistorySearch();
+                return true;
+            }
+            return false;
+        });
+        homeHistorySeeAll.setOnClickListener(view -> openHistoryActivity());
     }
 
     private void initializeHomeHistoryPreview() {
@@ -299,44 +357,219 @@ public final class HomeActivity extends AppCompatActivity {
         username = username.trim().toUpperCase(Locale.ROOT);
         if (!username.equals(homeHistoryUsername) || homeHistoryAdapter == null) {
             homeHistoryUsername = username;
+            homeHistorySearchTerm = "";
+            homeHistorySearchDirection = 0;
+            homeHistorySearchActive = false;
+            homeHistorySearchPending = false;
+            homeHistorySearchGeneration++;
+            if (homeHistorySearchInput != null) homeHistorySearchInput.setText("");
+            if (homeHistoryFilterSpinner != null) homeHistoryFilterSpinner.setSelection(0);
             homeHistoryAdapter = new TransactionHistoryAdapter(username,
                     transaction -> TransactionHistoryDetailsDialog.show(
                             HomeActivity.this, transaction, homeHistoryUsername));
             homeHistoryRecycler.setAdapter(homeHistoryAdapter);
         }
+        homeHistorySearchButton.setEnabled(true);
+        homeHistorySearchButton.setAlpha(1f);
         homeHistorySection.setVisibility(View.VISIBLE);
         loadHomeHistoryPreview();
     }
 
+    private void applyHomeHistorySearch() {
+        if (isFinishing() || isDestroyed()) return;
+        if (!authenticated || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()) {
+            showHistorySearchToast(R.string.history_search_not_ready);
+            return;
+        }
+        if (homeHistorySearchRunning) return;
+
+        final String term = homeHistorySearchInput.getText() == null
+                ? "" : homeHistorySearchInput.getText().toString().trim();
+        final int direction = Math.max(0,
+                Math.min(2, homeHistoryFilterSpinner.getSelectedItemPosition()));
+        final String previousTerm = homeHistorySearchTerm;
+        final int previousDirection = homeHistorySearchDirection;
+        final boolean previousSearchActive = homeHistorySearchActive;
+
+        homeHistorySearchTerm = term;
+        homeHistorySearchDirection = direction;
+        homeHistorySearchPending = false;
+        homeHistorySearchActive = !term.isEmpty() || direction != 0;
+        homeHistorySearchRunning = true;
+        homeHistorySearchButton.setEnabled(false);
+        homeHistorySearchButton.setAlpha(0.55f);
+        homeHistorySeeAll.setEnabled(false);
+        homeHistorySeeAll.setAlpha(0.5f);
+
+        // Empty username + All is the explicit return to the global history preview.
+        final boolean searchMode = homeHistorySearchActive;
+        final String account = homeHistoryUsername;
+        final int generation = ++homeHistorySearchGeneration;
+        dismissHistorySearchKeyboard();
+
+        try {
+            historyUiExecutor.execute(() -> {
+                List<TransactionEntity> records = new java.util.ArrayList<>();
+                int count = 0;
+                int errorMessageRes = 0;
+                try {
+                    if (searchMode) {
+                        records = TransactionHistoryRepository.searchLocal(
+                                getApplicationContext(), account, term, direction,
+                                HOME_HISTORY_PREVIEW_LIMIT, 0);
+                        count = TransactionHistoryRepository.countLocalSearch(
+                                getApplicationContext(), account, term, direction);
+                    } else {
+                        records = TransactionHistoryRepository.getStoredPage(
+                                getApplicationContext(), account, HOME_HISTORY_PREVIEW_LIMIT, 0);
+                        count = TransactionHistoryDatabase.getInstance(getApplicationContext())
+                                .transactionHistoryDao().getStoredCount(account);
+                    }
+                    if (count > 0 && records.isEmpty()) {
+                        errorMessageRes = R.string.history_search_database_error;
+                    }
+                } catch (RuntimeException databaseError) {
+                    errorMessageRes = R.string.history_search_database_error;
+                }
+                final List<TransactionEntity> result = records;
+                final int resultCount = count;
+                final int failureMessage = errorMessageRes;
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed() || !authenticated
+                            || generation != homeHistorySearchGeneration
+                            || !account.equals(homeHistoryUsername) || homeHistoryAdapter == null) return;
+
+                    homeHistorySearchRunning = false;
+                    homeHistorySearchButton.setEnabled(true);
+                    homeHistorySearchButton.setAlpha(1f);
+
+                    if (failureMessage != 0) {
+                        restoreHomeHistorySearchState(previousTerm, previousDirection,
+                                previousSearchActive);
+                        showHistorySearchToast(failureMessage);
+                        return;
+                    }
+
+                    renderHomeHistoryRows(result, resultCount, searchMode);
+                    if (result.isEmpty()) {
+                        showHistorySearchToast(R.string.history_search_no_results_snackbar);
+                    }
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            homeHistorySearchRunning = false;
+            homeHistorySearchButton.setEnabled(true);
+            homeHistorySearchButton.setAlpha(1f);
+            restoreHomeHistorySearchState(previousTerm, previousDirection,
+                    previousSearchActive);
+            showHistorySearchToast(R.string.history_search_cannot_start);
+        }
+    }
+
+    private void restoreHomeHistorySearchState(String term, int direction, boolean active) {
+        homeHistorySearchTerm = term == null ? "" : term;
+        homeHistorySearchDirection = direction;
+        homeHistorySearchActive = active;
+        if (homeHistorySearchInput != null) {
+            String current = homeHistorySearchInput.getText() == null ? ""
+                    : homeHistorySearchInput.getText().toString();
+            if (!current.equals(homeHistorySearchTerm)) {
+                homeHistorySearchInput.setText(homeHistorySearchTerm);
+                homeHistorySearchInput.setSelection(homeHistorySearchInput.length());
+            }
+        }
+        if (homeHistoryFilterSpinner != null
+                && homeHistoryFilterSpinner.getSelectedItemPosition() != direction) {
+            homeHistoryFilterSpinner.setSelection(direction);
+        }
+        homeHistorySearchPending = false;
+        if (homeHistorySeeAll != null) {
+            homeHistorySeeAll.setEnabled(true);
+            homeHistorySeeAll.setAlpha(1f);
+        }
+    }
+
+    private void updateHomeHistorySearchPendingState() {
+        String typed = homeHistorySearchInput == null || homeHistorySearchInput.getText() == null
+                ? "" : homeHistorySearchInput.getText().toString().trim();
+        int selectedDirection = homeHistoryFilterSpinner == null
+                ? 0 : homeHistoryFilterSpinner.getSelectedItemPosition();
+        homeHistorySearchPending = !typed.equalsIgnoreCase(homeHistorySearchTerm)
+                || selectedDirection != homeHistorySearchDirection;
+        if (homeHistorySearchButton != null) {
+            boolean enabled = !homeHistorySearchRunning;
+            homeHistorySearchButton.setEnabled(enabled);
+            homeHistorySearchButton.setAlpha(enabled ? 1f : 0.55f);
+        }
+        if (homeHistorySeeAll != null) {
+            homeHistorySeeAll.setEnabled(!homeHistorySearchPending);
+            homeHistorySeeAll.setAlpha(homeHistorySearchPending ? 0.5f : 1f);
+        }
+    }
+
+    private void dismissHistorySearchKeyboard() {
+        if (homeHistorySearchInput == null) return;
+        InputMethodManager inputManager = (InputMethodManager)
+                getSystemService(INPUT_METHOD_SERVICE);
+        if (inputManager != null) {
+            inputManager.hideSoftInputFromWindow(homeHistorySearchInput.getWindowToken(), 0);
+        }
+    }
+
     private void loadHomeHistoryPreview() {
+        if (homeHistorySearchActive || homeHistorySearchPending) {
+            return; // Keep edited filters and explicit search results stable during background sync.
+        }
         if (!authenticated || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()
                 || isFinishing() || isDestroyed()) return;
         final String requestedUsername = homeHistoryUsername;
+        final int generation = homeHistorySearchGeneration;
         try {
             historyUiExecutor.execute(() -> {
                 List<TransactionEntity> records;
+                int count;
                 try {
                     records = TransactionHistoryRepository.getStoredPage(
                             getApplicationContext(), requestedUsername, HOME_HISTORY_PREVIEW_LIMIT, 0);
+                    count = TransactionHistoryDatabase.getInstance(getApplicationContext())
+                            .transactionHistoryDao().getStoredCount(requestedUsername);
                 } catch (RuntimeException databaseError) {
                     records = new java.util.ArrayList<>();
+                    count = 0;
                 }
                 final List<TransactionEntity> result = records;
+                final int resultCount = count;
                 mainHandler.post(() -> {
                     if (isFinishing() || isDestroyed() || !authenticated
+                            || homeHistorySearchActive || homeHistorySearchPending
+                            || generation != homeHistorySearchGeneration
                             || !requestedUsername.equals(homeHistoryUsername)
                             || homeHistoryAdapter == null) return;
-                    homeHistoryAdapter.replaceAll(result);
-                    boolean empty = result.isEmpty();
-                    homeHistoryHeader.setVisibility(empty ? View.GONE : View.VISIBLE);
-                    homeHistoryEmptyContainer.setVisibility(empty ? View.VISIBLE : View.GONE);
-                    homeHistoryEmpty.setVisibility(View.VISIBLE);
-                    homeHistoryRecycler.setVisibility(empty ? View.GONE : View.VISIBLE);
+                    renderHomeHistoryRows(result, resultCount, false);
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
             // Activity is being destroyed; the next Home instance will reload Room data.
         }
+    }
+
+    private void renderHomeHistoryRows(List<TransactionEntity> records, int count,
+                                       boolean searchMode) {
+        homeHistoryAdapter.replaceAll(records);
+        boolean empty = records == null || records.isEmpty();
+        if (searchMode) {
+            homeHistoryTitle.setText(R.string.history_search_results_title);
+            homeHistoryEmpty.setText(R.string.history_search_no_results);
+        } else {
+            homeHistoryTitle.setText(R.string.home_recent_transactions);
+            homeHistoryEmpty.setText(R.string.home_history_empty_my_transactions);
+        }
+        homeHistoryHeader.setVisibility(empty ? View.GONE : View.VISIBLE);
+        homeHistorySeeAll.setVisibility(count > HOME_HISTORY_PREVIEW_LIMIT ? View.VISIBLE : View.GONE);
+        homeHistorySeeAll.setEnabled(true);
+        homeHistorySeeAll.setAlpha(1f);
+        homeHistoryEmptyContainer.setVisibility(empty ? View.VISIBLE : View.GONE);
+        homeHistoryRecycler.setVisibility(empty ? View.GONE : View.VISIBLE);
     }
 
     private void openHistoryActivity() {
@@ -347,7 +580,12 @@ public final class HomeActivity extends AppCompatActivity {
         if (drawerLayout != null && drawerLayout.isDrawerVisible(GravityCompat.END)) {
             drawerLayout.closeDrawer(GravityCompat.END);
         }
-        startActivity(new Intent(this, HistoryActivity.class));
+        Intent intent = new Intent(this, HistoryActivity.class);
+        if (homeHistorySearchActive) {
+            intent.putExtra(HistoryActivity.EXTRA_SEARCH_TERM, homeHistorySearchTerm);
+            intent.putExtra(HistoryActivity.EXTRA_SEARCH_DIRECTION, homeHistorySearchDirection);
+        }
+        startActivity(intent);
     }
 
     /** Point d'entrée unique : flèche du Toolbar ET bouton/geste retour du système. */
@@ -1426,9 +1664,16 @@ public final class HomeActivity extends AppCompatActivity {
         finish();
     }
 
+    private void showHistorySearchToast(int messageRes) {
+        if (isFinishing() || isDestroyed()) return;
+        Toast.makeText(getApplicationContext(), getString(messageRes), Toast.LENGTH_LONG).show();
+    }
+
     private void showMessage(String message) {
         if (isFinishing() || isDestroyed() || root == null) return;
-        Snackbar.make(root, message, Snackbar.LENGTH_LONG).show();
+        View snackbarHost = findViewById(android.R.id.content);
+        if (snackbarHost == null) snackbarHost = root;
+        Snackbar.make(snackbarHost, message, Snackbar.LENGTH_LONG).show();
     }
 
     @Override

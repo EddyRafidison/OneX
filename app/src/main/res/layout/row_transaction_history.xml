@@ -6,11 +6,10 @@
     android:layout_marginBottom="9dp"
     android:clickable="true"
     android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
     app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
     app:cardCornerRadius="14dp"
     app:cardElevation="0dp"
-    app:rippleColor="?attr/colorControlHighlight"
+    app:rippleColor="@color/onex_interaction_ripple"
     app:strokeColor="?attr/colorOutlineVariant"
     app:strokeWidth="1dp">
 

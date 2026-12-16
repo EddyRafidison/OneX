@@ -268,6 +268,30 @@ public final class TransactionHistoryRepository {
                 .getStoredPage(normalizeUsername(username), limit, offset);
     }
 
+    /** Searches only the local Room database; call from a background thread. */
+    public static List<TransactionEntity> searchLocal(Context context, String username,
+                                                        String counterparty, int direction,
+                                                        int limit, int offset) {
+        if (context == null || limit < 1 || limit > 500 || offset < 0
+                || direction < 0 || direction > 2) return new ArrayList<>();
+        String account = normalizeUsername(username);
+        if (account.isEmpty()) return new ArrayList<>();
+        String term = counterparty == null ? "" : counterparty.trim();
+        return TransactionHistoryDatabase.getInstance(context).transactionHistoryDao()
+                .searchLocal(account, term, direction, limit, offset);
+    }
+
+    /** Counts local matches for the Home preview and History screen; call from a background thread. */
+    public static int countLocalSearch(Context context, String username,
+                                       String counterparty, int direction) {
+        if (context == null || direction < 0 || direction > 2) return 0;
+        String account = normalizeUsername(username);
+        if (account.isEmpty()) return 0;
+        String term = counterparty == null ? "" : counterparty.trim();
+        return TransactionHistoryDatabase.getInstance(context).transactionHistoryDao()
+                .countLocalSearch(account, term, direction);
+    }
+
     /** Returns the per-account local state; call from a background thread. */
     public static TransactionHistoryStateEntity getSyncState(Context context, String username) {
         if (context == null) return null;

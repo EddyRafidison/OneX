@@ -143,6 +143,7 @@
             android:layout_marginTop="20dp"
             android:minHeight="52dp"
             android:text="@string/account_action_submit"
-            app:cornerRadius="16dp" />
+            app:cornerRadius="16dp"
+        app:rippleColor="@color/onex_interaction_ripple" />
     </LinearLayout>
 </ScrollView>

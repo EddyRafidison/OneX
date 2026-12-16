@@ -21,6 +21,8 @@ public final class HistoryActivity extends AppCompatActivity {
     private static final int LOCAL_PAGE_SIZE = 50;
     private static final String PREFS = "onex_app_preferences";
     private static final String PREF_LAST_USERNAME = "last_username";
+    public static final String EXTRA_SEARCH_TERM = "com.onex.app.history.SEARCH_TERM";
+    public static final String EXTRA_SEARCH_DIRECTION = "com.onex.app.history.SEARCH_DIRECTION";
 
     private final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "onex-history-ui-db");
@@ -33,6 +35,9 @@ public final class HistoryActivity extends AppCompatActivity {
     private TextView emptyView;
     private TransactionHistoryAdapter adapter;
     private String username = "";
+    private String searchTerm = "";
+    private int searchDirection = 0;
+    private boolean searchMode = false;
     private int loadedCount;
     private int totalStoredCount;
     private boolean loadingMore;
@@ -48,18 +53,28 @@ public final class HistoryActivity extends AppCompatActivity {
         recyclerView = findViewById(R.id.rvTransactionHistory);
         emptyView = findViewById(R.id.tvHistoryEmpty);
         networkStatusMonitor = new NetworkStatusMonitor(this, root);
-        networkStatusMonitor.setOnValidatedInternetListener(this::syncLatest);
+        networkStatusMonitor.setOnValidatedInternetListener(() -> {
+            if (!searchMode) syncLatest();
+        });
 
         username = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getString(PREF_LAST_USERNAME, "").trim();
+        if (getIntent() != null) {
+            searchTerm = getIntent().getStringExtra(EXTRA_SEARCH_TERM);
+            if (searchTerm == null) searchTerm = "";
+            searchTerm = searchTerm.trim();
+            searchDirection = Math.max(0, Math.min(2,
+                    getIntent().getIntExtra(EXTRA_SEARCH_DIRECTION, 0)));
+        }
+        searchMode = !searchTerm.isEmpty() || searchDirection != 0;
         if (username.isEmpty()) {
             finish();
             return;
         }
 
         TextView title = findViewById(R.id.tvHistoryTitle);
-        title.setText(R.string.history_title);
-        setTitle(R.string.history_title);
+        title.setText(searchMode ? R.string.history_search_results_title : R.string.history_title);
+        setTitle(searchMode ? R.string.history_search_results_title : R.string.history_title);
         ImageButton back = findViewById(R.id.btnHistoryBack);
         back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
@@ -80,6 +95,8 @@ public final class HistoryActivity extends AppCompatActivity {
             }
         });
         findViewById(R.id.btnHistoryRefresh).setOnClickListener(view -> syncLatest());
+        TextView syncHint = findViewById(R.id.tvHistorySyncHint);
+        if (searchMode) syncHint.setText(R.string.history_search_local_hint);
         loadLocalFirstPage();
     }
 
@@ -88,7 +105,9 @@ public final class HistoryActivity extends AppCompatActivity {
         super.onResume();
         // The History Activity may itself be the foreground screen after returning from
         // another app. Refresh on every foreground return even if network never went offline.
-        syncLatest();
+        // A filtered search is a stable snapshot of local Room data. It is refreshed only
+        // when the user explicitly taps Refresh, not automatically on foreground return.
+        if (!searchMode) syncLatest();
     }
 
     @Override
@@ -117,10 +136,19 @@ public final class HistoryActivity extends AppCompatActivity {
 
     private void loadLocalFirstPage() {
         databaseExecutor.execute(() -> {
-            List<TransactionEntity> page = TransactionHistoryRepository.getStoredPage(
-                    getApplicationContext(), username, LOCAL_PAGE_SIZE, 0);
-            int count = TransactionHistoryDatabase.getInstance(getApplicationContext())
-                    .transactionHistoryDao().getStoredCount(username);
+            List<TransactionEntity> page;
+            int count;
+            if (searchMode) {
+                page = TransactionHistoryRepository.searchLocal(getApplicationContext(), username,
+                        searchTerm, searchDirection, LOCAL_PAGE_SIZE, 0);
+                count = TransactionHistoryRepository.countLocalSearch(getApplicationContext(), username,
+                        searchTerm, searchDirection);
+            } else {
+                page = TransactionHistoryRepository.getStoredPage(
+                        getApplicationContext(), username, LOCAL_PAGE_SIZE, 0);
+                count = TransactionHistoryDatabase.getInstance(getApplicationContext())
+                        .transactionHistoryDao().getStoredCount(username);
+            }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || adapter == null) return;
                 loadedCount = page.size();
@@ -153,6 +181,10 @@ public final class HistoryActivity extends AppCompatActivity {
         loadingMore = true;
         if (loadedCount < totalStoredCount) {
             loadNextLocalPage();
+            return;
+        }
+        if (searchMode) {
+            loadingMore = false;
             return;
         }
         databaseExecutor.execute(() -> {
@@ -212,10 +244,19 @@ public final class HistoryActivity extends AppCompatActivity {
     private void loadNextLocalPage() {
         final int offset = loadedCount;
         databaseExecutor.execute(() -> {
-            List<TransactionEntity> page = TransactionHistoryRepository.getStoredPage(
-                    getApplicationContext(), username, LOCAL_PAGE_SIZE, offset);
-            int count = TransactionHistoryDatabase.getInstance(getApplicationContext())
-                    .transactionHistoryDao().getStoredCount(username);
+            List<TransactionEntity> page;
+            int count;
+            if (searchMode) {
+                page = TransactionHistoryRepository.searchLocal(getApplicationContext(), username,
+                        searchTerm, searchDirection, LOCAL_PAGE_SIZE, offset);
+                count = TransactionHistoryRepository.countLocalSearch(getApplicationContext(), username,
+                        searchTerm, searchDirection);
+            } else {
+                page = TransactionHistoryRepository.getStoredPage(
+                        getApplicationContext(), username, LOCAL_PAGE_SIZE, offset);
+                count = TransactionHistoryDatabase.getInstance(getApplicationContext())
+                        .transactionHistoryDao().getStoredCount(username);
+            }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     loadingMore = false;
@@ -232,7 +273,9 @@ public final class HistoryActivity extends AppCompatActivity {
 
     private void updateEmptyState() {
         if (emptyView == null || adapter == null) return;
-        emptyView.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
-        recyclerView.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
+        boolean empty = adapter.getItemCount() == 0;
+        emptyView.setText(searchMode ? R.string.history_search_no_results : R.string.history_empty);
+        emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
+        recyclerView.setVisibility(empty ? View.GONE : View.VISIBLE);
     }
 }

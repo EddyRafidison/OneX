@@ -507,4 +507,23 @@
     <string name="history_detail_unit_price">Prix unitaire historique</string>
     <string name="history_detail_date">Date et heure locales</string>
     <string name="history_detail_reference">Référence</string>
+
+    <string name="history_search_username_hint">Nom d’utilisateur</string>
+    <string name="history_search_action">Rechercher des transactions</string>
+    <string name="history_filter_all">Tous</string>
+    <string name="history_filter_incoming">Entrants</string>
+    <string name="history_filter_outgoing">Sortants</string>
+    <string name="history_search_results_title">Résultats de recherche</string>
+    <string name="history_search_no_results">Aucune transaction ne correspond à ces critères.</string>
+    <string name="history_search_not_ready">La recherche de l’historique n’est pas encore disponible. Attendez le chargement des données de votre compte.</string>
+    <string name="history_search_database_error">Impossible de rechercher les transactions enregistrées sur cet appareil. Veuillez réessayer.</string>
+    <string name="history_search_no_results_snackbar">Aucune transaction ne correspond au nom d’utilisateur et au filtre sélectionnés.</string>
+    <string name="history_search_cannot_start">La recherche n’a pas pu être lancée. Veuillez réessayer.</string>
+    <string-array name="home_history_filter_options">
+        <item>@string/history_filter_all</item>
+        <item>@string/history_filter_incoming</item>
+        <item>@string/history_filter_outgoing</item>
+    </string-array>
+
+    <string name="history_search_local_hint">Les résultats affichent les transactions déjà enregistrées sur cet appareil. Utilisez Actualiser pour synchroniser d’abord, puis consulter les résultats locaux mis à jour.</string>
 </resources>

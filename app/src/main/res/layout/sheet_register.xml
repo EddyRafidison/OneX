@@ -85,6 +85,7 @@
                 android:id="@+id/etBirthDate"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:foreground="@drawable/bg_text_click_ripple"
                 android:focusable="false"
                 android:clickable="true"
                 android:inputType="none" />
@@ -135,7 +136,8 @@
                     android:completionThreshold="0"
                     android:inputType="textCapWords"
                     android:maxLines="1"
-                    android:ellipsize="end" />
+                    android:ellipsize="end" android:foreground="@drawable/bg_text_click_ripple"
+                    />
             </com.google.android.material.textfield.TextInputLayout>
 
             <Space android:layout_width="6dp" android:layout_height="1dp" />
@@ -160,7 +162,8 @@
                     android:completionThreshold="0"
                     android:inputType="textCapCharacters"
                     android:maxLength="2"
-                    android:maxLines="1" />
+                    android:maxLines="1" android:foreground="@drawable/bg_text_click_ripple"
+                    />
             </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
 
@@ -194,7 +197,8 @@
                     android:completionThreshold="0"
                     android:inputType="textCapWords"
                     android:maxLines="1"
-                    android:ellipsize="end" />
+                    android:ellipsize="end" android:foreground="@drawable/bg_text_click_ripple"
+                    />
             </com.google.android.material.textfield.TextInputLayout>
 
             <Space android:layout_width="6dp" android:layout_height="1dp" />
@@ -219,7 +223,8 @@
                     android:completionThreshold="0"
                     android:inputType="textCapCharacters"
                     android:maxLength="2"
-                    android:maxLines="1" />
+                    android:maxLines="1" android:foreground="@drawable/bg_text_click_ripple"
+                    />
             </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
 
@@ -320,7 +325,8 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="8dp"
                     android:text="@string/choose_front_image"
-                    android:textAllCaps="false" />
+                    android:textAllCaps="false"
+        app:rippleColor="@color/onex_interaction_ripple" />
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
@@ -348,7 +354,8 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="8dp"
                     android:text="@string/choose_back_image"
-                    android:textAllCaps="false" />
+                    android:textAllCaps="false"
+        app:rippleColor="@color/onex_interaction_ripple" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
         <TextView
@@ -441,7 +448,7 @@
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:gravity="center"
-                    android:background="?attr/selectableItemBackground"
+                    android:background="@drawable/bg_text_click_ripple"
                     android:clickable="true"
                     android:focusable="true"
                     android:text="@string/read_terms"
@@ -454,7 +461,7 @@
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:gravity="center"
-                    android:background="?attr/selectableItemBackground"
+                    android:background="@drawable/bg_text_click_ripple"
                     android:clickable="true"
                     android:focusable="true"
                     android:text="@string/read_privacy"
@@ -467,7 +474,8 @@
                     android:buttonTint="?attr/colorPrimary"
                     android:text="@string/legal_consent"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="12sp" />
+                    android:textSize="12sp"
+                android:background="@drawable/bg_text_click_ripple" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -479,7 +487,8 @@
             android:text="@string/submit_registration"
             android:textAllCaps="false"
             android:textSize="15sp"
-            app:cornerRadius="16dp" />
+            app:cornerRadius="16dp"
+        app:rippleColor="@color/onex_interaction_ripple" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
 

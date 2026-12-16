@@ -1,4 +1,5 @@
 <resources>
+    <color name="onex_interaction_ripple">#66A8C7FF</color>
     <color name="onex_error">#FDA29B</color>
     <color name="onex_primary">#8DB4FF</color>
     <color name="onex_primary_dark">#B5CCFF</color>
@@ -37,4 +38,5 @@
     <color name="history_outgoing">#FDA29B</color>
     <color name="history_direction_unknown">#A8B1C2</color>
     <color name="history_detail_divider">#343C4B</color>
+    <color name="history_search_ripple">#558DB4FF</color>
 </resources>
