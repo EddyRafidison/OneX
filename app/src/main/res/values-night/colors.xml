@@ -27,4 +27,14 @@
     <color name="action_sell_end">#B54708</color>
     <color name="action_withdraw_start">#9B7BEA</color>
     <color name="action_withdraw_end">#5B3FB5</color>
+    <color name="accumulator_on">#6CE9A6</color>
+    <color name="accumulator_off">#FDA29B</color>
+    <color name="pending_warning">#FFC83D</color>
+    <color name="pending_alert_background">#3B2D13</color>
+    <color name="pending_alert_text">#FFF2C2</color>
+    <color name="pending_alert_action">#FFDF80</color>
+    <color name="history_incoming">#6CE9A6</color>
+    <color name="history_outgoing">#FDA29B</color>
+    <color name="history_direction_unknown">#A8B1C2</color>
+    <color name="history_detail_divider">#343C4B</color>
 </resources>

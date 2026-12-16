@@ -3,6 +3,8 @@ package com.onex.app;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
+import android.app.Activity;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.method.KeyListener;
@@ -11,8 +13,11 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RadioGroup;
+import android.widget.ArrayAdapter;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.activity.OnBackPressedCallback;
@@ -21,6 +26,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -44,9 +50,16 @@ public final class BalanceActionFragment extends Fragment {
     private TextView rules;
     private TextView errorText;
     private TextInputLayout recipientLayout;
+    private View recipientRow;
     private TextInputLayout amountLayout;
     private TextInputLayout passwordLayout;
-    private TextInputEditText recipientInput;
+    private MaterialAutoCompleteTextView recipientInput;
+    private View amountRow;
+    private android.widget.ImageButton scanRecipientButton;
+    private ArrayAdapter<String> recipientSuggestionsAdapter;
+    private ActivityResultLauncher<Intent> qrScannerLauncher;
+    private static final String RECENT_RECIPIENTS_KEY_PREFIX = "recent_p2p_recipients_v1_";
+    private static final Pattern QR_USERNAME_PATTERN = Pattern.compile("^[A-Z0-9._-]{1,30}$");
     private TextInputEditText amountInput;
     private TextInputEditText passwordInput;
     private RadioGroup depositAssetGroup;
@@ -71,6 +84,18 @@ public final class BalanceActionFragment extends Fragment {
         arguments.putString(ARG_ACTION, action);
         fragment.setArguments(arguments);
         return fragment;
+    }
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        qrScannerLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(), result -> {
+                    if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null
+                            || !isAdded() || recipientInput == null) return;
+                    String qrValue = result.getData().getStringExtra(QrScannerActivity.EXTRA_QR_VALUE);
+                    applyScannedRecipient(qrValue);
+                });
     }
 
     @Nullable
@@ -113,9 +138,12 @@ public final class BalanceActionFragment extends Fragment {
         rules = view.findViewById(R.id.tvBalanceActionRules);
         errorText = view.findViewById(R.id.tvBalanceActionError);
         recipientLayout = view.findViewById(R.id.tilBalanceActionRecipient);
+        recipientRow = view.findViewById(R.id.layoutBalanceActionRecipientRow);
         amountLayout = view.findViewById(R.id.tilBalanceActionAmount);
         passwordLayout = view.findViewById(R.id.tilBalanceActionPassword);
         recipientInput = view.findViewById(R.id.etBalanceActionRecipient);
+        amountRow = view.findViewById(R.id.layoutBalanceActionAmountRow);
+        scanRecipientButton = view.findViewById(R.id.btnBalanceActionScanRecipient);
         recipientEditableKeyListener = recipientInput.getKeyListener();
         amountInput = view.findViewById(R.id.etBalanceActionAmount);
         freeXtuBalanceText = view.findViewById(R.id.tvBalanceActionFreeXtuBalance);
@@ -134,6 +162,8 @@ public final class BalanceActionFragment extends Fragment {
         passwordInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(16)});
         passwordInput.setSaveEnabled(false);
         recipientInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(30)});
+        setupRecipientAutocomplete();
+        scanRecipientButton.setOnClickListener(v -> openRecipientQrScanner());
         submitButton.setOnClickListener(v -> onSubmitClicked());
         statusButton.setOnClickListener(v -> onStatusClicked());
         copyAddressButton.setOnClickListener(v -> copyDepositAddress());
@@ -158,6 +188,7 @@ public final class BalanceActionFragment extends Fragment {
                 submitRes = R.string.balance_action_submit_transfer;
                 transferModeGroup.setVisibility(View.VISIBLE);
                 transferModeGroup.check(R.id.rbBalanceActionTransferP2p);
+                amountRow.setVisibility(View.VISIBLE);
                 amountLayout.setVisibility(View.VISIBLE);
                 heading.setText(R.string.balance_action_heading_transfer);
                 break;
@@ -171,7 +202,9 @@ public final class BalanceActionFragment extends Fragment {
                 titleRes = R.string.balance_action_title_withdraw;
                 rulesRes = R.string.balance_action_rules_withdraw;
                 submitRes = R.string.balance_action_submit_withdraw;
+                amountRow.setVisibility(View.VISIBLE);
                 amountLayout.setVisibility(View.VISIBLE);
+                scanRecipientButton.setVisibility(View.GONE);
                 heading.setText(R.string.balance_action_heading_withdraw);
                 break;
             default:
@@ -201,6 +234,9 @@ public final class BalanceActionFragment extends Fragment {
         // Keep the destination visible in both modes. System disbursement always targets ONEX;
         // P2P restores the user's previous editable recipient draft.
         if (systemMode) {
+            recipientInput.dismissDropDown();
+            recipientInput.setAdapter(null);
+            scanRecipientButton.setVisibility(View.GONE);
             if (!recipientLockedForSystemMode) {
                 p2pRecipientDraft = valueOf(recipientInput);
             }
@@ -215,6 +251,8 @@ public final class BalanceActionFragment extends Fragment {
             recipientInput.setLongClickable(false);
             recipientInput.setCursorVisible(false);
         } else {
+            recipientInput.setAdapter(recipientSuggestionsAdapter);
+            scanRecipientButton.setVisibility(View.VISIBLE);
             if (recipientInput.getKeyListener() == null && recipientEditableKeyListener != null) {
                 recipientInput.setKeyListener(recipientEditableKeyListener);
             }
@@ -231,6 +269,7 @@ public final class BalanceActionFragment extends Fragment {
         recipientLockedForSystemMode = systemMode;
         recipientLayout.setError(null);
         amountLayout.setError(null);
+        recipientRow.setVisibility(View.VISIBLE);
         recipientLayout.setVisibility(View.VISIBLE);
         recipientLayout.setHint(systemMode
                 ? R.string.balance_action_recipient_system_hint
@@ -255,6 +294,102 @@ public final class BalanceActionFragment extends Fragment {
         resultCard.setVisibility(View.GONE);
         statusButton.setVisibility(View.GONE);
         latestRequestId = "";
+    }
+
+    private void setupRecipientAutocomplete() {
+        if (!isAdded() || recipientInput == null) return;
+        recipientSuggestionsAdapter = new ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_dropdown_item_1line, readRecentRecipients());
+        recipientInput.setThreshold(1);
+        recipientInput.setAdapter(recipientSuggestionsAdapter);
+        recipientInput.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus && !isSystemDisbursementMode() && recipientInput.length() > 0) {
+                recipientInput.showDropDown();
+            }
+        });
+    }
+
+    private java.util.List<String> readRecentRecipients() {
+        java.util.ArrayList<String> recipients = new java.util.ArrayList<>();
+        if (!isAdded()) return recipients;
+        String own = viewModel == null || viewModel.getLastUsername() == null
+                ? "" : viewModel.getLastUsername().trim().toUpperCase(Locale.ROOT);
+        String key = RECENT_RECIPIENTS_KEY_PREFIX + own;
+        android.content.SharedPreferences preferences = requireContext().getSharedPreferences(
+                "onex_app_preferences", Context.MODE_PRIVATE);
+        String saved = preferences.getString(key, "");
+        if (saved == null || saved.isEmpty()) return recipients;
+
+        // Sanitize old preferences as well: ONEX is a system destination, never a P2P contact.
+        for (String item : saved.split("\n")) {
+            String value = item.trim().toUpperCase(Locale.ROOT);
+            if (value.isEmpty() || "ONEX".equals(value) || value.equals(own)
+                    || value.length() > 30 || !QR_USERNAME_PATTERN.matcher(value).matches()) {
+                continue;
+            }
+            if (!recipients.contains(value)) recipients.add(value);
+        }
+
+        StringBuilder cleaned = new StringBuilder();
+        for (String value : recipients) {
+            if (cleaned.length() > 0) cleaned.append('\n');
+            cleaned.append(value);
+        }
+        String sanitized = cleaned.toString();
+        if (!sanitized.equals(saved)) {
+            preferences.edit().putString(key, sanitized).apply();
+        }
+        return recipients;
+    }
+
+    private void rememberSuccessfulP2pRecipient() {
+        if (!isAdded() || recipientInput == null || viewModel == null) return;
+        String recipient = valueOf(recipientInput).trim().toUpperCase(Locale.ROOT);
+        String lastUsername = viewModel.getLastUsername();
+        String own = lastUsername == null ? "" : lastUsername.trim().toUpperCase(Locale.ROOT);
+        if (recipient.isEmpty() || recipient.length() > 30 || recipient.equals(own)
+                || "ONEX".equals(recipient)
+                || !QR_USERNAME_PATTERN.matcher(recipient).matches()) return;
+        java.util.LinkedHashSet<String> unique = new java.util.LinkedHashSet<>();
+        unique.add(recipient);
+        unique.addAll(readRecentRecipients());
+        StringBuilder encoded = new StringBuilder();
+        for (String value : unique) {
+            if (encoded.length() > 0) encoded.append('\n');
+            encoded.append(value);
+        }
+        String key = RECENT_RECIPIENTS_KEY_PREFIX + own;
+        requireContext().getSharedPreferences("onex_app_preferences", Context.MODE_PRIVATE)
+                .edit().putString(key, encoded.toString()).apply();
+        if (recipientSuggestionsAdapter != null) {
+            recipientSuggestionsAdapter.clear();
+            recipientSuggestionsAdapter.addAll(readRecentRecipients());
+            recipientSuggestionsAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void openRecipientQrScanner() {
+        if (!isAdded() || !BalanceActionActivity.ACTION_TRANSFER.equals(action)
+                || isSystemDisbursementMode()) return;
+        qrScannerLauncher.launch(new Intent(requireContext(), QrScannerActivity.class));
+    }
+
+    private void applyScannedRecipient(String rawValue) {
+        if (!isAdded() || recipientInput == null || isSystemDisbursementMode()) return;
+        String recipient = rawValue == null ? "" : rawValue.trim().toUpperCase(Locale.ROOT);
+        if (recipient.isEmpty() || !QR_USERNAME_PATTERN.matcher(recipient).matches()) {
+            Snackbar.make(root, R.string.qr_scan_invalid_username, Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        String own = viewModel == null ? "" : viewModel.getLastUsername().trim().toUpperCase(Locale.ROOT);
+        if (recipient.equals(own) || "ONEX".equals(recipient)) {
+            recipientLayout.setError(getString(R.string.balance_action_recipient_same));
+            recipientInput.requestFocus();
+            return;
+        }
+        recipientLayout.setError(null);
+        recipientInput.setText(recipient, false);
+        recipientInput.setSelection(recipientInput.length());
     }
 
     private boolean renderCachedFreeXtuBalance() {
@@ -502,6 +637,9 @@ public final class BalanceActionFragment extends Fragment {
             if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
                 renderDepositInstructions(state.response);
             } else if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
+                if (BalanceActionActivity.TRANSFER_MODE_P2P.equals(state.operationMode)) {
+                    rememberSuccessfulP2pRecipient();
+                }
                 if (BalanceActionActivity.TRANSFER_MODE_SYSTEM_DISBURSEMENT.equals(state.operationMode)) {
                     renderDisbursementAccepted(state.response);
                 } else {
@@ -879,7 +1017,7 @@ public final class BalanceActionFragment extends Fragment {
         errorText.setVisibility(View.GONE);
     }
 
-    private static String valueOf(TextInputEditText input) {
+    private static String valueOf(TextView input) {
         return input.getText() == null ? "" : input.getText().toString();
     }
 

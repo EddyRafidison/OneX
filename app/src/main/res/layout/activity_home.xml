@@ -157,14 +157,32 @@
                             android:textSize="10sp"
                             android:textStyle="bold" />
 
-                        <HorizontalScrollView
-                            android:id="@+id/scrollBalanceXtu"
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:fillViewport="true"
-                            android:overScrollMode="never"
-                            android:scrollbars="none">
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <ImageButton
+                                android:id="@+id/btnPendingXtuWarning"
+                                android:layout_width="36dp"
+                                android:layout_height="40dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/pending_xtu_warning_desc"
+                                android:padding="5dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_pending_warning"
+                                android:visibility="gone" />
+
+                            <HorizontalScrollView
+                                android:id="@+id/scrollBalanceXtu"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fillViewport="true"
+                                android:overScrollMode="never"
+                                android:scrollbars="none">
 
                             <TextView
                                 android:id="@+id/tvBalanceXtu"
@@ -186,7 +204,8 @@
                                 android:textDirection="ltr"
                                 android:textIsSelectable="false"
                                 android:textSize="32sp" />
-                        </HorizontalScrollView>
+                            </HorizontalScrollView>
+                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- Ligne séparatrice en deux segments, avec l'œil au centre (sans fond). -->
@@ -270,6 +289,41 @@
                                 android:textIsSelectable="false"
                                 android:textSize="20sp" />
                         </HorizontalScrollView>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/rowAccumulatorState"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical|start"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvAccumulatorLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/accumulator_label"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="13sp"
+                            android:fontFamily="sans-serif-medium" />
+
+                        <TextView
+                            android:id="@+id/tvAccumulatorState"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="7dp"
+                            android:background="@drawable/bg_accumulator_state"
+                            android:gravity="center"
+                            android:minWidth="42dp"
+                            android:paddingStart="9dp"
+                            android:paddingTop="3dp"
+                            android:paddingEnd="9dp"
+                            android:paddingBottom="3dp"
+                            android:text="@string/accumulator_off"
+                            android:textColor="@color/accumulator_off"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <!-- 4 boutons ronds : un au début, un à la fin, les 2 autres répartis au centre
@@ -480,9 +534,10 @@
                 android:paddingTop="18dp"
                 android:paddingEnd="16dp"
                 android:paddingBottom="24dp"
-                android:visibility="gone">
+                android:visibility="visible">
 
                 <LinearLayout
+                    android:id="@+id/homeHistoryHeader"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
@@ -514,19 +569,33 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/tvHomeHistoryEmpty"
+                <LinearLayout
+                    android:id="@+id/homeHistoryEmptyContainer"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="190dp"
                     android:gravity="center"
-                    android:paddingStart="18dp"
-                    android:paddingTop="22dp"
-                    android:paddingEnd="18dp"
-                    android:paddingBottom="22dp"
-                    android:text="@string/history_empty"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="visible">
+
+                    <ImageView
+                        android:layout_width="58dp"
+                        android:layout_height="58dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_history"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
+                    <TextView
+                        android:id="@+id/tvHomeHistoryEmpty"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="9dp"
+                        android:gravity="center"
+                        android:text="@string/home_history_empty_my_transactions"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:fontFamily="sans-serif-medium"
+                        android:textSize="14sp" />
+                </LinearLayout>
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvHomeTransactionHistory"

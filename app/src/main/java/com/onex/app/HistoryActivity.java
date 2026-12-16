@@ -63,7 +63,9 @@ public final class HistoryActivity extends AppCompatActivity {
         ImageButton back = findViewById(R.id.btnHistoryBack);
         back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
-        adapter = new TransactionHistoryAdapter(username);
+        adapter = new TransactionHistoryAdapter(username,
+                transaction -> TransactionHistoryDetailsDialog.show(
+                        HistoryActivity.this, transaction, username));
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
         recyclerView.setLayoutManager(layoutManager);
         recyclerView.setAdapter(adapter);

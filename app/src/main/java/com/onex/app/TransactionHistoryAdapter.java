@@ -1,12 +1,14 @@
 package com.onex.app;
 
 import android.content.Context;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.text.DateFormat;
@@ -19,11 +21,18 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHistoryAdapter.Holder> {
+    interface OnTransactionClickListener {
+        void onTransactionClick(@NonNull TransactionEntity transaction);
+    }
+
     private final List<TransactionEntity> items = new ArrayList<>();
     private final String username;
+    private final OnTransactionClickListener clickListener;
 
-    TransactionHistoryAdapter(String username) {
-        this.username = username == null ? "" : username;
+    TransactionHistoryAdapter(String username, OnTransactionClickListener clickListener) {
+        this.username = username == null ? "" : username.trim();
+        this.clickListener = clickListener;
+        setHasStableIds(false);
     }
 
     @NonNull
@@ -37,22 +46,31 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         TransactionEntity item = items.get(position);
-        holder.title.setText(holder.itemView.getContext().getString(
-                R.string.history_transaction_number, item.transactionId));
-        holder.amount.setText(holder.itemView.getContext().getString(
-                R.string.history_amount_xtu, item.amountXtu));
-        String counterparty;
-        if (item.sender.equalsIgnoreCase(username)) {
-            counterparty = holder.itemView.getContext().getString(
-                    R.string.history_to_account, item.receiver);
+        Context context = holder.itemView.getContext();
+        boolean outgoing = isOutgoing(item, username);
+        boolean incoming = isIncoming(item, username);
+
+        holder.title.setText(context.getString(R.string.history_transaction_number, item.transactionId));
+        holder.direction.setText(context.getString(directionLabel(item, username)));
+        int directionColor = ContextCompat.getColor(context,
+                outgoing ? R.color.history_outgoing : incoming ? R.color.history_incoming
+                        : R.color.history_direction_unknown);
+        holder.direction.setTextColor(directionColor);
+        holder.amount.setText(signedAmount(item.amountXtu, outgoing, incoming) + " XTU");
+        holder.amount.setTextColor(directionColor);
+
+        if (outgoing) {
+            holder.counterparty.setText(context.getString(R.string.history_to_account, safe(item.receiver)));
+        } else if (incoming) {
+            holder.counterparty.setText(context.getString(R.string.history_from_account, safe(item.sender)));
         } else {
-            counterparty = holder.itemView.getContext().getString(
-                    R.string.history_from_account, item.sender);
+            holder.counterparty.setText(context.getString(R.string.history_counterparty_unknown));
         }
-        holder.counterparty.setText(counterparty);
-        holder.fees.setText(holder.itemView.getContext().getString(
-                R.string.history_fees_xtu, item.feesXtu));
-        holder.date.setText(formatDate(holder.itemView.getContext(), item.recordedAtUtc));
+        holder.fees.setText(context.getString(R.string.history_fees_xtu, safe(item.feesXtu)));
+        holder.date.setText(formatDate(context, item.recordedAtUtc));
+        holder.itemView.setOnClickListener(view -> {
+            if (clickListener != null) clickListener.onTransactionClick(item);
+        });
     }
 
     @Override
@@ -73,12 +91,56 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
         notifyItemRangeInserted(start, transactions.size());
     }
 
-    private String formatDate(Context context, String utc) {
-        if (utc == null || utc.trim().isEmpty()) return "";
+    static boolean isOutgoing(TransactionEntity item, String username) {
+        return item != null && !TextUtils.isEmpty(username)
+                && username.equalsIgnoreCase(safe(item.sender));
+    }
+
+    static boolean isIncoming(TransactionEntity item, String username) {
+        return item != null && !TextUtils.isEmpty(username)
+                && username.equalsIgnoreCase(safe(item.receiver));
+    }
+
+    static int directionLabel(TransactionEntity item, String username) {
+        if (isOutgoing(item, username)) return R.string.history_direction_outgoing;
+        if (isIncoming(item, username)) return R.string.history_direction_incoming;
+        return R.string.history_direction_unknown;
+    }
+
+    static int operationLabel(int type) {
+        switch (type) {
+            case 1: return R.string.history_type_p2p;
+            case 2: return R.string.history_type_deposit;
+            case 3: return R.string.history_type_seller;
+            case 4: return R.string.history_type_welcome_bonus;
+            case 5: return R.string.history_type_wallet_withdrawal;
+            case 6: return R.string.history_type_reserve_expense;
+            case 7: return R.string.history_type_reserve_recovery;
+            default: return R.string.history_type_other;
+        }
+    }
+
+    static String signedAmount(String amount, boolean outgoing, boolean incoming) {
+        String value = safe(amount);
+        if (value.isEmpty()) value = "0";
+        // Remove an existing sign before applying the direction-specific sign.
+        // Manual checks avoid regex escaping issues in Java string literals.
+        if (value.startsWith("+") || value.startsWith("-") || value.startsWith("−")) {
+            value = value.substring(1);
+        }
+        if (outgoing) return "−" + value;
+        if (incoming) return "+" + value;
+        return value;
+    }
+
+    static String safe(String value) {
+        return value == null || value.trim().isEmpty() || "null".equalsIgnoreCase(value.trim())
+                ? "—" : value.trim();
+    }
+
+    static String formatDate(Context context, String utc) {
+        if (utc == null || utc.trim().isEmpty()) return "—";
         try {
-            // Server timestamps are persisted and compared as UTC. Parse them explicitly in
-            // UTC, then format with the device's current system timezone. This is display-only:
-            // Room data and synchronization cursors remain unchanged.
             SimpleDateFormat parser = new SimpleDateFormat(
                     "yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
             parser.setLenient(false);
@@ -104,6 +166,7 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
 
     static final class Holder extends RecyclerView.ViewHolder {
         final TextView title;
+        final TextView direction;
         final TextView amount;
         final TextView counterparty;
         final TextView fees;
@@ -112,6 +175,7 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
         Holder(@NonNull View itemView) {
             super(itemView);
             title = itemView.findViewById(R.id.tvHistoryTransactionTitle);
+            direction = itemView.findViewById(R.id.tvHistoryDirection);
             amount = itemView.findViewById(R.id.tvHistoryAmount);
             counterparty = itemView.findViewById(R.id.tvHistoryCounterparty);
             fees = itemView.findViewById(R.id.tvHistoryFees);

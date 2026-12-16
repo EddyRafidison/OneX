@@ -3,6 +3,7 @@ package com.onex.app;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.res.ColorStateList;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.MediaScannerConnection;
@@ -19,9 +20,11 @@ import android.provider.MediaStore;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.View;
+import android.view.Gravity;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.HorizontalScrollView;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -52,6 +55,7 @@ import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -83,6 +87,12 @@ public final class HomeActivity extends AppCompatActivity {
     private TextView balanceInitialAssetValue;
     private HorizontalScrollView balanceXtuScroll;
     private HorizontalScrollView balanceInitialAssetScroll;
+    private ImageButton pendingXtuWarningButton;
+    private TextView accumulatorStateValue;
+    private Snackbar pendingXtuSnackbar;
+    private String pendingXtuAlertMessage = "";
+    private String pendingXtuFingerprint = "";
+    private String acknowledgedPendingXtuFingerprint = "";
     private boolean balancesVisible = false;
     private String latestBalanceXtu = "0";
     private String latestBalanceInitialAsset = "0";
@@ -113,6 +123,8 @@ public final class HomeActivity extends AppCompatActivity {
     private ApiRequestProgressManager.Subscription requestProgressSubscription;
     private static final int HOME_HISTORY_PREVIEW_LIMIT = 5;
     private View homeHistorySection;
+    private View homeHistoryHeader;
+    private View homeHistoryEmptyContainer;
     private RecyclerView homeHistoryRecycler;
     private TextView homeHistoryEmpty;
     private TransactionHistoryAdapter homeHistoryAdapter;
@@ -181,6 +193,10 @@ public final class HomeActivity extends AppCompatActivity {
         balanceInitialAssetValue = findViewById(R.id.tvBalanceInitialAsset);
         balanceXtuScroll = findViewById(R.id.scrollBalanceXtu);
         balanceInitialAssetScroll = findViewById(R.id.scrollBalanceInitialAsset);
+        pendingXtuWarningButton = findViewById(R.id.btnPendingXtuWarning);
+        accumulatorStateValue = findViewById(R.id.tvAccumulatorState);
+        pendingXtuWarningButton.setOnClickListener(v -> showPendingXtuSnackbar());
+        renderAccumulatorState(false);
         balanceVisibilityButton.setOnClickListener(v -> {
             balancesVisible = !balancesVisible;
             renderBalanceValues();
@@ -257,6 +273,8 @@ public final class HomeActivity extends AppCompatActivity {
 
     private void configureHomeHistoryPreview() {
         homeHistorySection = findViewById(R.id.sectionHomeHistory);
+        homeHistoryHeader = findViewById(R.id.homeHistoryHeader);
+        homeHistoryEmptyContainer = findViewById(R.id.homeHistoryEmptyContainer);
         homeHistoryRecycler = findViewById(R.id.rvHomeTransactionHistory);
         homeHistoryEmpty = findViewById(R.id.tvHomeHistoryEmpty);
         TextView seeAll = findViewById(R.id.tvHomeHistorySeeAll);
@@ -265,7 +283,12 @@ public final class HomeActivity extends AppCompatActivity {
         // short (five rows) and does not create a second nested scrolling viewport.
         homeHistoryRecycler.setNestedScrollingEnabled(false);
         homeHistoryRecycler.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        homeHistorySection.setVisibility(View.GONE);
+        homeHistoryHeader.setVisibility(View.GONE);
+        homeHistoryEmptyContainer.setVisibility(View.VISIBLE);
+        homeHistoryRecycler.setVisibility(View.GONE);
+        // Keep the history area visible even before authentication/local data loading.
+        // The centered empty illustration sits directly below the four financial actions.
+        homeHistorySection.setVisibility(View.VISIBLE);
         seeAll.setOnClickListener(view -> openHistoryActivity());
     }
 
@@ -276,7 +299,9 @@ public final class HomeActivity extends AppCompatActivity {
         username = username.trim().toUpperCase(Locale.ROOT);
         if (!username.equals(homeHistoryUsername) || homeHistoryAdapter == null) {
             homeHistoryUsername = username;
-            homeHistoryAdapter = new TransactionHistoryAdapter(username);
+            homeHistoryAdapter = new TransactionHistoryAdapter(username,
+                    transaction -> TransactionHistoryDetailsDialog.show(
+                            HomeActivity.this, transaction, homeHistoryUsername));
             homeHistoryRecycler.setAdapter(homeHistoryAdapter);
         }
         homeHistorySection.setVisibility(View.VISIBLE);
@@ -303,7 +328,9 @@ public final class HomeActivity extends AppCompatActivity {
                             || homeHistoryAdapter == null) return;
                     homeHistoryAdapter.replaceAll(result);
                     boolean empty = result.isEmpty();
-                    homeHistoryEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+                    homeHistoryHeader.setVisibility(empty ? View.GONE : View.VISIBLE);
+                    homeHistoryEmptyContainer.setVisibility(empty ? View.VISIBLE : View.GONE);
+                    homeHistoryEmpty.setVisibility(View.VISIBLE);
                     homeHistoryRecycler.setVisibility(empty ? View.GONE : View.VISIBLE);
                 });
             });
@@ -357,6 +384,10 @@ public final class HomeActivity extends AppCompatActivity {
             refreshOnNextResume = false;
             requestAccountSnapshot(forceRefresh);
             syncTransactionHistory();
+            if (!pendingXtuFingerprint.isEmpty()
+                    && !pendingXtuFingerprint.equals(acknowledgedPendingXtuFingerprint)) {
+                mainHandler.post(this::showPendingXtuSnackbar);
+            }
         }
     }
 
@@ -416,6 +447,7 @@ public final class HomeActivity extends AppCompatActivity {
                 authenticated = true;
                 initializeHomeHistoryPreview();
                 updateAccountProfile(state.response);
+                updatePendingXtuWarning(state.response, true);
                 long expiresAt = state.response == null
                         ? 0L : state.response.optLong("device_session_expires_at_ms", 0L);
                 if (expiresAt > System.currentTimeMillis()) {
@@ -602,6 +634,9 @@ public final class HomeActivity extends AppCompatActivity {
     private void renderAccountSnapshot(JSONObject response) {
         if (response == null || !authenticated || isFinishing() || isDestroyed()) return;
         renderBalances(response);
+        updatePendingXtuWarning(response, true);
+        renderAccumulatorState(response.optBoolean("accumulator_active",
+                "watching".equalsIgnoreCase(response.optString("remuneration_status", ""))));
         JSONObject profile = response.optJSONObject("account_profile");
         if (profile == null) profile = response;
         boolean wasTelegramLinked = telegramLinked;
@@ -752,6 +787,204 @@ public final class HomeActivity extends AppCompatActivity {
         } catch (NumberFormatException error) {
             return "0";
         }
+    }
+
+    private void renderAccumulatorState(boolean active) {
+        if (accumulatorStateValue == null) return;
+        accumulatorStateValue.setText(active ? R.string.accumulator_on : R.string.accumulator_off);
+        accumulatorStateValue.setTextColor(ContextCompat.getColor(this,
+                active ? R.color.accumulator_on : R.color.accumulator_off));
+    }
+
+    /**
+     * Reads the server's pending XTU recharge summary. The server remains authoritative; this
+     * method only renders the pending information and never starts or repeats a deposit.
+     */
+    private void updatePendingXtuWarning(JSONObject response, boolean notifyWhenChanged) {
+        if (response == null || pendingXtuWarningButton == null) return;
+        JSONObject summary = response.optJSONObject("pending_xtu_recharge");
+        if (summary == null || !summary.optBoolean("available", false)) return;
+
+        JSONArray batches = summary.optJSONArray("batches");
+        boolean hasPending = summary.optBoolean("has_pending", false);
+        if (batches != null && batches.length() > 0) hasPending = true;
+        String total = summary.optString("total_pending_amount", "0");
+        try {
+            hasPending = hasPending || new BigDecimal(total).compareTo(BigDecimal.ZERO) > 0;
+        } catch (NumberFormatException ignored) { /* Server's boolean remains authoritative. */ }
+
+        if (!hasPending) {
+            pendingXtuWarningButton.setVisibility(View.GONE);
+            if (pendingXtuSnackbar != null) {
+                pendingXtuSnackbar.dismiss();
+                pendingXtuSnackbar = null;
+            }
+            pendingXtuAlertMessage = "";
+            pendingXtuFingerprint = "";
+            acknowledgedPendingXtuFingerprint = "";
+            return;
+        }
+
+        pendingXtuWarningButton.setVisibility(View.VISIBLE);
+        StringBuilder fingerprintBuilder = new StringBuilder(total);
+        if (batches != null) {
+            for (int i = 0; i < batches.length(); i++) {
+                JSONObject batch = batches.optJSONObject(i);
+                if (batch != null) {
+                    // Exclude remaining_ms/expiry countdown fields: they change on every poll
+                    // and must not cause the persistent alert to reopen every 65 seconds.
+                    fingerprintBuilder.append('|')
+                            .append(batch.optString("batch_id", ""))
+                            .append(':').append(batch.optString("pending_amount", ""))
+                            .append(':').append(batch.optString("status", ""))
+                            .append(':').append(batch.optString("reason", ""))
+                            .append(':').append(batch.optString("minimum_remaining", ""))
+                            .append(':').append(batch.optJSONArray("reason_codes"));
+                }
+            }
+        }
+        String newFingerprint = fingerprintBuilder.toString();
+        boolean changed = !newFingerprint.equals(pendingXtuFingerprint);
+        if (changed) {
+            pendingXtuFingerprint = newFingerprint;
+            acknowledgedPendingXtuFingerprint = "";
+            if (pendingXtuSnackbar != null) {
+                pendingXtuSnackbar.dismiss();
+                pendingXtuSnackbar = null;
+            }
+        }
+        pendingXtuAlertMessage = buildPendingXtuAlertMessage(total, batches, summary);
+        if (notifyWhenChanged && changed
+                && !pendingXtuFingerprint.equals(acknowledgedPendingXtuFingerprint)) {
+            showPendingXtuSnackbar();
+        }
+    }
+
+    private String buildPendingXtuAlertMessage(String total, JSONArray batches, JSONObject summary) {
+        String displayAmount = formatBalance(total);
+        String reasonMessage = getString(R.string.pending_xtu_reason_generic);
+        String requiredMore = "";
+        if (batches != null) {
+            for (int i = 0; i < batches.length(); i++) {
+                JSONObject batch = batches.optJSONObject(i);
+                if (batch == null) continue;
+                JSONArray codes = batch.optJSONArray("reason_codes");
+                if (codes == null || codes.length() == 0) {
+                    String single = batch.optString("reason", "");
+                    if (!single.isEmpty()) {
+                        String[] reasonParts = single.split(";");
+                        String primaryCode = reasonParts.length == 0 ? "" : reasonParts[0].trim();
+                        reasonMessage = localizedPendingReason(primaryCode);
+                        // Ask for an additional transfer only when the primary server reason
+                        // is the unmet minimum. A secondary minimum code must not override a
+                        // scanner, account, reserve or service hold.
+                        if ("minimum_not_reached".equals(primaryCode)) {
+                            requiredMore = formatBalance(batch.optString("minimum_remaining", "0"));
+                        }
+                    }
+                } else {
+                    // The first reason is the primary blocking reason emitted by the server.
+                    String primaryCode = codes.optString(0, "").trim();
+                    reasonMessage = localizedPendingReason(primaryCode);
+                    if (reasonMessage.equals(getString(R.string.pending_xtu_reason_generic))) {
+                        JSONArray serverReasonTexts = batch.optJSONArray("reason_texts");
+                        if (serverReasonTexts != null && serverReasonTexts.length() > 0) {
+                            String serverText = serverReasonTexts.optString(0, "");
+                            if (!serverText.trim().isEmpty()) reasonMessage = serverText;
+                        }
+                    }
+                    if ("minimum_not_reached".equals(primaryCode)) {
+                        requiredMore = formatBalance(batch.optString("minimum_remaining", "0"));
+                    }
+                }
+                break;
+            }
+        }
+        if (!requiredMore.isEmpty() && !"0".equals(requiredMore)) {
+            String minimumAmount = formatBalance(summary.optString("minimum_amount", "20"));
+            reasonMessage = getString(R.string.pending_xtu_reason_minimum,
+                    requiredMore, minimumAmount);
+        }
+        return getString(R.string.pending_xtu_alert_message, displayAmount, reasonMessage);
+    }
+
+    private String localizedPendingReason(String code) {
+        if (code == null) return getString(R.string.pending_xtu_reason_generic);
+        String[] parts = code.split("[;,]");
+        for (String rawPart : parts) {
+            switch (rawPart.trim()) {
+                case "minimum_not_reached": return getString(R.string.pending_xtu_reason_minimum_generic);
+                case "maximum_user_balance": return getString(R.string.pending_xtu_reason_capacity);
+                case "system_funding_cooldown": return getString(R.string.pending_xtu_reason_cooldown);
+                case "manual_deposit_suspended": return getString(R.string.pending_xtu_reason_suspended);
+                case "payment_service_unavailable": return getString(R.string.pending_xtu_reason_service);
+                case "account_deactivated": return getString(R.string.pending_xtu_reason_deactivated);
+                case "account_unavailable": return getString(R.string.pending_xtu_reason_account);
+                case "system_reserve": return getString(R.string.pending_xtu_reason_reserve);
+                case "previous_batch_unresolved": return getString(R.string.pending_xtu_reason_previous_batch);
+                case "received_after_global_disbursement_cutoff": return getString(R.string.pending_xtu_reason_cutoff);
+                case "disbursement_pending": return getString(R.string.pending_xtu_reason_disbursement);
+                case "scanner_reconciliation_review": return getString(R.string.pending_xtu_reason_scanner);
+                case "first_credit_tranche_completed":
+                case "remaining_credit_pending": return getString(R.string.pending_xtu_reason_tranche);
+                default: break;
+            }
+        }
+        return getString(R.string.pending_xtu_reason_generic);
+    }
+
+    private void showPendingXtuSnackbar() {
+        if (!authenticated || isFinishing() || isDestroyed() || root == null
+                || pendingXtuAlertMessage.isEmpty()) return;
+        if (pendingXtuSnackbar != null && pendingXtuSnackbar.isShown()) return;
+        Snackbar snackbar = Snackbar.make(root, pendingXtuAlertMessage, Snackbar.LENGTH_INDEFINITE);
+        snackbar.setAction(R.string.pending_xtu_alert_ok, view -> {
+            acknowledgedPendingXtuFingerprint = pendingXtuFingerprint;
+            snackbar.dismiss();
+        });
+        snackbar.setBackgroundTintList(ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.pending_alert_background)));
+        View snackbarView = snackbar.getView();
+        snackbarView.setElevation(dp(12));
+        TextView messageView = snackbarView.findViewById(com.google.android.material.R.id.snackbar_text);
+        if (messageView != null) {
+            messageView.setTextColor(ContextCompat.getColor(this, R.color.pending_alert_text));
+            messageView.setMaxLines(6);
+            messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        }
+        TextView actionView = snackbarView.findViewById(com.google.android.material.R.id.snackbar_action);
+        if (actionView != null) {
+            actionView.setTextColor(ContextCompat.getColor(this, R.color.pending_alert_action));
+            actionView.setAllCaps(false);
+            actionView.setTypeface(actionView.getTypeface(), android.graphics.Typeface.BOLD);
+        }
+        snackbar.addCallback(new Snackbar.Callback() {
+            @Override public void onDismissed(Snackbar transientBottomBar, int event) {
+                if (pendingXtuSnackbar == snackbar) pendingXtuSnackbar = null;
+            }
+        });
+        pendingXtuSnackbar = snackbar;
+        snackbar.show();
+        snackbarView.post(() -> {
+            ViewGroup.LayoutParams rawParams = snackbarView.getLayoutParams();
+            if (rawParams instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) rawParams;
+                params.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                params.leftMargin = dp(10);
+                params.rightMargin = dp(10);
+                View toolbar = findViewById(R.id.homeToolbar);
+                View progress = findViewById(R.id.homeAuthProgress);
+                int top = toolbar == null ? 0 : toolbar.getHeight();
+                if (progress != null && progress.getVisibility() == View.VISIBLE) top += progress.getHeight();
+                params.topMargin = top + dp(8);
+                snackbarView.setLayoutParams(params);
+            }
+        });
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void handleLegalDocumentUpdates(JSONObject updates) {
@@ -1205,6 +1438,10 @@ public final class HomeActivity extends AppCompatActivity {
             failureNavigationRunnable = null;
         }
         if (networkStatusMonitor != null) networkStatusMonitor.stop();
+        if (pendingXtuSnackbar != null) {
+            pendingXtuSnackbar.dismiss();
+            pendingXtuSnackbar = null;
+        }
         ioExecutor.shutdown();
         historyUiExecutor.shutdown();
         super.onDestroy();

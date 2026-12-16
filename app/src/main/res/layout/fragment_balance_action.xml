@@ -124,24 +124,46 @@
                 android:textColor="?attr/colorOnSurface" />
         </RadioGroup>
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/tilBalanceActionRecipient"
-            style="@style/OneX.TextInput"
+        <LinearLayout
+            android:id="@+id/layoutBalanceActionRecipientRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:hint="@string/balance_action_recipient"
-            app:startIconDrawable="@drawable/account"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:visibility="gone">
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etBalanceActionRecipient"
-                android:layout_width="match_parent"
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilBalanceActionRecipient"
+                style="@style/OneX.TextInput"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:autofillHints="username"
-                android:inputType="textCapCharacters|textNoSuggestions"
-                android:maxLength="30" />
-        </com.google.android.material.textfield.TextInputLayout>
+                android:layout_weight="1"
+                android:hint="@string/balance_action_recipient"
+                app:startIconDrawable="@drawable/account">
+
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/etBalanceActionRecipient"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:autofillHints="username"
+                    android:inputType="textCapCharacters|textNoSuggestions"
+                    android:maxLength="30" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <ImageButton
+                android:id="@+id/btnBalanceActionScanRecipient"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/balance_action_scan_recipient"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_qr_code"
+                android:visibility="gone"
+                app:tint="?attr/colorPrimary" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tvBalanceActionFreeXtuBalance"
@@ -159,24 +181,33 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/tilBalanceActionAmount"
-            style="@style/OneX.TextInput"
+        <LinearLayout
+            android:id="@+id/layoutBalanceActionAmountRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:hint="@string/balance_action_amount"
-            app:startIconDrawable="@drawable/to_wallet"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:visibility="gone">
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etBalanceActionAmount"
-                android:layout_width="match_parent"
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilBalanceActionAmount"
+                style="@style/OneX.TextInput"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:inputType="numberDecimal"
-                android:maxLength="49"
-                android:singleLine="true" />
-        </com.google.android.material.textfield.TextInputLayout>
+                android:layout_weight="1"
+                android:hint="@string/balance_action_amount"
+                app:startIconDrawable="@drawable/to_wallet">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etBalanceActionAmount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="numberDecimal"
+                    android:maxLength="49"
+                    android:singleLine="true" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilBalanceActionPassword"
