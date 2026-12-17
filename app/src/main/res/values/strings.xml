@@ -151,6 +151,13 @@
     <string name="country_iso_code">ISO code</string>
     <string name="country_list_unavailable">The country list could not be loaded. Please reinstall or update OneX.</string>
     <string name="country_pair_invalid">Choose a country name and its matching two-letter ISO code.</string>
+    <string name="debug_preview_open">Open developer preview (no sign-in)</string>
+    <string name="debug_preview_banner">DEBUG PREVIEW · NO LIVE ACCOUNT · SERVER ACTIONS DISABLED</string>
+    <string name="debug_preview_status">Developer preview — not signed in</string>
+    <string name="debug_preview_profile">Sample profile (preview only)</string>
+    <string name="debug_preview_not_available">Not available in preview</string>
+    <string name="debug_preview_operation_blocked">Preview only: this operation was not sent to the OneX server.</string>
+    <string name="debug_preview_data_notice">Preview mode: only locally stored data is shown; no account session is active.</string>
     <string name="app_version_format">Version %1$s</string>
 
     <string name="home_welcome_title">Welcome to OneX</string>

@@ -23,6 +23,8 @@ public final class HistoryActivity extends AppCompatActivity {
     private static final String PREF_LAST_USERNAME = "last_username";
     public static final String EXTRA_SEARCH_TERM = "com.onex.app.history.SEARCH_TERM";
     public static final String EXTRA_SEARCH_DIRECTION = "com.onex.app.history.SEARCH_DIRECTION";
+    public static final String EXTRA_USERNAME = "com.onex.app.history.USERNAME";
+    private boolean debugPreview;
 
     private final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "onex-history-ui-db");
@@ -48,17 +50,28 @@ public final class HistoryActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        debugPreview = DebugPreview.isEnabled(getIntent());
         setContentView(R.layout.activity_history);
         root = findViewById(R.id.historyRoot);
         recyclerView = findViewById(R.id.rvTransactionHistory);
         emptyView = findViewById(R.id.tvHistoryEmpty);
         networkStatusMonitor = new NetworkStatusMonitor(this, root);
         networkStatusMonitor.setOnValidatedInternetListener(() -> {
-            if (!searchMode) syncLatest();
+            if (!searchMode && !debugPreview) syncLatest();
         });
 
-        username = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getString(PREF_LAST_USERNAME, "").trim();
+        username = getIntent().getStringExtra(EXTRA_USERNAME);
+        if (username == null || username.trim().isEmpty()) {
+            username = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getString(PREF_LAST_USERNAME, "");
+        }
+        username = username.trim();
+        if (debugPreview) {
+            username = DebugPreview.PREVIEW_USERNAME;
+            ((TextView) findViewById(R.id.tvHistorySyncHint)).setText(
+                    R.string.debug_preview_data_notice);
+            findViewById(R.id.btnHistoryRefresh).setEnabled(false);
+        }
         if (getIntent() != null) {
             searchTerm = getIntent().getStringExtra(EXTRA_SEARCH_TERM);
             if (searchTerm == null) searchTerm = "";
@@ -107,7 +120,7 @@ public final class HistoryActivity extends AppCompatActivity {
         // another app. Refresh on every foreground return even if network never went offline.
         // A filtered search is a stable snapshot of local Room data. It is refreshed only
         // when the user explicitly taps Refresh, not automatically on foreground return.
-        if (!searchMode) syncLatest();
+        if (!searchMode && !debugPreview) syncLatest();
     }
 
     @Override
@@ -115,7 +128,7 @@ public final class HistoryActivity extends AppCompatActivity {
         super.onStart();
         progressSubscription = ApiRequestProgressManager.bind(
                 findViewById(R.id.historyProgress));
-        if (networkStatusMonitor != null) networkStatusMonitor.start();
+        if (!debugPreview && networkStatusMonitor != null) networkStatusMonitor.start();
     }
 
     @Override
@@ -160,7 +173,7 @@ public final class HistoryActivity extends AppCompatActivity {
     }
 
     private void syncLatest() {
-        if (isFinishing() || isDestroyed() || username.isEmpty()) return;
+        if (debugPreview || isFinishing() || isDestroyed() || username.isEmpty()) return;
         TransactionHistoryRepository.syncLatest(getApplicationContext(), username, result -> {
             if (isFinishing() || isDestroyed()) return;
             if (result != null && result.networkUnavailable) {
@@ -177,7 +190,7 @@ public final class HistoryActivity extends AppCompatActivity {
     }
 
     private void loadNextPage() {
-        if (loadingMore || isFinishing() || isDestroyed()) return;
+        if (debugPreview || loadingMore || isFinishing() || isDestroyed()) return;
         loadingMore = true;
         if (loadedCount < totalStoredCount) {
             loadNextLocalPage();

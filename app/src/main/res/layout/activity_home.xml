@@ -125,6 +125,22 @@
         app:trackColor="?attr/colorSurfaceContainerHighest"
         app:trackThickness="4dp" />
 
+    <TextView
+        android:id="@+id/tvHomeDebugPreviewBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSecondaryContainer"
+        android:gravity="center"
+        android:paddingStart="12dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="7dp"
+        android:text="@string/debug_preview_banner"
+        android:textColor="?attr/colorOnSecondaryContainer"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <androidx.drawerlayout.widget.DrawerLayout
         android:id="@+id/homeDrawerLayout"
         android:layout_width="match_parent"

@@ -41,10 +41,12 @@ public final class NotificationsActivity extends AppCompatActivity {
     private boolean hasOlder;
     private boolean loadingOlder;
     private int loadedCount;
+    private boolean debugPreview;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        debugPreview = DebugPreview.isEnabled(getIntent());
         setContentView(R.layout.activity_notifications);
         root = findViewById(R.id.notificationsRoot);
         recycler = findViewById(R.id.rvNotifications);
@@ -59,6 +61,13 @@ public final class NotificationsActivity extends AppCompatActivity {
                     .getString("last_username", "");
         }
         username = normalizeUsername(username);
+        if (debugPreview) {
+            username = DebugPreview.PREVIEW_USERNAME;
+            syncStatus.setText(R.string.debug_preview_data_notice);
+            syncStatus.setVisibility(View.VISIBLE);
+            markAllRead.setEnabled(false);
+            markAllRead.setAlpha(0.45f);
+        }
         revision = getIntent().getStringExtra(EXTRA_REVISION);
         if (revision == null || !revision.matches("\\d{1,20}")) revision = "0";
         unreadCount = Math.max(0, getIntent().getIntExtra(EXTRA_UNREAD_COUNT, 0));
@@ -88,7 +97,9 @@ public final class NotificationsActivity extends AppCompatActivity {
         });
 
         networkStatusMonitor = new NetworkStatusMonitor(this, root);
-        networkStatusMonitor.setOnValidatedInternetListener(() -> refreshInbox(true));
+        networkStatusMonitor.setOnValidatedInternetListener(() -> {
+            if (!debugPreview) refreshInbox(true);
+        });
         loadFirstLocalPage();
     }
 
@@ -96,14 +107,16 @@ public final class NotificationsActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         progressSubscription = ApiRequestProgressManager.bind(progress);
-        if (networkStatusMonitor != null) networkStatusMonitor.start();
+        if (!debugPreview && networkStatusMonitor != null) networkStatusMonitor.start();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
-        refreshInbox(false);
+        if (!debugPreview) {
+            if (networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
+            refreshInbox(false);
+        }
     }
 
     @Override
@@ -117,7 +130,7 @@ public final class NotificationsActivity extends AppCompatActivity {
     }
 
     private void refreshInbox(boolean force) {
-        if (isFinishing() || isDestroyed() || username.isEmpty()) return;
+        if (debugPreview || isFinishing() || isDestroyed() || username.isEmpty()) return;
         if (!ApiClient.hasValidatedInternet(this)) {
             syncStatus.setText(R.string.notifications_offline);
             syncStatus.setVisibility(View.VISIBLE);
@@ -159,7 +172,7 @@ public final class NotificationsActivity extends AppCompatActivity {
     }
 
     private void loadNextPage() {
-        if (loadingOlder || isFinishing() || isDestroyed()) return;
+        if (debugPreview || loadingOlder || isFinishing() || isDestroyed()) return;
         loadingOlder = true;
         // First reveal any older items already cached locally. Only then ask the server.
         int offset = loadedCount;
@@ -211,7 +224,7 @@ public final class NotificationsActivity extends AppCompatActivity {
     }
 
     private void markEverythingRead() {
-        if (unreadCount <= 0 || !ApiClient.hasValidatedInternet(this)) return;
+        if (debugPreview || unreadCount <= 0 || !ApiClient.hasValidatedInternet(this)) return;
         NotificationRepository.markAllRead(getApplicationContext(), username, saved -> {
             if (isFinishing() || isDestroyed()) return;
             if (saved) {
@@ -226,6 +239,10 @@ public final class NotificationsActivity extends AppCompatActivity {
 
     private void onNotificationClicked(NotificationEntity notification) {
         if (notification == null) return;
+        if (debugPreview) {
+            navigateFromNotification(notification);
+            return;
+        }
         NotificationRepository.markRead(getApplicationContext(), username,
                 notification.notificationId, saved -> {
                     if (isFinishing() || isDestroyed()) return;
@@ -262,7 +279,14 @@ public final class NotificationsActivity extends AppCompatActivity {
                 finish();
                 return;
         }
-        if (intent != null) startActivity(intent);
+        if (intent != null) {
+            DebugPreview.propagate(getIntent(), intent);
+            if (debugPreview && intent.getComponent() != null
+                    && HistoryActivity.class.getName().equals(intent.getComponent().getClassName())) {
+                intent.putExtra(HistoryActivity.EXTRA_USERNAME, DebugPreview.PREVIEW_USERNAME);
+            }
+            startActivity(intent);
+        }
         finish();
     }
 

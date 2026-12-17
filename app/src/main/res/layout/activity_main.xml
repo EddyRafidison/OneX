@@ -178,6 +178,19 @@
                         android:textSize="15sp"
                         app:cornerRadius="16dp"
         app:rippleColor="@color/onex_interaction_ripple" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnDebugPreview"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/debug_preview_open"
+                        android:textAllCaps="false"
+                        android:textSize="13sp"
+                        android:visibility="gone"
+                        app:cornerRadius="14dp"
+                        app:rippleColor="@color/onex_interaction_ripple" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

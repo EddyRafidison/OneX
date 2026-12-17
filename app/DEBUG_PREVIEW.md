@@ -1,0 +1,26 @@
+# OneX Android — Debug UI Preview
+
+The Debug UI Preview is a development-only entry point for inspecting application screens without signing in to a OneX account.
+
+## Open the preview
+
+1. Build and install the **Debug** variant of the Android app.
+2. On the sign-in screen, tap **Open developer preview (no sign-in)** (or its French translation, depending on the app language).
+3. Navigate through the Home screen, drawer, transaction history, notification inbox, account-action forms, and XTU-action forms.
+
+The preview banner remains visible on the Home and action screens so it cannot be mistaken for a live account session.
+
+## Safety boundaries
+
+- The preview is enabled only when `BuildConfig.DEBUG` is true and the explicit preview intent flag is present.
+- It does not create, simulate, or persist an authenticated server session.
+- The preview uses the reserved local identity `DEBUG-PREVIEW`; it does not use the last signed-in username.
+- Balances and profile fields are shown as unavailable, not as fabricated account data.
+- History and notifications can display only local Room records scoped to `DEBUG-PREVIEW`; no sample financial or notification records are fabricated.
+- Refresh, mark-as-read, account changes, deposits, transfers, seller-campaign submissions, withdrawals, and status checks are not sent to the server in preview mode.
+- Form fields and client-side validation remain available for interface testing.
+- Normal sign-in and all authenticated behavior are unchanged. Release builds cannot activate this preview because the guard checks `BuildConfig.DEBUG`.
+
+## Build note
+
+The source archive is the Android module snapshot. Build it from the complete OneX Android project root with its normal Gradle settings, version catalog, and wrapper files.

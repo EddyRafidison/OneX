@@ -43,6 +43,7 @@ public final class AccountActionFragment extends Fragment {
     private TextView errorText;
     private MaterialButton submitButton;
     private boolean handledSuccess;
+    private boolean debugPreview;
 
     public static AccountActionFragment newInstance(String action) {
         AccountActionFragment fragment = new AccountActionFragment();
@@ -63,6 +64,8 @@ public final class AccountActionFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         root = view;
+        debugPreview = requireActivity() instanceof AccountActionActivity
+                && ((AccountActionActivity) requireActivity()).isDebugPreview();
         action = getArguments() == null ? null : getArguments().getString(ARG_ACTION);
         if (!AccountActionActivity.isSupportedAction(action)) {
             requireActivity().finish();
@@ -229,6 +232,11 @@ public final class AccountActionFragment extends Fragment {
         android.content.SharedPreferences prefs = requireContext().getSharedPreferences(
                 "onex_app_preferences", android.content.Context.MODE_PRIVATE);
         String username = prefs.getString("last_username", "");
+        if (debugPreview) {
+            Snackbar.make(root, R.string.debug_preview_operation_blocked,
+                    Snackbar.LENGTH_LONG).show();
+            return;
+        }
         if (username == null || username.trim().isEmpty()) {
             showError(R.string.account_action_session_missing);
             return;

@@ -80,6 +80,18 @@ public class MainActivity extends AppCompatActivity {
         themeButton.setText(isDarkMode() ? "☀" : "☾");
 
         btnSignIn.setOnClickListener(v -> signIn());
+        MaterialButton debugPreviewButton = findViewById(R.id.btnDebugPreview);
+        if (BuildConfig.DEBUG) {
+            debugPreviewButton.setVisibility(View.VISIBLE);
+            debugPreviewButton.setOnClickListener(v -> {
+                Intent previewIntent = new Intent(this, HomeActivity.class);
+                previewIntent.putExtra(DebugPreview.EXTRA_ENABLED, true);
+                startActivity(previewIntent);
+                finish();
+            });
+        } else {
+            debugPreviewButton.setVisibility(View.GONE);
+        }
         forgot.setOnClickListener(v -> new RecoverBottomSheet().show(getSupportFragmentManager(), "recover"));
         create.setOnClickListener(v -> new RegisterBottomSheet().show(getSupportFragmentManager(), "register"));
         languageButton.setOnClickListener(v -> toggleLanguage());

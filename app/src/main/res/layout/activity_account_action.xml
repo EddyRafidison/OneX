@@ -44,6 +44,22 @@
         app:indicatorColor="?attr/colorPrimary"
         app:trackColor="?attr/colorSurfaceContainerHighest"
         app:trackThickness="4dp" />
+    <TextView
+        android:id="@+id/tvActionDebugPreviewBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSecondaryContainer"
+        android:gravity="center"
+        android:paddingStart="12dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="7dp"
+        android:text="@string/debug_preview_banner"
+        android:textColor="?attr/colorOnSecondaryContainer"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <FrameLayout
         android:id="@+id/actionFragmentContainer"
         android:layout_width="match_parent"

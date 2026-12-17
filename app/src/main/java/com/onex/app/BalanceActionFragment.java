@@ -49,6 +49,7 @@ public final class BalanceActionFragment extends Fragment {
 
     private String action;
     private BalanceActionViewModel viewModel;
+    private boolean debugPreview;
     private View root;
     private TextView heading;
     private TextView rules;
@@ -102,7 +103,7 @@ public final class BalanceActionFragment extends Fragment {
         @Override
         public void run() {
             if (!isAdded() || !isResumed() || !BalanceActionActivity.ACTION_DEPOSIT.equals(action)
-                    || viewModel == null) return;
+                    || viewModel == null || debugPreview) return;
             viewModel.refreshDepositOverview(false);
             depositRefreshHandler.postDelayed(this, 60_000L);
         }
@@ -145,6 +146,8 @@ public final class BalanceActionFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         root = view;
+        debugPreview = requireActivity() instanceof BalanceActionActivity
+                && ((BalanceActionActivity) requireActivity()).isDebugPreview();
         action = getArguments() == null ? null : getArguments().getString(ARG_ACTION);
         if (!BalanceActionActivity.isSupportedAction(action)) {
             requireActivity().finish();
@@ -173,8 +176,8 @@ public final class BalanceActionFragment extends Fragment {
         viewModel.getSellerCampaignPreferenceResult().observe(
                 getViewLifecycleOwner(), this::renderSellerCampaignPreference);
         if (BalanceActionActivity.ACTION_SELL.equals(action)) {
-            selectSellerRes(viewModel.getCachedSellerResPercentage());
-            viewModel.refreshSellerCampaignPreference();
+            selectSellerRes(debugPreview ? 50 : viewModel.getCachedSellerResPercentage());
+            if (!debugPreview) viewModel.refreshSellerCampaignPreference();
         }
     }
 
@@ -321,7 +324,7 @@ public final class BalanceActionFragment extends Fragment {
             transferModeGroup.setVisibility(View.VISIBLE);
             disbursementStatusText.setVisibility(View.VISIBLE);
             renderDisbursementStatus(new BalanceActionViewModel.DisbursementStatusState(
-                    true, viewModel.getCachedDisbursementAvailability(), false));
+                    !debugPreview, !debugPreview && viewModel.getCachedDisbursementAvailability(), false));
         } else {
             transferModeLabel.setVisibility(View.GONE);
             transferModeGroup.setVisibility(View.GONE);
@@ -329,6 +332,16 @@ public final class BalanceActionFragment extends Fragment {
         }
         rules.setText(rulesRes);
         submitButton.setText(submitRes);
+        if (debugPreview && BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
+            depositReserveValue.setText(R.string.debug_preview_not_available);
+            depositAddressStatus.setText(R.string.debug_preview_not_available);
+            depositAddressValue.setVisibility(View.GONE);
+            depositCopyIcon.setVisibility(View.GONE);
+        }
+        if (debugPreview && sellerMarketInfo != null
+                && BalanceActionActivity.ACTION_SELL.equals(action)) {
+            sellerMarketInfo.setText(R.string.debug_preview_data_notice);
+        }
         requireActivity().setTitle(titleRes);
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) updateTransferModeUi();
     }
@@ -526,7 +539,7 @@ public final class BalanceActionFragment extends Fragment {
             freeXtuBalanceText.setVisibility(systemMode ? View.VISIBLE : View.GONE);
             if (systemMode) {
                 renderCachedFreeXtuBalance();
-                if (viewModel != null) viewModel.refreshFreeXtuBalance();
+                if (viewModel != null && !debugPreview) viewModel.refreshFreeXtuBalance();
             }
         }
         heading.setText(systemMode
@@ -559,8 +572,9 @@ public final class BalanceActionFragment extends Fragment {
     private java.util.List<String> readRecentRecipients() {
         java.util.ArrayList<String> recipients = new java.util.ArrayList<>();
         if (!isAdded()) return recipients;
-        String own = viewModel == null || viewModel.getLastUsername() == null
-                ? "" : viewModel.getLastUsername().trim().toUpperCase(Locale.ROOT);
+        String own = debugPreview ? DebugPreview.PREVIEW_USERNAME
+                : (viewModel == null || viewModel.getLastUsername() == null
+                ? "" : viewModel.getLastUsername().trim().toUpperCase(Locale.ROOT));
         String key = RECENT_RECIPIENTS_KEY_PREFIX + own;
         android.content.SharedPreferences preferences = requireContext().getSharedPreferences(
                 "onex_app_preferences", Context.MODE_PRIVATE);
@@ -628,7 +642,9 @@ public final class BalanceActionFragment extends Fragment {
             Snackbar.make(root, R.string.qr_scan_invalid_username, Snackbar.LENGTH_LONG).show();
             return;
         }
-        String own = viewModel == null ? "" : viewModel.getLastUsername().trim().toUpperCase(Locale.ROOT);
+        String own = debugPreview ? DebugPreview.PREVIEW_USERNAME
+                : (viewModel == null ? ""
+                : viewModel.getLastUsername().trim().toUpperCase(Locale.ROOT));
         if (recipient.equals(own) || "ONEX".equals(recipient)) {
             recipientLayout.setError(getString(R.string.balance_action_recipient_same));
             recipientInput.requestFocus();
@@ -642,7 +658,7 @@ public final class BalanceActionFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        if (viewModel == null) return;
+        if (viewModel == null || debugPreview) return;
         if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
             viewModel.refreshDepositOverview(true);
             depositRefreshHandler.removeCallbacks(depositRefreshRunnable);
@@ -803,6 +819,10 @@ public final class BalanceActionFragment extends Fragment {
 
     private boolean renderCachedFreeXtuBalance() {
         if (freeXtuBalanceText == null || viewModel == null || !isAdded()) return false;
+        if (debugPreview) {
+            freeXtuBalanceText.setText(R.string.debug_preview_not_available);
+            return false;
+        }
         String cached = viewModel.getLatestFreeXtuBalance();
         if (cached == null || cached.isEmpty()) {
             cached = requireActivity() instanceof BalanceActionActivity
@@ -866,6 +886,11 @@ public final class BalanceActionFragment extends Fragment {
         if (viewModel == null || viewModel.isRunning()) return;
         clearFieldErrors();
         if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
+            if (debugPreview) {
+                Snackbar.make(root, R.string.debug_preview_operation_blocked,
+                        Snackbar.LENGTH_LONG).show();
+                return;
+            }
             viewModel.refreshDepositOverview(true);
             Snackbar.make(root, R.string.balance_action_deposit_refresh_requested,
                     Snackbar.LENGTH_SHORT).show();
@@ -897,7 +922,8 @@ public final class BalanceActionFragment extends Fragment {
                     recipientInput.requestFocus();
                     return;
                 }
-                String ownUsername = viewModel.getLastUsername().trim().toUpperCase(Locale.ROOT);
+                String ownUsername = (debugPreview ? DebugPreview.PREVIEW_USERNAME
+                        : viewModel.getLastUsername()).trim().toUpperCase(Locale.ROOT);
                 if (recipient.equals(ownUsername)) {
                     recipientLayout.setError(getString(R.string.balance_action_recipient_same));
                     recipientInput.requestFocus();
@@ -970,6 +996,11 @@ public final class BalanceActionFragment extends Fragment {
         latestOperationMode = operationMode;
         copyAddressButton.setVisibility(View.GONE);
         statusButton.setVisibility(View.GONE);
+        if (debugPreview) {
+            Snackbar.make(root, R.string.debug_preview_operation_blocked,
+                    Snackbar.LENGTH_LONG).show();
+            return;
+        }
         viewModel.submit(action, asset, password, recipient, amount,
                 operationMode, sellerResPercentage);
     }
@@ -977,7 +1008,7 @@ public final class BalanceActionFragment extends Fragment {
     private void showSellerMarketSuspensionDialog(long remainingMs) {
         if (!isAdded()) return;
         if (remainingMs <= 0L) {
-            if (viewModel != null) viewModel.refreshSellerCampaignPreference();
+            if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
             Snackbar.make(root, R.string.balance_action_seller_market_checking,
                     Snackbar.LENGTH_SHORT).show();
             return;
@@ -1038,6 +1069,11 @@ public final class BalanceActionFragment extends Fragment {
     private void onStatusClicked() {
         if (viewModel == null || viewModel.isRunning()) return;
         clearFieldErrors();
+        if (debugPreview) {
+            Snackbar.make(root, R.string.debug_preview_operation_blocked,
+                    Snackbar.LENGTH_LONG).show();
+            return;
+        }
         String password = valueOf(passwordInput);
         if (password.length() < 8 || password.length() > 16) {
             passwordLayout.setError(getString(R.string.balance_action_password_length));
@@ -1080,7 +1116,7 @@ public final class BalanceActionFragment extends Fragment {
         if (!state.success && state.networkUnavailable) {
             if (BalanceActionActivity.ACTION_SELL.equals(action)) {
                 restoreSellerSelection(-1);
-                if (viewModel != null) viewModel.refreshSellerCampaignPreference();
+                if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
             }
             if (requireActivity() instanceof BalanceActionActivity) {
                 ((BalanceActionActivity) requireActivity()).refreshNetworkWarning();
@@ -1330,12 +1366,12 @@ public final class BalanceActionFragment extends Fragment {
             case "seller_market_suspended":
                 restoreSellerSelection(response.optInt("seller_res", -1));
                 showSellerMarketSuspensionDialog(getSellerMarketRemainingMs(response));
-                if (viewModel != null) viewModel.refreshSellerCampaignPreference();
+                if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
                 return;
             case "seller_campaign_unresolved":
                 restoreSellerSelection(response.optInt("seller_res", -1));
                 showError(R.string.balance_action_seller_campaign_already_active);
-                if (viewModel != null) viewModel.refreshSellerCampaignPreference();
+                if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
                 return;
             case "global_disbursement_in_progress":
                 showError(R.string.balance_action_seller_global_campaign_active);

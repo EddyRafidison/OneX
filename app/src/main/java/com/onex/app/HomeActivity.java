@@ -165,6 +165,7 @@ public final class HomeActivity extends AppCompatActivity {
     private int pendingFailureMessageRes;
 
     private boolean authenticated;
+    private boolean debugPreview;
     private boolean navigationHandled;
     private boolean seedDialogShowing;
     private boolean passwordDialogShowing;
@@ -186,6 +187,7 @@ public final class HomeActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        debugPreview = DebugPreview.isEnabled(getIntent());
         legalDocumentLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(), result -> {
                     if (result.getResultCode() == RESULT_OK && result.getData() != null
@@ -278,13 +280,17 @@ public final class HomeActivity extends AppCompatActivity {
         bindDrawerMenuActions();
         makeAccountDrawerFullWidth();
 
-        viewModel = new ViewModelProvider(this).get(SignInViewModel.class);
-        viewModel.getState().observe(this, this::renderState);
-        viewModel.getAccountSnapshot().observe(this, this::renderAccountSnapshot);
-        viewModel.start(OneXApp.consumePendingSignIn());
-        String initialUsername = viewModel.getUsername().isEmpty()
-                ? "XUSER-000000" : viewModel.getUsername();
-        updateDrawerQrCode(initialUsername);
+        if (debugPreview) {
+            setupDebugPreview();
+        } else {
+            viewModel = new ViewModelProvider(this).get(SignInViewModel.class);
+            viewModel.getState().observe(this, this::renderState);
+            viewModel.getAccountSnapshot().observe(this, this::renderAccountSnapshot);
+            viewModel.start(OneXApp.consumePendingSignIn());
+            String initialUsername = viewModel.getUsername().isEmpty()
+                    ? "XUSER-000000" : viewModel.getUsername();
+            updateDrawerQrCode(initialUsername);
+        }
 
         backCallback = new OnBackPressedCallback(true) {
             @Override
@@ -293,6 +299,50 @@ public final class HomeActivity extends AppCompatActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
+    }
+
+    private boolean canBrowseFeatures() {
+        return authenticated || debugPreview;
+    }
+
+    private void setupDebugPreview() {
+        if (!BuildConfig.DEBUG || !debugPreview) return;
+        // Preview mode is deliberately not an authenticated session and must never reuse
+        // account or balance values that may have been present in an earlier login.
+        authenticated = false;
+        latestBalanceXtu = "";
+        latestBalanceInitialAsset = "";
+        latestFreeXtuBalance = "";
+        if (pendingXtuWarningButton != null) pendingXtuWarningButton.setVisibility(View.GONE);
+        View banner = findViewById(R.id.tvHomeDebugPreviewBanner);
+        if (banner != null) banner.setVisibility(View.VISIBLE);
+        if (authProgress != null) authProgress.setVisibility(View.GONE);
+
+        notificationUsername = DebugPreview.PREVIEW_USERNAME;
+        notificationSyncUnavailable = false;
+        notificationSyncOffline = false;
+        notificationButton.setEnabled(true);
+        notificationButton.setAlpha(1f);
+        drawerSessionStatus.setText(R.string.debug_preview_status);
+        drawerFullName.setText(R.string.debug_preview_profile);
+        drawerBirthdate.setText(R.string.debug_preview_not_available);
+        drawerNationality.setText(R.string.debug_preview_not_available);
+        drawerEmail.setText(R.string.debug_preview_not_available);
+        drawerBscAddress.setText(R.string.debug_preview_not_available);
+        drawerDeviceCount.setText(getString(R.string.account_device_count_model,
+                0, getString(R.string.debug_preview_not_available)));
+        updateDrawerQrCode(DebugPreview.PREVIEW_USERNAME);
+
+        homeHistoryUsername = DebugPreview.PREVIEW_USERNAME;
+        homeHistoryAdapter = new TransactionHistoryAdapter(homeHistoryUsername,
+                transaction -> TransactionHistoryDetailsDialog.show(
+                        HomeActivity.this, transaction, homeHistoryUsername));
+        homeHistoryRecycler.setAdapter(homeHistoryAdapter);
+        homeHistorySearchButton.setEnabled(true);
+        homeHistorySearchButton.setAlpha(1f);
+        homeHistorySection.setVisibility(View.VISIBLE);
+        loadHomeHistoryPreview();
+        refreshNotificationPreview();
     }
 
     private void configureHomeHistoryPreview() {
@@ -381,7 +431,7 @@ public final class HomeActivity extends AppCompatActivity {
 
     private void applyHomeHistorySearch() {
         if (isFinishing() || isDestroyed()) return;
-        if (!authenticated || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()) {
+        if (!canBrowseFeatures() || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()) {
             showHistorySearchMessage(R.string.history_search_not_ready);
             return;
         }
@@ -439,7 +489,7 @@ public final class HomeActivity extends AppCompatActivity {
                 final int resultCount = count;
                 final int failureMessage = errorMessageRes;
                 mainHandler.post(() -> {
-                    if (isFinishing() || isDestroyed() || !authenticated
+                    if (isFinishing() || isDestroyed() || !canBrowseFeatures()
                             || generation != homeHistorySearchGeneration
                             || !account.equals(homeHistoryUsername) || homeHistoryAdapter == null) return;
 
@@ -524,7 +574,7 @@ public final class HomeActivity extends AppCompatActivity {
         if (homeHistorySearchActive || homeHistorySearchPending) {
             return; // Keep edited filters and explicit search results stable during background sync.
         }
-        if (!authenticated || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()
+        if (!canBrowseFeatures() || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()
                 || isFinishing() || isDestroyed()) return;
         final String requestedUsername = homeHistoryUsername;
         final int generation = homeHistorySearchGeneration;
@@ -544,7 +594,7 @@ public final class HomeActivity extends AppCompatActivity {
                 final List<TransactionEntity> result = records;
                 final int resultCount = count;
                 mainHandler.post(() -> {
-                    if (isFinishing() || isDestroyed() || !authenticated
+                    if (isFinishing() || isDestroyed() || !canBrowseFeatures()
                             || homeHistorySearchActive || homeHistorySearchPending
                             || generation != homeHistorySearchGeneration
                             || !requestedUsername.equals(homeHistoryUsername)
@@ -577,7 +627,7 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void openHistoryActivity() {
-        if (!authenticated || navigationHandled) {
+        if (!canBrowseFeatures() || navigationHandled) {
             showMessage(getString(R.string.home_auth_in_progress_back_blocked));
             return;
         }
@@ -585,6 +635,10 @@ public final class HomeActivity extends AppCompatActivity {
             drawerLayout.closeDrawer(GravityCompat.END);
         }
         Intent intent = new Intent(this, HistoryActivity.class);
+        if (debugPreview) {
+            intent.putExtra(DebugPreview.EXTRA_ENABLED, true);
+            intent.putExtra(HistoryActivity.EXTRA_USERNAME, DebugPreview.PREVIEW_USERNAME);
+        }
         if (homeHistorySearchActive) {
             intent.putExtra(HistoryActivity.EXTRA_SEARCH_TERM, homeHistorySearchTerm);
             intent.putExtra(HistoryActivity.EXTRA_SEARCH_DIRECTION, homeHistorySearchDirection);
@@ -602,7 +656,7 @@ public final class HomeActivity extends AppCompatActivity {
             drawerLayout.closeDrawer(GravityCompat.END);
             return;
         }
-        if (!authenticated) {
+        if (!canBrowseFeatures()) {
             showMessage(getString(R.string.home_auth_in_progress_back_blocked));
             return;
         }
@@ -772,13 +826,14 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void openAccountAction(String action) {
-        if (!authenticated || navigationHandled) {
+        if (!canBrowseFeatures() || navigationHandled) {
             showMessage(getString(R.string.home_auth_in_progress_back_blocked));
             return;
         }
         drawerLayout.closeDrawer(GravityCompat.END);
         Intent intent = new Intent(this, AccountActionActivity.class);
         intent.putExtra(AccountActionActivity.EXTRA_ACTION, action);
+        DebugPreview.propagate(getIntent(), intent);
         startActivity(intent);
     }
 
@@ -917,7 +972,7 @@ public final class HomeActivity extends AppCompatActivity {
                     if (notificationPopupAdapter != null) {
                         boolean offline = notificationSyncOffline
                                 || !ApiClient.hasValidatedInternet(getApplicationContext());
-                        boolean accessUnavailable = !authenticated
+                        boolean accessUnavailable = (!authenticated && !debugPreview)
                                 || (state != null && state.accessRevoked);
                         boolean unavailable = accessUnavailable
                                 || (!offline && (state == null || notificationSyncUnavailable));
@@ -985,6 +1040,10 @@ public final class HomeActivity extends AppCompatActivity {
                         @Override
                         public void onNotificationClick(NotificationEntity notification) {
                             if (notificationPopup != null) notificationPopup.dismiss();
+                            if (debugPreview) {
+                                openNotificationFromHome(notification);
+                                return;
+                            }
                             NotificationRepository.markRead(getApplicationContext(), notificationUsername,
                                     notification.notificationId, saved -> {
                                         if (isFinishing() || isDestroyed()) return;
@@ -1032,7 +1091,7 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void openNotificationsActivity() {
-        if (!authenticated || notificationUsername.isEmpty()) {
+        if (!canBrowseFeatures() || notificationUsername.isEmpty()) {
             showMessage(getString(R.string.home_auth_in_progress_back_blocked));
             return;
         }
@@ -1041,6 +1100,7 @@ public final class HomeActivity extends AppCompatActivity {
             drawerLayout.closeDrawer(GravityCompat.END);
         }
         Intent intent = new Intent(this, NotificationsActivity.class);
+        DebugPreview.propagate(getIntent(), intent);
         intent.putExtra(NotificationsActivity.EXTRA_USERNAME, notificationUsername);
         intent.putExtra(NotificationsActivity.EXTRA_REVISION, latestNotificationsRevision);
         intent.putExtra(NotificationsActivity.EXTRA_UNREAD_COUNT, latestNotificationsUnreadCount);
@@ -1111,10 +1171,12 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void openBalanceActionFromNotification(String action) {
-        if (!authenticated) return;
+        if (!canBrowseFeatures()) return;
         Intent intent = new Intent(this, BalanceActionActivity.class);
         intent.putExtra(BalanceActionActivity.EXTRA_ACTION, action);
-        intent.putExtra(BalanceActionActivity.EXTRA_LAST_FREE_XTU_BALANCE, latestFreeXtuBalance);
+        intent.putExtra(BalanceActionActivity.EXTRA_LAST_FREE_XTU_BALANCE,
+                debugPreview ? "" : latestFreeXtuBalance);
+        DebugPreview.propagate(getIntent(), intent);
         startActivity(intent);
     }
 
@@ -1181,8 +1243,13 @@ public final class HomeActivity extends AppCompatActivity {
         if (balanceXtuValue == null || balanceInitialAssetValue == null
                 || balanceVisibilityButton == null) return;
         if (balancesVisible) {
-            balanceXtuValue.setText(formatBalance(latestBalanceXtu));
-            balanceInitialAssetValue.setText(formatBalance(latestBalanceInitialAsset));
+            if (debugPreview) {
+                balanceXtuValue.setText(R.string.debug_preview_not_available);
+                balanceInitialAssetValue.setText(R.string.debug_preview_not_available);
+            } else {
+                balanceXtuValue.setText(formatBalance(latestBalanceXtu));
+                balanceInitialAssetValue.setText(formatBalance(latestBalanceInitialAsset));
+            }
             balanceVisibilityButton.setImageResource(R.drawable.ic_visibility);
             balanceVisibilityButton.setContentDescription(getString(R.string.balance_hide));
         } else {
@@ -1237,7 +1304,7 @@ public final class HomeActivity extends AppCompatActivity {
 
     /** Opens the dedicated financial FragmentActivity without probing the network on entry. */
     private void onBalanceActionClicked(int actionId) {
-        if (!authenticated || navigationHandled) {
+        if (!canBrowseFeatures() || navigationHandled) {
             showMessage(getString(R.string.home_auth_in_progress_back_blocked));
             return;
         }
@@ -1255,7 +1322,9 @@ public final class HomeActivity extends AppCompatActivity {
         }
         Intent intent = new Intent(this, BalanceActionActivity.class);
         intent.putExtra(BalanceActionActivity.EXTRA_ACTION, action);
-        intent.putExtra(BalanceActionActivity.EXTRA_LAST_FREE_XTU_BALANCE, latestFreeXtuBalance);
+        intent.putExtra(BalanceActionActivity.EXTRA_LAST_FREE_XTU_BALANCE,
+                debugPreview ? "" : latestFreeXtuBalance);
+        DebugPreview.propagate(getIntent(), intent);
         startActivity(intent);
     }
 

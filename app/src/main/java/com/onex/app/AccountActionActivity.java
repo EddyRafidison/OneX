@@ -20,10 +20,12 @@ public final class AccountActionActivity extends AppCompatActivity {
     private NetworkStatusMonitor networkStatusMonitor;
     private ApiRequestProgressManager.Subscription requestProgressSubscription;
     private boolean networkMonitorRequested;
+    private boolean debugPreview;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        debugPreview = DebugPreview.isEnabled(getIntent());
         setContentView(R.layout.activity_account_action);
         networkStatusMonitor = new NetworkStatusMonitor(this, findViewById(R.id.accountActionRoot));
 
@@ -38,6 +40,13 @@ public final class AccountActionActivity extends AppCompatActivity {
         setTitle(getActionTitle(action)); // Preserve the action title for recent apps and screen readers
         ImageButton back = findViewById(R.id.btnActionBack);
         back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+        if (debugPreview) {
+            View previewBanner = findViewById(R.id.tvActionDebugPreviewBanner);
+            if (previewBanner != null) previewBanner.setVisibility(View.VISIBLE);
+            com.google.android.material.snackbar.Snackbar.make(
+                    findViewById(R.id.accountActionRoot), R.string.debug_preview_data_notice,
+                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show();
+        }
 
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction()
@@ -76,6 +85,10 @@ public final class AccountActionActivity extends AppCompatActivity {
             networkStatusMonitor.start();
             networkStatusMonitor.refresh();
         }
+    }
+
+    boolean isDebugPreview() {
+        return debugPreview;
     }
 
     static boolean isSupportedAction(String action) {
