@@ -35,7 +35,7 @@ public final class AccountActionActivity extends AppCompatActivity {
 
         TextView title = findViewById(R.id.tvActionToolbarTitle);
         title.setText(getActionTitle(action));
-        setTitle(getActionTitle(action)); // aperçu des applications récentes et lecteurs d'écran
+        setTitle(getActionTitle(action)); // Preserve the action title for recent apps and screen readers
         ImageButton back = findViewById(R.id.btnActionBack);
         back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 

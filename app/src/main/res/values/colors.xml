@@ -2,6 +2,9 @@
     <color name="onex_interaction_ripple">#553B82F6</color>
     <color name="notification_badge_background">#B42318</color>
     <color name="onex_error">#B42318</color>
+    <color name="status_pill_enabled_bg">#067647</color>
+    <color name="status_pill_unavailable_bg">#344054</color>
+    <color name="status_pill_text">#FFFFFF</color>
     <color name="onex_primary">#155EEF</color>
     <color name="onex_primary_dark">#0B3EA8</color>
     <color name="onex_secondary">#0F9D89</color>

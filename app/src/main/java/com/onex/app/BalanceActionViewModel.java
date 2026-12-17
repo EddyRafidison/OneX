@@ -11,9 +11,13 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.onex.security.OneXDeviceAuth;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -64,11 +68,215 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         }
     }
 
+    public static final class DepositOverviewState {
+        public final boolean loading;
+        public final boolean snapshotAvailable;
+        public final boolean reserveAvailable;
+        public final boolean networkUnavailable;
+        public final boolean bscUsdAllowed;
+        public final boolean xtuAllowed;
+        public final String bscUsdAddress;
+        public final String xtuAddress;
+        public final String depositNetwork;
+        public final String depositToken;
+        public final String depositTokenContract;
+        public final String depositChainId;
+        public final String depositMinimum;
+        public final String depositMaximum;
+        public final String maximumSemantics;
+        public final String xtuDepositMinimum;
+        public final String xtuDepositMaximum;
+        public final String xtuNetwork;
+        public final String xtuTokenContract;
+        public final String xtuSenderWallet;
+        public final String xtuFreeMinimumNet;
+        public final String depositUnavailableReason;
+        public final String xtuUnavailableReason;
+        public final String availableReserveXtu;
+        public final long lastUpdatedAtMs;
+
+        DepositOverviewState(boolean loading, boolean snapshotAvailable, boolean reserveAvailable,
+                             boolean networkUnavailable, boolean bscUsdAllowed, boolean xtuAllowed,
+                             String bscUsdAddress, String xtuAddress, String depositNetwork,
+                             String depositToken, String depositTokenContract, String depositChainId,
+                             String depositMinimum, String depositMaximum, String maximumSemantics,
+                             String xtuDepositMinimum, String xtuDepositMaximum,
+                             String xtuNetwork, String xtuTokenContract, String xtuSenderWallet,
+                             String xtuFreeMinimumNet, String depositUnavailableReason,
+                             String xtuUnavailableReason, String availableReserveXtu,
+                             long lastUpdatedAtMs) {
+            this.loading = loading;
+            this.snapshotAvailable = snapshotAvailable;
+            this.reserveAvailable = reserveAvailable;
+            this.networkUnavailable = networkUnavailable;
+            this.bscUsdAllowed = bscUsdAllowed;
+            this.xtuAllowed = xtuAllowed;
+            this.bscUsdAddress = safe(bscUsdAddress);
+            this.xtuAddress = safe(xtuAddress);
+            this.depositNetwork = safe(depositNetwork);
+            this.depositToken = safe(depositToken);
+            this.depositTokenContract = safe(depositTokenContract);
+            this.depositChainId = safe(depositChainId);
+            this.depositMinimum = safe(depositMinimum);
+            this.depositMaximum = safe(depositMaximum);
+            this.maximumSemantics = safe(maximumSemantics);
+            this.xtuDepositMinimum = safe(xtuDepositMinimum);
+            this.xtuDepositMaximum = safe(xtuDepositMaximum);
+            this.xtuNetwork = safe(xtuNetwork);
+            this.xtuTokenContract = safe(xtuTokenContract);
+            this.xtuSenderWallet = safe(xtuSenderWallet);
+            this.xtuFreeMinimumNet = safe(xtuFreeMinimumNet);
+            this.depositUnavailableReason = safe(depositUnavailableReason);
+            this.xtuUnavailableReason = safe(xtuUnavailableReason);
+            this.availableReserveXtu = safe(availableReserveXtu);
+            this.lastUpdatedAtMs = lastUpdatedAtMs;
+        }
+
+        private static String safe(String value) {
+            return value == null || "null".equalsIgnoreCase(value) ? "" : value.trim();
+        }
+
+        DepositOverviewState withLoading(boolean nextLoading, boolean nextNetworkUnavailable) {
+            return new DepositOverviewState(nextLoading, snapshotAvailable, reserveAvailable,
+                    nextNetworkUnavailable, bscUsdAllowed, xtuAllowed, bscUsdAddress, xtuAddress,
+                    depositNetwork, depositToken, depositTokenContract, depositChainId,
+                    depositMinimum, depositMaximum, maximumSemantics,
+                    xtuDepositMinimum, xtuDepositMaximum, xtuNetwork,
+                    xtuTokenContract, xtuSenderWallet, xtuFreeMinimumNet,
+                    depositUnavailableReason, xtuUnavailableReason, availableReserveXtu,
+                    lastUpdatedAtMs);
+        }
+
+        DepositOverviewState withSnapshotLoading() {
+            return new DepositOverviewState(true, false, reserveAvailable, false,
+                    false, false, "", "", depositNetwork, depositToken,
+                    depositTokenContract, depositChainId, depositMinimum, depositMaximum,
+                    maximumSemantics, xtuDepositMinimum, xtuDepositMaximum, xtuNetwork,
+                    xtuTokenContract, "", xtuFreeMinimumNet, depositUnavailableReason,
+                    xtuUnavailableReason, availableReserveXtu, lastUpdatedAtMs);
+        }
+    }
+
+    public static final class DisbursementStatusState {
+        public final boolean loading;
+        public final boolean available;
+        public final boolean networkUnavailable;
+
+        DisbursementStatusState(boolean loading, boolean available, boolean networkUnavailable) {
+            this.loading = loading;
+            this.available = available;
+            this.networkUnavailable = networkUnavailable;
+        }
+    }
+
+    public static final class SellerReservePreview {
+        public final String reservedInitialAsset;
+        public final String reservedValueXtu;
+
+        SellerReservePreview(String reservedInitialAsset, String reservedValueXtu) {
+            this.reservedInitialAsset = safeValue(reservedInitialAsset);
+            this.reservedValueXtu = safeValue(reservedValueXtu);
+        }
+
+        private static String safeValue(String value) {
+            return value == null || "null".equalsIgnoreCase(value) ? "" : value.trim();
+        }
+    }
+
+    public static final class SellerCampaignPreferenceState {
+        public final boolean loading;
+        public final boolean serverConfirmed;
+        public final boolean networkUnavailable;
+        public final boolean campaignActive;
+        public final int selectedPercentage;
+        public final String principalInitialAsset;
+        public final Map<Integer, SellerReservePreview> previews;
+        public final boolean sellerMarketStatusKnown;
+        public final boolean sellerMarketSuspended;
+        public final long sellerMarketSuspendedUntilMs;
+        public final long sellerMarketRemainingMs;
+        public final long sellerMarketSampledAtElapsedMs;
+
+        SellerCampaignPreferenceState(boolean loading, boolean serverConfirmed,
+                                      boolean networkUnavailable, boolean campaignActive,
+                                      int selectedPercentage, String principalInitialAsset,
+                                      Map<Integer, SellerReservePreview> previews) {
+            this(loading, serverConfirmed, networkUnavailable, campaignActive, selectedPercentage,
+                    principalInitialAsset, previews, false, false, 0L, 0L, 0L);
+        }
+
+        SellerCampaignPreferenceState(boolean loading, boolean serverConfirmed,
+                                      boolean networkUnavailable, boolean campaignActive,
+                                      int selectedPercentage, String principalInitialAsset,
+                                      Map<Integer, SellerReservePreview> previews,
+                                      boolean sellerMarketStatusKnown, boolean sellerMarketSuspended,
+                                      long sellerMarketSuspendedUntilMs) {
+            this(loading, serverConfirmed, networkUnavailable, campaignActive, selectedPercentage,
+                    principalInitialAsset, previews, sellerMarketStatusKnown, sellerMarketSuspended,
+                    sellerMarketSuspendedUntilMs, 0L, 0L);
+        }
+
+        SellerCampaignPreferenceState(boolean loading, boolean serverConfirmed,
+                                      boolean networkUnavailable, boolean campaignActive,
+                                      int selectedPercentage, String principalInitialAsset,
+                                      Map<Integer, SellerReservePreview> previews,
+                                      boolean sellerMarketStatusKnown, boolean sellerMarketSuspended,
+                                      long sellerMarketSuspendedUntilMs, long sellerMarketRemainingMs,
+                                      long sellerMarketSampledAtElapsedMs) {
+            this.loading = loading;
+            this.serverConfirmed = serverConfirmed;
+            this.networkUnavailable = networkUnavailable;
+            this.campaignActive = campaignActive;
+            this.selectedPercentage = isAllowedSellerRes(selectedPercentage)
+                    ? selectedPercentage : 50;
+            this.principalInitialAsset = safeValue(principalInitialAsset);
+            this.previews = Collections.unmodifiableMap(new HashMap<>(previews));
+            this.sellerMarketStatusKnown = sellerMarketStatusKnown;
+            this.sellerMarketSuspended = sellerMarketStatusKnown && sellerMarketSuspended;
+            this.sellerMarketSuspendedUntilMs = sellerMarketSuspendedUntilMs > 0L
+                    ? sellerMarketSuspendedUntilMs : 0L;
+            this.sellerMarketRemainingMs = Math.max(0L, sellerMarketRemainingMs);
+            this.sellerMarketSampledAtElapsedMs = sellerMarketSampledAtElapsedMs > 0L
+                    ? sellerMarketSampledAtElapsedMs : android.os.SystemClock.elapsedRealtime();
+        }
+
+        public long getSellerMarketRemainingMsNow() {
+            if (!sellerMarketSuspended || sellerMarketRemainingMs <= 0L) return 0L;
+            long elapsed = Math.max(0L,
+                    android.os.SystemClock.elapsedRealtime() - sellerMarketSampledAtElapsedMs);
+            return Math.max(0L, sellerMarketRemainingMs - elapsed);
+        }
+
+        private static String safeValue(String value) {
+            return value == null || "null".equalsIgnoreCase(value) ? "" : value.trim();
+        }
+
+        SellerCampaignPreferenceState withLoading(boolean nextLoading) {
+            return new SellerCampaignPreferenceState(nextLoading, serverConfirmed,
+                    networkUnavailable, campaignActive, selectedPercentage, principalInitialAsset, previews,
+                    sellerMarketStatusKnown, sellerMarketSuspended, sellerMarketSuspendedUntilMs,
+                    sellerMarketRemainingMs, sellerMarketSampledAtElapsedMs);
+        }
+
+        SellerCampaignPreferenceState withSelection(int percentage) {
+            return new SellerCampaignPreferenceState(loading, serverConfirmed,
+                    networkUnavailable, campaignActive, percentage, principalInitialAsset, previews,
+                    sellerMarketStatusKnown, sellerMarketSuspended, sellerMarketSuspendedUntilMs,
+                    sellerMarketRemainingMs, sellerMarketSampledAtElapsedMs);
+        }
+    }
+
     private static final String PREFS = "onex_app_preferences";
     private static final String PREF_LAST_USERNAME = "last_username";
     private static final int REQUEST_TIMEOUT_MS = 120_000;
     private static final int SNAPSHOT_TIMEOUT_MS = 35_000;
     private static final long FREE_BALANCE_CACHE_MAX_AGE_MS = 15_000L;
+    private static final long DEPOSIT_SNAPSHOT_REFRESH_INTERVAL_MS = 300_000L;
+    private static final long DEPOSIT_RESERVE_REFRESH_INTERVAL_MS = 60_000L;
+    private static final String PREF_DISBURSEMENT_ALLOWED = "onex_disbursement_allowed";
+    private static final String PREF_SELLER_RES_PREFIX = "seller_res_";
+    private static final long SELLER_PREFERENCE_CACHE_MAX_AGE_MS = 60_000L;
+    private static final int[] SELLER_RES_OPTIONS = {50, 60, 70, 80, 90, 100};
     private static final java.util.regex.Pattern FREE_BALANCE_PATTERN =
             java.util.regex.Pattern.compile("\\d{1,30}(?:\\.\\d{1,18})?");
 
@@ -76,11 +284,24 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final MutableLiveData<ResultState> result = new MutableLiveData<>();
     private final MutableLiveData<FreeBalanceState> freeBalanceResult = new MutableLiveData<>();
+    private final MutableLiveData<DepositOverviewState> depositOverviewResult = new MutableLiveData<>();
+    private final MutableLiveData<DisbursementStatusState> disbursementStatusResult = new MutableLiveData<>();
+    private final MutableLiveData<SellerCampaignPreferenceState> sellerCampaignPreferenceResult = new MutableLiveData<>();
     private volatile boolean running;
     private volatile boolean freeBalanceLoading;
+    private volatile boolean depositOverviewLoading;
+    private volatile boolean disbursementStatusLoading;
+    private volatile boolean sellerCampaignPreferenceLoading;
     private volatile boolean cleared;
+    private volatile DepositOverviewState latestDepositOverview;
+    private volatile long latestDepositOverviewAtMs;
+    private volatile long latestDepositSnapshotAtMs;
+    private volatile String latestDepositOverviewUsername = "";
     private volatile String latestFreeXtuBalance = "";
     private volatile long latestFreeXtuBalanceAtMs;
+    private volatile long sellerCampaignPreferenceAtMs;
+    private volatile String sellerCampaignPreferenceUsername = "";
+    private volatile SellerCampaignPreferenceState latestSellerCampaignPreference;
 
     public BalanceActionViewModel(@NonNull Application application) {
         super(application);
@@ -92,6 +313,383 @@ public final class BalanceActionViewModel extends AndroidViewModel {
 
     public LiveData<FreeBalanceState> getFreeBalanceResult() {
         return freeBalanceResult;
+    }
+
+    public LiveData<DepositOverviewState> getDepositOverviewResult() {
+        return depositOverviewResult;
+    }
+
+    public LiveData<DisbursementStatusState> getDisbursementStatusResult() {
+        return disbursementStatusResult;
+    }
+
+    public LiveData<SellerCampaignPreferenceState> getSellerCampaignPreferenceResult() {
+        return sellerCampaignPreferenceResult;
+    }
+
+    public boolean getCachedDisbursementAvailability() {
+        return getApplication().getSharedPreferences(PREFS, Application.MODE_PRIVATE)
+                .getBoolean(PREF_DISBURSEMENT_ALLOWED, false);
+    }
+
+    /** Refreshes deposit addresses and reserve only while the deposit screen is resumed. */
+    public synchronized void refreshDepositOverview(boolean force) {
+        if (cleared || depositOverviewLoading || running) return;
+        String storedUsername = getLastUsername();
+        if (storedUsername == null || storedUsername.trim().isEmpty()) {
+            latestDepositOverview = null;
+            latestDepositOverviewUsername = "";
+            latestDepositOverviewAtMs = 0L;
+            latestDepositSnapshotAtMs = 0L;
+            publishDepositOverview(emptyDepositOverview(false, false));
+            return;
+        }
+        final String username = storedUsername.trim();
+        if (!username.equalsIgnoreCase(latestDepositOverviewUsername)) {
+            latestDepositOverview = null;
+            latestDepositOverviewAtMs = 0L;
+            latestDepositSnapshotAtMs = 0L;
+            latestDepositOverviewUsername = username;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        boolean refreshSnapshot = force || latestDepositOverview == null
+                || now - latestDepositSnapshotAtMs >= DEPOSIT_SNAPSHOT_REFRESH_INTERVAL_MS;
+        boolean refreshReserve = force || latestDepositOverview == null
+                || !latestDepositOverview.reserveAvailable
+                || now - latestDepositOverviewAtMs >= DEPOSIT_RESERVE_REFRESH_INTERVAL_MS;
+        if (!refreshSnapshot && !refreshReserve) {
+            publishDepositOverview(latestDepositOverview);
+            return;
+        }
+        depositOverviewLoading = true;
+        if (latestDepositOverview != null) {
+            publishDepositOverview(refreshSnapshot
+                    ? latestDepositOverview.withSnapshotLoading()
+                    : latestDepositOverview.withLoading(true, false));
+        } else {
+            publishDepositOverview(emptyDepositOverview(true, false));
+        }
+        executor.execute(() -> executeDepositOverviewRefresh(
+                username, refreshSnapshot, refreshReserve));
+    }
+
+    private void executeDepositOverviewRefresh(String username, boolean refreshSnapshot,
+                                               boolean refreshReserve) {
+        DepositOverviewState current = latestDepositOverview;
+        boolean snapshotFresh = current != null && !current.networkUnavailable && !refreshSnapshot;
+        boolean networkUnavailable = current != null && current.networkUnavailable;
+        try {
+            OneXDeviceAuth deviceAuth = new OneXDeviceAuth(getApplication(), username);
+            String token = deviceAuth.loadSessionToken();
+            if (token == null || token.isEmpty()) {
+                DepositOverviewState unavailable = current == null
+                        ? emptyDepositOverview(false, true)
+                        : current.withLoading(false, true);
+                latestDepositOverview = unavailable;
+                publishDepositOverview(unavailable);
+                return;
+            }
+
+            if (refreshSnapshot || current == null) {
+                JSONObject snapshotBody = authenticatedBody(username, "", token)
+                        .put("session_only", true)
+                        .put("legal_language", currentLegalLanguage());
+                JSONObject snapshot = ApiClient.postProtectedWithTimeout(
+                        "/app/user-last-stock", snapshotBody, deviceAuth, token, SNAPSHOT_TIMEOUT_MS);
+                if (isSnapshotFailure(snapshot, snapshot == null ? "" : snapshot.optString("msg", ""))) {
+                    networkUnavailable = true;
+                    snapshotFresh = false;
+                } else {
+                    networkUnavailable = false;
+                    snapshotFresh = true;
+                    String bscAddress = cleanServerValue(snapshot.optString("deposit_addr", ""));
+                    String xtuAddress = cleanServerValue(snapshot.optString("xtu_deposit_addr", ""));
+                    boolean bscAllowed = snapshot.optBoolean("deposit_allowed", false)
+                            && isEvmAddress(bscAddress);
+                    boolean xtuAllowed = snapshot.optBoolean("xtu_deposit_allowed", false)
+                            && isEvmAddress(xtuAddress);
+                    current = new DepositOverviewState(false, true,
+                            current != null && current.reserveAvailable, false,
+                            bscAllowed, xtuAllowed, bscAddress, xtuAddress,
+                            snapshot.optString("deposit_network", "BNB Smart Chain Mainnet (BEP-20)"),
+                            snapshot.optString("deposit_token", "Binance-Peg BSC-USD"),
+                            snapshot.optString("deposit_token_contract", ""),
+                            snapshot.optString("deposit_chain_id", "56"),
+                            snapshot.optString("deposit_minimum_amount", "20"),
+                            snapshot.optString("deposit_maximum_amount", "100"),
+                            snapshot.optString("deposit_maximum_amount_semantics", "maximum_per_credit_tranche"),
+                            snapshot.optString("xtu_deposit_minimum", snapshot.optString("deposit_minimum_amount", "20")),
+                            snapshot.optString("xtu_deposit_maximum", snapshot.optString("deposit_maximum_amount", "100")),
+                            snapshot.optString("xtu_deposit_network", "BNB Smart Chain Mainnet (BEP-20)"),
+                            snapshot.optString("xtu_token_contract", ""),
+                            snapshot.optString("xtu_sender_wallet", ""),
+                            snapshot.optString("xtu_free_minimum_net_amount", "1"),
+                            snapshot.optString("deposit_unavailable_reason", ""),
+                            snapshot.optString("xtu_deposit_unavailable_reason", ""),
+                            current == null ? "" : current.availableReserveXtu,
+                            current == null ? 0L : current.lastUpdatedAtMs);
+                    latestDepositSnapshotAtMs = android.os.SystemClock.elapsedRealtime();
+                }
+            }
+
+            if (refreshReserve || current == null || !current.reserveAvailable) {
+                JSONObject availabilityBody = authenticatedBody(username, "", token)
+                        .put("asset", "BSC-USD");
+                JSONObject availability = ApiClient.postProtectedWithTimeout(
+                        "/app/deposit/availability", availabilityBody,
+                        deviceAuth, token, SNAPSHOT_TIMEOUT_MS);
+                String reserve = availability == null ? ""
+                        : availability.optString("available_reserve_xtu", "").trim();
+                if (isValidFreeBalance(reserve)) {
+                    current = withDepositReserve(current, reserve, true, networkUnavailable);
+                    latestDepositOverviewAtMs = android.os.SystemClock.elapsedRealtime();
+                }
+            }
+
+            if (current == null) current = emptyDepositOverview(false, networkUnavailable);
+            current = current.withLoading(false, networkUnavailable);
+            latestDepositOverview = current;
+            publishDepositOverview(current);
+        } catch (ApiClient.NetworkUnavailableException unavailable) {
+            networkUnavailable = !snapshotFresh;
+            DepositOverviewState fallback = current == null
+                    ? emptyDepositOverview(false, true)
+                    : current.withLoading(false, networkUnavailable);
+            latestDepositOverview = fallback;
+            publishDepositOverview(fallback);
+        } catch (Exception exception) {
+            DepositOverviewState fallback = current == null
+                    ? emptyDepositOverview(false, !snapshotFresh)
+                    : current.withLoading(false, !snapshotFresh);
+            latestDepositOverview = fallback;
+            publishDepositOverview(fallback);
+        } finally {
+            synchronized (this) { depositOverviewLoading = false; }
+        }
+    }
+
+    private DepositOverviewState withDepositReserve(DepositOverviewState state, String reserve,
+                                                    boolean available, boolean networkUnavailable) {
+        DepositOverviewState base = state == null ? emptyDepositOverview(false, networkUnavailable) : state;
+        return new DepositOverviewState(false, base.snapshotAvailable, available,
+                networkUnavailable, base.bscUsdAllowed, base.xtuAllowed,
+                base.bscUsdAddress, base.xtuAddress, base.depositNetwork, base.depositToken,
+                base.depositTokenContract, base.depositChainId, base.depositMinimum,
+                base.depositMaximum, base.maximumSemantics,
+                base.xtuDepositMinimum, base.xtuDepositMaximum, base.xtuNetwork,
+                base.xtuTokenContract, base.xtuSenderWallet, base.xtuFreeMinimumNet,
+                base.depositUnavailableReason, base.xtuUnavailableReason, reserve,
+                System.currentTimeMillis());
+    }
+
+    private DepositOverviewState emptyDepositOverview(boolean loading, boolean networkUnavailable) {
+        return new DepositOverviewState(loading, false, false, networkUnavailable,
+                false, false,
+                "", "", "", "", "", "", "", "", "",
+                "", "", "", "", "", "", "", "", "", 0L);
+    }
+
+    private String cleanServerValue(String value) {
+        return value == null || "null".equalsIgnoreCase(value.trim()) ? "" : value.trim();
+    }
+
+    private boolean isEvmAddress(String address) {
+        return address != null && address.matches("(?i)^0x[0-9a-f]{40}$");
+    }
+
+    private void publishDepositOverview(DepositOverviewState state) {
+        if (cleared) return;
+        mainHandler.post(() -> {
+            if (!cleared) depositOverviewResult.setValue(state);
+        });
+    }
+
+    /** Reads the service-level disbursement switch from the signed profile snapshot. */
+    public synchronized void refreshDisbursementAvailability() {
+        if (cleared || disbursementStatusLoading || running) return;
+        String username = getLastUsername();
+        boolean cached = getCachedDisbursementAvailability();
+        if (username == null || username.trim().isEmpty()) {
+            publishDisbursementStatus(new DisbursementStatusState(false, cached, false));
+            return;
+        }
+        disbursementStatusLoading = true;
+        publishDisbursementStatus(new DisbursementStatusState(true, cached, false));
+        executor.execute(() -> executeDisbursementAvailabilityRefresh(username.trim(), cached));
+    }
+
+    private void executeDisbursementAvailabilityRefresh(String username, boolean cached) {
+        try {
+            OneXDeviceAuth deviceAuth = new OneXDeviceAuth(getApplication(), username);
+            String token = deviceAuth.loadSessionToken();
+            if (token == null || token.isEmpty()) {
+                publishDisbursementStatus(new DisbursementStatusState(false, cached, false));
+                return;
+            }
+            JSONObject body = authenticatedBody(username, "", token)
+                    .put("session_only", true)
+                    .put("legal_language", currentLegalLanguage());
+            JSONObject snapshot = ApiClient.postProtectedWithTimeout(
+                    "/app/user-last-stock", body, deviceAuth, token, SNAPSHOT_TIMEOUT_MS);
+            if (isSnapshotFailure(snapshot, snapshot == null ? "" : snapshot.optString("msg", ""))) {
+                publishDisbursementStatus(new DisbursementStatusState(false, cached, false));
+                return;
+            }
+            boolean available = snapshot.optBoolean("onex_disbursement_allowed", false);
+            getApplication().getSharedPreferences(PREFS, Application.MODE_PRIVATE)
+                    .edit().putBoolean(PREF_DISBURSEMENT_ALLOWED, available).apply();
+            publishDisbursementStatus(new DisbursementStatusState(false, available, false));
+        } catch (ApiClient.NetworkUnavailableException unavailable) {
+            publishDisbursementStatus(new DisbursementStatusState(false, cached, true));
+        } catch (Exception exception) {
+            publishDisbursementStatus(new DisbursementStatusState(false, cached, false));
+        } finally {
+            synchronized (this) { disbursementStatusLoading = false; }
+        }
+    }
+
+    private void publishDisbursementStatus(DisbursementStatusState state) {
+        if (cleared) return;
+        mainHandler.post(() -> {
+            if (!cleared) disbursementStatusResult.setValue(state);
+        });
+    }
+
+    public static boolean isAllowedSellerRes(int percentage) {
+        for (int allowed : SELLER_RES_OPTIONS) {
+            if (allowed == percentage) return true;
+        }
+        return false;
+    }
+
+    private String sellerPreferenceKey(String username) {
+        return PREF_SELLER_RES_PREFIX + (username == null ? "" : username.trim().toUpperCase(Locale.ROOT));
+    }
+
+    public int getCachedSellerResPercentage() {
+        String username = getLastUsername();
+        int cached = getApplication().getSharedPreferences(PREFS, Application.MODE_PRIVATE)
+                .getInt(sellerPreferenceKey(username), 50);
+        return isAllowedSellerRes(cached) ? cached : 50;
+    }
+
+    public void rememberSellerResPercentage(int percentage) {
+        if (!isAllowedSellerRes(percentage)) return;
+        String username = getLastUsername();
+        getApplication().getSharedPreferences(PREFS, Application.MODE_PRIVATE)
+                .edit().putInt(sellerPreferenceKey(username), percentage).apply();
+        SellerCampaignPreferenceState current = latestSellerCampaignPreference;
+        if (current != null) {
+            SellerCampaignPreferenceState updated = current.withSelection(percentage);
+            latestSellerCampaignPreference = updated;
+            publishSellerCampaignPreference(updated);
+        }
+    }
+
+    /** Loads the account's saved seller reservation percentage from its signed server snapshot. */
+    public synchronized void refreshSellerCampaignPreference() {
+        if (cleared || sellerCampaignPreferenceLoading || running) return;
+        String storedUsername = getLastUsername();
+        if (storedUsername == null || storedUsername.trim().isEmpty()) {
+            publishSellerCampaignPreference(new SellerCampaignPreferenceState(
+                    false, false, false, false, 50, "", Collections.emptyMap()));
+            return;
+        }
+        String username = storedUsername.trim();
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (username.equalsIgnoreCase(sellerCampaignPreferenceUsername)
+                && latestSellerCampaignPreference != null
+                && latestSellerCampaignPreference.serverConfirmed
+                && now - sellerCampaignPreferenceAtMs < SELLER_PREFERENCE_CACHE_MAX_AGE_MS) {
+            publishSellerCampaignPreference(latestSellerCampaignPreference);
+            return;
+        }
+        int cached = getCachedSellerResPercentage();
+        sellerCampaignPreferenceLoading = true;
+        publishSellerCampaignPreference(new SellerCampaignPreferenceState(
+                true, false, false, false, cached, "", Collections.emptyMap()));
+        executor.execute(() -> executeSellerCampaignPreferenceRefresh(username, cached));
+    }
+
+    private void executeSellerCampaignPreferenceRefresh(String username, int cachedPercentage) {
+        boolean networkUnavailable = false;
+        try {
+            OneXDeviceAuth deviceAuth = new OneXDeviceAuth(getApplication(), username);
+            String token = deviceAuth.loadSessionToken();
+            if (token == null || token.isEmpty()) {
+                publishSellerCampaignPreference(new SellerCampaignPreferenceState(
+                        false, false, false, false, cachedPercentage, "", Collections.emptyMap()));
+                return;
+            }
+            JSONObject body = authenticatedBody(username, "", token)
+                    .put("session_only", true)
+                    .put("legal_language", currentLegalLanguage());
+            JSONObject snapshot = ApiClient.postProtectedWithTimeout(
+                    "/app/user-last-stock", body, deviceAuth, token, SNAPSHOT_TIMEOUT_MS);
+            if (isSnapshotFailure(snapshot, snapshot == null ? "" : snapshot.optString("msg", ""))) {
+                publishSellerCampaignPreference(new SellerCampaignPreferenceState(
+                        false, false, false, false, cachedPercentage, "", Collections.emptyMap()));
+                return;
+            }
+            int savedPercentage = snapshot.optInt("seller_res", cachedPercentage);
+            if (!isAllowedSellerRes(savedPercentage)) savedPercentage = 50;
+            Map<Integer, SellerReservePreview> previews = new HashMap<>();
+            JSONArray previewRows = snapshot.optJSONArray("seller_res_previews");
+            if (previewRows != null) {
+                for (int index = 0; index < previewRows.length(); index++) {
+                    JSONObject row = previewRows.optJSONObject(index);
+                    if (row == null) continue;
+                    int percentage = row.optInt("seller_res", -1);
+                    if (!isAllowedSellerRes(percentage)) continue;
+                    previews.put(percentage, new SellerReservePreview(
+                            row.optString("reserved_initial_asset", ""),
+                            row.optString("reserved_value_xtu", "")));
+                }
+            }
+            JSONObject stateBalance = snapshot.optJSONObject("balance");
+            String principal = snapshot.optString("balance_initial_asset", "");
+            if (principal.isEmpty() && stateBalance != null) {
+                principal = stateBalance.optString("principal_initial_asset", "");
+            }
+            boolean campaignActive = snapshot.optInt("seller_status", 0) != 0
+                    || snapshot.optBoolean("seller_campaign_unresolved", false);
+            boolean sellerMarketStatusKnown = snapshot.optBoolean("seller_market_status_available",
+                    snapshot.has("seller_market_suspended"));
+            boolean sellerMarketSuspended = snapshot.optBoolean("seller_market_suspended", false);
+            long sellerMarketSuspendedUntilMs = snapshot.optLong("seller_market_suspended_until_ms", 0L);
+            long sellerMarketRemainingMs = snapshot.optLong("seller_market_remaining_ms", 0L);
+            long serverTimeMs = snapshot.optLong("server_time_ms", 0L);
+            if (sellerMarketRemainingMs <= 0L && sellerMarketSuspendedUntilMs > serverTimeMs && serverTimeMs > 0L) {
+                sellerMarketRemainingMs = sellerMarketSuspendedUntilMs - serverTimeMs;
+            }
+            long sampledAtElapsedMs = android.os.SystemClock.elapsedRealtime();
+            SellerCampaignPreferenceState state = new SellerCampaignPreferenceState(
+                    false, true, false, campaignActive, savedPercentage, principal, previews,
+                    sellerMarketStatusKnown, sellerMarketSuspended, sellerMarketSuspendedUntilMs,
+                    sellerMarketRemainingMs, sampledAtElapsedMs);
+            latestSellerCampaignPreference = state;
+            sellerCampaignPreferenceUsername = username;
+            sellerCampaignPreferenceAtMs = android.os.SystemClock.elapsedRealtime();
+            getApplication().getSharedPreferences(PREFS, Application.MODE_PRIVATE)
+                    .edit().putInt(sellerPreferenceKey(username), savedPercentage).apply();
+            publishSellerCampaignPreference(state);
+        } catch (ApiClient.NetworkUnavailableException unavailable) {
+            networkUnavailable = true;
+            publishSellerCampaignPreference(new SellerCampaignPreferenceState(
+                    false, false, true, false, cachedPercentage, "", Collections.emptyMap()));
+        } catch (Exception exception) {
+            publishSellerCampaignPreference(new SellerCampaignPreferenceState(
+                    false, false, networkUnavailable, false, cachedPercentage, "", Collections.emptyMap()));
+        } finally {
+            synchronized (this) { sellerCampaignPreferenceLoading = false; }
+        }
+    }
+
+    private void publishSellerCampaignPreference(SellerCampaignPreferenceState state) {
+        if (cleared) return;
+        mainHandler.post(() -> {
+            if (!cleared) sellerCampaignPreferenceResult.setValue(state);
+        });
     }
 
     public String getLatestFreeXtuBalance() {
@@ -185,12 +783,24 @@ public final class BalanceActionViewModel extends AndroidViewModel {
 
     public synchronized void submit(String action, String asset, String password,
                                     String recipient, String amount) {
-        submit(action, asset, password, recipient, amount, BalanceActionActivity.TRANSFER_MODE_P2P);
+        submit(action, asset, password, recipient, amount, BalanceActionActivity.TRANSFER_MODE_P2P, 50);
     }
 
     public synchronized void submit(String action, String asset, String password,
                                     String recipient, String amount, String operationMode) {
+        submit(action, asset, password, recipient, amount, operationMode, 50);
+    }
+
+    public synchronized void submit(String action, String asset, String password,
+                                    String recipient, String amount, String operationMode,
+                                    int sellerResPercentage) {
         if (running || cleared || !BalanceActionActivity.isSupportedAction(action)) return;
+        if (BalanceActionActivity.ACTION_SELL.equals(action)
+                && !isAllowedSellerRes(sellerResPercentage)) {
+            publish(new ResultState(action, false, false, false,
+                    error("invalid_seller_res"), false, operationMode));
+            return;
+        }
         String username = getLastUsername();
         String mode = normalizeOperationMode(action, operationMode);
         if (username == null || username.trim().isEmpty()) {
@@ -201,7 +811,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         running = true;
         publish(new ResultState(action, true, false, false, null, false, mode));
         executor.execute(() -> executeSubmit(action, username.trim(), asset,
-                password, recipient, amount, mode));
+                password, recipient, amount, mode, sellerResPercentage));
     }
 
     public synchronized void checkStatus(String action, String password, String requestId) {
@@ -225,7 +835,8 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     }
 
     private void executeSubmit(String action, String username, String asset,
-                               String password, String recipient, String amount, String operationMode) {
+                               String password, String recipient, String amount,
+                               String operationMode, int sellerResPercentage) {
         OneXDeviceAuth deviceAuth = null;
         try {
             deviceAuth = new OneXDeviceAuth(getApplication(), username);
@@ -250,7 +861,8 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                     }
                     break;
                 case BalanceActionActivity.ACTION_SELL:
-                    response = requestSellerCampaignJoin(username, password, token, deviceAuth);
+                    response = requestSellerCampaignJoin(
+                            username, password, token, deviceAuth, sellerResPercentage);
                     break;
                 case BalanceActionActivity.ACTION_WITHDRAW:
                     response = requestWithdrawal(username, password, token, deviceAuth, amount);
@@ -259,6 +871,10 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                     throw new IllegalArgumentException("Unsupported financial action");
             }
             boolean success = isSuccessful(action, operationMode, response);
+            if (BalanceActionActivity.ACTION_SELL.equals(action) && success && response != null) {
+                int acceptedPercentage = response.optInt("seller_res", -1);
+                if (isAllowedSellerRes(acceptedPercentage)) rememberSellerResPercentage(acceptedPercentage);
+            }
             finish(new ResultState(action, false, success, false, response, false, operationMode));
         } catch (ApiClient.NetworkUnavailableException unavailable) {
             finish(new ResultState(action, false, false, true, error("network_unavailable"), false, operationMode));
@@ -371,8 +987,10 @@ public final class BalanceActionViewModel extends AndroidViewModel {
 
     /** Explicit user opt-in: the server applies eligibility and reserves seller-campaign assets. */
     private JSONObject requestSellerCampaignJoin(String username, String password, String token,
-                                                  OneXDeviceAuth deviceAuth) throws Exception {
-        JSONObject body = authenticatedBody(username, password, token);
+                                                  OneXDeviceAuth deviceAuth,
+                                                  int sellerResPercentage) throws Exception {
+        JSONObject body = authenticatedBody(username, password, token)
+                .put("seller_res", sellerResPercentage);
         return ApiClient.postProtectedWithTimeout(
                 "/app/join-system-sellers", body, deviceAuth, token, REQUEST_TIMEOUT_MS);
     }

@@ -1227,10 +1227,10 @@ public final class HomeActivity extends AppCompatActivity {
 
     private void bindBalanceActions() {
         int[] actionIds = {
-                R.id.btnRecharge,        // + : recharger
-                R.id.btnTransfer,        // − : transférer
-                R.id.btnSellDirect,      // activer la campagne vendeur
-                R.id.btnWithdrawToWallet // retirer vers le portefeuille
+                R.id.btnRecharge,        // Top up
+                R.id.btnTransfer,        // Transfer
+                R.id.btnSellDirect,      // Activate the seller campaign
+                R.id.btnWithdrawToWallet // Withdraw to the wallet
         };
         for (int id : actionIds) {
             findViewById(id).setOnClickListener(v -> onBalanceActionClicked(v.getId()));

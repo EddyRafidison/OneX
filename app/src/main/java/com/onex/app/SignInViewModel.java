@@ -175,7 +175,11 @@ public final class SignInViewModel extends AndroidViewModel {
             }
             deviceAuth.saveSessionToken(sessionToken);
             getApplication().getSharedPreferences(PREFS, Application.MODE_PRIVATE)
-                    .edit().putString(PREF_LAST_USERNAME, username).apply();
+                    .edit()
+                    .putString(PREF_LAST_USERNAME, username)
+                    .putBoolean("onex_disbursement_allowed",
+                            response.optBoolean("onex_disbursement_allowed", false))
+                    .apply();
 
             if (response.optBoolean("password_change_required", false)) {
                 password = "";

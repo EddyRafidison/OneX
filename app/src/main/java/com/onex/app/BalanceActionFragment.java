@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputFilter;
 import android.text.method.KeyListener;
 import android.text.Spanned;
@@ -13,6 +15,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RadioGroup;
+import android.widget.ImageButton;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
 
@@ -25,6 +28,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
@@ -48,6 +52,8 @@ public final class BalanceActionFragment extends Fragment {
     private View root;
     private TextView heading;
     private TextView rules;
+    private TextView depositAssetLabel;
+    private TextView transferModeLabel;
     private TextView errorText;
     private TextInputLayout recipientLayout;
     private View recipientRow;
@@ -71,6 +77,36 @@ public final class BalanceActionFragment extends Fragment {
     private TextView resultTitle;
     private TextView resultText;
     private TextView freeXtuBalanceText;
+    private View depositReserveCard;
+    private View depositAddressCard;
+    private View depositRulesCard;
+    private TextView depositReserveValue;
+    private TextView depositReserveStatus;
+    private TextView depositAddressStatus;
+    private TextView depositAddressValue;
+    private TextView depositAddressDetails;
+    private TextView depositRulesText;
+    private ImageButton depositCopyIcon;
+    private TextView disbursementStatusText;
+    private View sellerResCard;
+    private MaterialButtonToggleGroup sellerResFirstRow;
+    private MaterialButtonToggleGroup sellerResSecondRow;
+    private TextView sellerResPreview;
+    private TextView sellerMarketInfo;
+    private int selectedSellerRes = 50;
+    private boolean updatingSellerResButtons;
+    private boolean sellerResSelectionTouched;
+    private BalanceActionViewModel.SellerCampaignPreferenceState sellerPreferenceState;
+    private final Handler depositRefreshHandler = new Handler(Looper.getMainLooper());
+    private final Runnable depositRefreshRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isAdded() || !isResumed() || !BalanceActionActivity.ACTION_DEPOSIT.equals(action)
+                    || viewModel == null) return;
+            viewModel.refreshDepositOverview(false);
+            depositRefreshHandler.postDelayed(this, 60_000L);
+        }
+    };
     private KeyListener recipientEditableKeyListener;
     private String p2pRecipientDraft = "";
     private boolean recipientLockedForSystemMode;
@@ -131,11 +167,22 @@ public final class BalanceActionFragment extends Fragment {
                 });
         viewModel.getResult().observe(getViewLifecycleOwner(), this::renderResult);
         viewModel.getFreeBalanceResult().observe(getViewLifecycleOwner(), this::renderFreeBalance);
+        viewModel.getDepositOverviewResult().observe(getViewLifecycleOwner(), this::renderDepositOverview);
+        viewModel.getDisbursementStatusResult().observe(
+                getViewLifecycleOwner(), this::renderDisbursementStatus);
+        viewModel.getSellerCampaignPreferenceResult().observe(
+                getViewLifecycleOwner(), this::renderSellerCampaignPreference);
+        if (BalanceActionActivity.ACTION_SELL.equals(action)) {
+            selectSellerRes(viewModel.getCachedSellerResPercentage());
+            viewModel.refreshSellerCampaignPreference();
+        }
     }
 
     private void bindViews(View view) {
         heading = view.findViewById(R.id.tvBalanceActionHeading);
         rules = view.findViewById(R.id.tvBalanceActionRules);
+        depositAssetLabel = view.findViewById(R.id.tvDepositAssetLabel);
+        transferModeLabel = view.findViewById(R.id.tvBalanceActionTransferModeLabel);
         errorText = view.findViewById(R.id.tvBalanceActionError);
         recipientLayout = view.findViewById(R.id.tilBalanceActionRecipient);
         recipientRow = view.findViewById(R.id.layoutBalanceActionRecipientRow);
@@ -147,6 +194,22 @@ public final class BalanceActionFragment extends Fragment {
         recipientEditableKeyListener = recipientInput.getKeyListener();
         amountInput = view.findViewById(R.id.etBalanceActionAmount);
         freeXtuBalanceText = view.findViewById(R.id.tvBalanceActionFreeXtuBalance);
+        depositReserveCard = view.findViewById(R.id.cardDepositReserve);
+        depositAddressCard = view.findViewById(R.id.cardDepositAddress);
+        depositRulesCard = view.findViewById(R.id.cardDepositRules);
+        depositReserveValue = view.findViewById(R.id.tvDepositReserveValue);
+        depositReserveStatus = view.findViewById(R.id.tvDepositReserveStatus);
+        depositAddressStatus = view.findViewById(R.id.tvDepositAddressStatus);
+        depositAddressValue = view.findViewById(R.id.tvDepositAddressValue);
+        depositAddressDetails = view.findViewById(R.id.tvDepositAddressDetails);
+        depositRulesText = view.findViewById(R.id.tvDepositRulesText);
+        depositCopyIcon = view.findViewById(R.id.btnDepositCopyIcon);
+        disbursementStatusText = view.findViewById(R.id.tvBalanceActionDisbursementStatus);
+        sellerResCard = view.findViewById(R.id.cardSellerResSelection);
+        sellerResFirstRow = view.findViewById(R.id.groupSellerResFirstRow);
+        sellerResSecondRow = view.findViewById(R.id.groupSellerResSecondRow);
+        sellerResPreview = view.findViewById(R.id.tvSellerResPreview);
+        sellerMarketInfo = view.findViewById(R.id.tvSellerMarketInfo);
         passwordInput = view.findViewById(R.id.etBalanceActionPassword);
         depositAssetGroup = view.findViewById(R.id.groupDepositAsset);
         transferModeGroup = view.findViewById(R.id.groupBalanceActionTransferMode);
@@ -167,7 +230,18 @@ public final class BalanceActionFragment extends Fragment {
         submitButton.setOnClickListener(v -> onSubmitClicked());
         statusButton.setOnClickListener(v -> onStatusClicked());
         copyAddressButton.setOnClickListener(v -> copyDepositAddress());
+        depositCopyIcon.setOnClickListener(v -> copyDepositAddress());
+        depositAssetGroup.setOnCheckedChangeListener((group, checkedId) -> {
+            BalanceActionViewModel.DepositOverviewState state = viewModel == null
+                    ? null : viewModel.getDepositOverviewResult().getValue();
+            renderDepositRules(state);
+            renderDepositOverview(state);
+        });
         transferModeGroup.setOnCheckedChangeListener((group, checkedId) -> updateTransferModeUi());
+        sellerResFirstRow.addOnButtonCheckedListener((group, checkedId, isChecked) ->
+                onSellerResButtonChecked(group, checkedId, isChecked));
+        sellerResSecondRow.addOnButtonCheckedListener((group, checkedId, isChecked) ->
+                onSellerResButtonChecked(group, checkedId, isChecked));
     }
 
     private void configureAction() {
@@ -178,14 +252,32 @@ public final class BalanceActionFragment extends Fragment {
             case BalanceActionActivity.ACTION_DEPOSIT:
                 titleRes = R.string.balance_action_title_deposit;
                 rulesRes = R.string.balance_action_rules_deposit;
-                submitRes = R.string.balance_action_get_instructions;
+                submitRes = R.string.balance_action_refresh_deposit_overview;
+                depositAssetLabel.setVisibility(View.VISIBLE);
                 depositAssetGroup.setVisibility(View.VISIBLE);
+                depositReserveCard.setVisibility(View.VISIBLE);
+                depositAddressCard.setVisibility(View.VISIBLE);
+                depositRulesCard.setVisibility(View.VISIBLE);
+                viewRulesCardVisibility(false);
+                passwordLayout.setVisibility(View.GONE);
+                resultCard.setVisibility(View.GONE);
+                copyAddressButton.setVisibility(View.GONE);
+                statusButton.setVisibility(View.GONE);
                 heading.setText(R.string.balance_action_heading_deposit);
+                depositReserveValue.setText(R.string.balance_action_deposit_reserve_loading);
+                depositReserveStatus.setText(R.string.balance_action_deposit_reserve_note);
+                depositAddressStatus.setText(R.string.balance_action_deposit_address_loading);
+                depositAddressStatus.setBackgroundResource(R.drawable.bg_disbursement_unavailable);
+                depositAddressValue.setVisibility(View.GONE);
+                depositCopyIcon.setVisibility(View.GONE);
+                renderDepositRules(null);
+                renderDepositOverview(viewModel.getDepositOverviewResult().getValue());
                 break;
             case BalanceActionActivity.ACTION_TRANSFER:
                 titleRes = R.string.balance_action_title_transfer;
                 rulesRes = R.string.balance_action_rules_transfer;
                 submitRes = R.string.balance_action_submit_transfer;
+                transferModeLabel.setVisibility(View.VISIBLE);
                 transferModeGroup.setVisibility(View.VISIBLE);
                 transferModeGroup.check(R.id.rbBalanceActionTransferP2p);
                 amountRow.setVisibility(View.VISIBLE);
@@ -197,6 +289,10 @@ public final class BalanceActionFragment extends Fragment {
                 rulesRes = R.string.balance_action_rules_sell;
                 submitRes = R.string.balance_action_submit_sale;
                 heading.setText(R.string.balance_action_heading_sell);
+                sellerResCard.setVisibility(View.VISIBLE);
+                if (sellerMarketInfo != null) {
+                    sellerMarketInfo.setText(R.string.balance_action_seller_market_intro);
+                }
                 break;
             case BalanceActionActivity.ACTION_WITHDRAW:
                 titleRes = R.string.balance_action_title_withdraw;
@@ -211,10 +307,161 @@ public final class BalanceActionFragment extends Fragment {
                 requireActivity().finish();
                 return;
         }
+        if (!BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
+            depositAssetLabel.setVisibility(View.GONE);
+            depositAssetGroup.setVisibility(View.GONE);
+            depositReserveCard.setVisibility(View.GONE);
+            depositAddressCard.setVisibility(View.GONE);
+            depositRulesCard.setVisibility(View.GONE);
+            viewRulesCardVisibility(true);
+            passwordLayout.setVisibility(View.VISIBLE);
+        }
+        if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
+            transferModeLabel.setVisibility(View.VISIBLE);
+            transferModeGroup.setVisibility(View.VISIBLE);
+            disbursementStatusText.setVisibility(View.VISIBLE);
+            renderDisbursementStatus(new BalanceActionViewModel.DisbursementStatusState(
+                    true, viewModel.getCachedDisbursementAvailability(), false));
+        } else {
+            transferModeLabel.setVisibility(View.GONE);
+            transferModeGroup.setVisibility(View.GONE);
+            disbursementStatusText.setVisibility(View.GONE);
+        }
         rules.setText(rulesRes);
         submitButton.setText(submitRes);
         requireActivity().setTitle(titleRes);
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) updateTransferModeUi();
+    }
+
+    private void viewRulesCardVisibility(boolean visible) {
+        View card = root == null ? null : root.findViewById(R.id.cardBalanceActionRules);
+        if (card != null) card.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    private void onSellerResButtonChecked(MaterialButtonToggleGroup source, int checkedId,
+                                          boolean isChecked) {
+        if (updatingSellerResButtons) return;
+        if (!isChecked) {
+            // Recheck only if both rows remain empty after the toggle-group finishes its update.
+            source.post(() -> {
+                if (!isAdded() || getView() == null || sellerResFirstRow == null
+                        || sellerResSecondRow == null || updatingSellerResButtons) return;
+                if (sellerResFirstRow.getCheckedButtonId() == View.NO_ID
+                        && sellerResSecondRow.getCheckedButtonId() == View.NO_ID) {
+                    selectSellerRes(selectedSellerRes);
+                }
+            });
+            return;
+        }
+        updatingSellerResButtons = true;
+        MaterialButtonToggleGroup other = source == sellerResFirstRow
+                ? sellerResSecondRow : sellerResFirstRow;
+        other.clearChecked();
+        updatingSellerResButtons = false;
+        int percentage = sellerResForButtonId(checkedId);
+        if (!BalanceActionViewModel.isAllowedSellerRes(percentage)) return;
+        selectedSellerRes = percentage;
+        sellerResSelectionTouched = true;
+        updateSellerResPreview();
+    }
+
+    private int sellerResForButtonId(int buttonId) {
+        if (buttonId == R.id.btnSellerRes50) return 50;
+        if (buttonId == R.id.btnSellerRes60) return 60;
+        if (buttonId == R.id.btnSellerRes70) return 70;
+        if (buttonId == R.id.btnSellerRes80) return 80;
+        if (buttonId == R.id.btnSellerRes90) return 90;
+        if (buttonId == R.id.btnSellerRes100) return 100;
+        return -1;
+    }
+
+    private int sellerResButtonId(int percentage) {
+        switch (percentage) {
+            case 50: return R.id.btnSellerRes50;
+            case 60: return R.id.btnSellerRes60;
+            case 70: return R.id.btnSellerRes70;
+            case 80: return R.id.btnSellerRes80;
+            case 90: return R.id.btnSellerRes90;
+            case 100: return R.id.btnSellerRes100;
+            default: return R.id.btnSellerRes50;
+        }
+    }
+
+    private void selectSellerRes(int percentage) {
+        if (!BalanceActionViewModel.isAllowedSellerRes(percentage)) percentage = 50;
+        selectedSellerRes = percentage;
+        updatingSellerResButtons = true;
+        sellerResFirstRow.clearChecked();
+        sellerResSecondRow.clearChecked();
+        int buttonId = sellerResButtonId(percentage);
+        if (percentage <= 70) sellerResFirstRow.check(buttonId);
+        else sellerResSecondRow.check(buttonId);
+        updatingSellerResButtons = false;
+        updateSellerResPreview();
+    }
+
+    private void renderSellerCampaignPreference(
+            BalanceActionViewModel.SellerCampaignPreferenceState state) {
+        if (!isAdded() || state == null
+                || !BalanceActionActivity.ACTION_SELL.equals(action)) return;
+        sellerPreferenceState = state;
+        if (!sellerResSelectionTouched && state.serverConfirmed) {
+            selectSellerRes(state.selectedPercentage);
+        } else {
+            updateSellerResPreview();
+        }
+        setSellerResButtonsEnabled(!state.loading && !state.campaignActive
+                && !(state.sellerMarketStatusKnown && state.sellerMarketSuspended));
+    }
+
+    private void updateSellerResPreview() {
+        if (sellerResPreview == null || !isAdded()) return;
+        if (sellerPreferenceState != null && sellerPreferenceState.campaignActive) {
+            sellerResPreview.setText(R.string.balance_action_seller_campaign_selection_locked);
+            return;
+        }
+        if (sellerPreferenceState != null && sellerPreferenceState.sellerMarketSuspended
+                && sellerPreferenceState.getSellerMarketRemainingMsNow() > 0L) {
+            sellerResPreview.setText(R.string.balance_action_seller_market_temporarily_suspended);
+            return;
+        }
+        BalanceActionViewModel.SellerReservePreview preview = sellerPreferenceState == null
+                ? null : sellerPreferenceState.previews.get(selectedSellerRes);
+        if (preview != null && !preview.reservedInitialAsset.isEmpty()
+                && !preview.reservedValueXtu.isEmpty()) {
+            sellerResPreview.setText(getString(R.string.balance_action_seller_preview_format,
+                    selectedSellerRes,
+                    formatXtuAmount(preview.reservedInitialAsset),
+                    formatXtuAmount(preview.reservedValueXtu)));
+        } else if (sellerPreferenceState != null && sellerPreferenceState.loading) {
+            sellerResPreview.setText(R.string.balance_action_seller_preview_loading);
+        } else if (sellerPreferenceState != null && sellerPreferenceState.networkUnavailable) {
+            sellerResPreview.setText(R.string.balance_action_seller_preview_offline);
+        } else {
+            sellerResPreview.setText(R.string.balance_action_seller_preview_unavailable);
+        }
+    }
+
+    private void setSellerResButtonsEnabled(boolean enabled) {
+        if (sellerResFirstRow == null || sellerResSecondRow == null) return;
+        sellerResFirstRow.setEnabled(enabled);
+        sellerResSecondRow.setEnabled(enabled);
+        for (int index = 0; index < sellerResFirstRow.getChildCount(); index++) {
+            sellerResFirstRow.getChildAt(index).setEnabled(enabled);
+        }
+        for (int index = 0; index < sellerResSecondRow.getChildCount(); index++) {
+            sellerResSecondRow.getChildAt(index).setEnabled(enabled);
+        }
+    }
+
+    private String getSellerResConfirmationText(int percentage) {
+        BalanceActionViewModel.SellerReservePreview preview = sellerPreferenceState == null
+                ? null : sellerPreferenceState.previews.get(percentage);
+        if (preview == null || preview.reservedValueXtu.isEmpty()) {
+            return getString(R.string.balance_action_confirm_seller_campaign_no_preview, percentage);
+        }
+        return getString(R.string.balance_action_confirm_seller_campaign, percentage,
+                formatXtuAmount(preview.reservedValueXtu));
     }
 
     private String getSelectedTransferMode() {
@@ -392,6 +639,168 @@ public final class BalanceActionFragment extends Fragment {
         recipientInput.setSelection(recipientInput.length());
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (viewModel == null) return;
+        if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
+            viewModel.refreshDepositOverview(true);
+            depositRefreshHandler.removeCallbacks(depositRefreshRunnable);
+            depositRefreshHandler.postDelayed(depositRefreshRunnable, 60_000L);
+        } else if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
+            viewModel.refreshDisbursementAvailability();
+        }
+    }
+
+    @Override
+    public void onPause() {
+        depositRefreshHandler.removeCallbacks(depositRefreshRunnable);
+        super.onPause();
+    }
+
+    private void renderDepositOverview(BalanceActionViewModel.DepositOverviewState state) {
+        if (!isAdded() || state == null || !BalanceActionActivity.ACTION_DEPOSIT.equals(action)
+                || depositReserveValue == null) return;
+
+        String reserve = state.availableReserveXtu;
+        if (reserve.matches("\\d{1,30}(?:\\.\\d{1,18})?")) {
+            depositReserveValue.setText(getString(R.string.balance_action_deposit_reserve_value,
+                    formatXtuAmount(reserve)));
+            String note = getString(R.string.balance_action_deposit_reserve_note);
+            if (state.lastUpdatedAtMs > 0L) {
+                java.text.DateFormat timeFormat = android.text.format.DateFormat.getTimeFormat(requireContext());
+                note += "\n" + getString(R.string.balance_action_deposit_reserve_last_sync,
+                        timeFormat.format(new java.util.Date(state.lastUpdatedAtMs)));
+            }
+            depositReserveStatus.setText(note);
+        } else if (state.loading) {
+            depositReserveValue.setText(R.string.balance_action_deposit_reserve_loading);
+            depositReserveStatus.setText(R.string.balance_action_deposit_reserve_note);
+        } else {
+            depositReserveValue.setText(R.string.balance_action_deposit_reserve_unavailable);
+            depositReserveStatus.setText(R.string.balance_action_deposit_reserve_note);
+        }
+
+        if (state.loading && !state.snapshotAvailable) {
+            depositAddressStatus.setText(R.string.balance_action_deposit_address_loading);
+            depositAddressStatus.setBackgroundResource(R.drawable.bg_disbursement_unavailable);
+            depositAddressValue.setVisibility(View.GONE);
+            depositCopyIcon.setVisibility(View.GONE);
+            depositAddressDetails.setText("");
+            latestCopyAddress = "";
+            renderDepositRules(null);
+            return;
+        }
+        if (!state.snapshotAvailable) {
+            int message = state.networkUnavailable
+                    ? R.string.balance_action_deposit_address_offline
+                    : R.string.balance_action_deposit_address_unavailable;
+            depositAddressStatus.setText(message);
+            depositAddressStatus.setBackgroundResource(R.drawable.bg_disbursement_unavailable);
+            depositAddressValue.setVisibility(View.GONE);
+            depositCopyIcon.setVisibility(View.GONE);
+            depositAddressDetails.setText(R.string.balance_action_deposit_address_missing);
+            latestCopyAddress = "";
+            renderDepositRules(null);
+            return;
+        }
+
+        if (state.networkUnavailable) {
+            depositAddressStatus.setText(R.string.balance_action_deposit_address_offline);
+            depositAddressStatus.setBackgroundResource(R.drawable.bg_disbursement_unavailable);
+            depositAddressValue.setVisibility(View.GONE);
+            depositCopyIcon.setVisibility(View.GONE);
+            depositAddressDetails.setText(R.string.balance_action_deposit_address_missing);
+            latestCopyAddress = "";
+            renderDepositRules(state);
+            return;
+        }
+
+        boolean xtu = depositAssetGroup.getCheckedRadioButtonId() == R.id.rbDepositXtu;
+        boolean allowed = xtu ? state.xtuAllowed : state.bscUsdAllowed;
+        String address = xtu ? state.xtuAddress : state.bscUsdAddress;
+        String network = xtu ? state.xtuNetwork : state.depositNetwork;
+        String token = xtu ? "XTU" : (state.depositToken.isEmpty() ? "Binance-Peg BSC-USD" : state.depositToken);
+        String contract = xtu ? state.xtuTokenContract : state.depositTokenContract;
+        String chainId = xtu ? "56" : (state.depositChainId.isEmpty() ? "56" : state.depositChainId);
+
+        if (allowed && isValidDepositAddress(address)) {
+            depositAddressStatus.setText(R.string.balance_action_deposit_address_available);
+            depositAddressStatus.setBackgroundResource(R.drawable.bg_disbursement_enabled);
+            depositAddressValue.setText(address);
+            depositAddressValue.setVisibility(View.VISIBLE);
+            depositCopyIcon.setVisibility(View.VISIBLE);
+            latestCopyAddress = address;
+        } else {
+            depositAddressStatus.setText(state.networkUnavailable
+                    ? R.string.balance_action_deposit_address_offline
+                    : R.string.balance_action_deposit_address_unavailable);
+            depositAddressStatus.setBackgroundResource(R.drawable.bg_disbursement_unavailable);
+            depositAddressValue.setVisibility(View.GONE);
+            depositCopyIcon.setVisibility(View.GONE);
+            latestCopyAddress = "";
+        }
+
+        StringBuilder details = new StringBuilder();
+        details.append(getString(R.string.balance_action_deposit_network_format, network, chainId));
+        details.append("\n").append(getString(R.string.balance_action_asset)).append(": ").append(token);
+        if (!contract.isEmpty()) {
+            details.append("\n").append(getString(R.string.balance_action_deposit_contract_format, contract));
+        }
+        if (xtu && !state.xtuSenderWallet.isEmpty()) {
+            details.append("\n").append(getString(R.string.balance_action_deposit_sender_wallet_format,
+                    state.xtuSenderWallet));
+        }
+        if (!allowed) {
+            String reason = xtu ? state.xtuUnavailableReason : state.depositUnavailableReason;
+            details.append("\n").append(reason != null && reason.toLowerCase(Locale.ROOT).contains("scanner")
+                    ? getString(R.string.balance_action_deposit_unavailable_reason_scanner)
+                    : getString(R.string.balance_action_deposit_address_missing));
+        }
+        depositAddressDetails.setText(details.toString());
+        renderDepositRules(state);
+    }
+
+    private void renderDepositRules(@Nullable BalanceActionViewModel.DepositOverviewState state) {
+        boolean xtu = depositAssetGroup.getCheckedRadioButtonId() == R.id.rbDepositXtu;
+        if (state == null || !state.snapshotAvailable) {
+            depositRulesText.setText(R.string.balance_action_deposit_rules_unavailable);
+            return;
+        }
+        if (xtu) {
+            String depositMinimum = state.xtuDepositMinimum.isEmpty() ? "20" : state.xtuDepositMinimum;
+            String depositMaximum = state.xtuDepositMaximum.isEmpty() ? "100" : state.xtuDepositMaximum;
+            String qualificationMinimum = state.xtuFreeMinimumNet.isEmpty() ? "1" : state.xtuFreeMinimumNet;
+            depositRulesText.setText(getString(R.string.balance_action_deposit_rules_xtu,
+                    formatXtuAmount(depositMinimum), formatXtuAmount(depositMaximum),
+                    formatXtuAmount(qualificationMinimum)));
+        } else {
+            String minimum = state.depositMinimum.isEmpty() ? "20" : state.depositMinimum;
+            String maximum = state.depositMaximum.isEmpty() ? "100" : state.depositMaximum;
+            depositRulesText.setText(getString(R.string.balance_action_deposit_rules_bsc_usd,
+                    formatXtuAmount(minimum), formatXtuAmount(maximum)));
+        }
+    }
+
+    private boolean isValidDepositAddress(String address) {
+        return address != null && address.matches("(?i)^0x[0-9a-f]{40}$");
+    }
+
+    private void renderDisbursementStatus(BalanceActionViewModel.DisbursementStatusState state) {
+        if (!isAdded() || state == null || disbursementStatusText == null
+                || !BalanceActionActivity.ACTION_TRANSFER.equals(action)) return;
+        if (state.loading) {
+            disbursementStatusText.setText(R.string.balance_action_disbursement_status_checking);
+            disbursementStatusText.setBackgroundResource(R.drawable.bg_disbursement_unavailable);
+        } else if (state.available) {
+            disbursementStatusText.setText(R.string.balance_action_disbursement_status_enabled);
+            disbursementStatusText.setBackgroundResource(R.drawable.bg_disbursement_enabled);
+        } else {
+            disbursementStatusText.setText(R.string.balance_action_disbursement_status_unavailable);
+            disbursementStatusText.setBackgroundResource(R.drawable.bg_disbursement_unavailable);
+        }
+    }
+
     private boolean renderCachedFreeXtuBalance() {
         if (freeXtuBalanceText == null || viewModel == null || !isAdded()) return false;
         String cached = viewModel.getLatestFreeXtuBalance();
@@ -456,6 +865,19 @@ public final class BalanceActionFragment extends Fragment {
     private void onSubmitClicked() {
         if (viewModel == null || viewModel.isRunning()) return;
         clearFieldErrors();
+        if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
+            viewModel.refreshDepositOverview(true);
+            Snackbar.make(root, R.string.balance_action_deposit_refresh_requested,
+                    Snackbar.LENGTH_SHORT).show();
+            return;
+        }
+        if (BalanceActionActivity.ACTION_SELL.equals(action) && sellerPreferenceState != null
+                && sellerPreferenceState.sellerMarketStatusKnown
+                && sellerPreferenceState.sellerMarketSuspended) {
+            restoreSellerSelection(sellerPreferenceState.selectedPercentage);
+            showSellerMarketSuspensionDialog(sellerPreferenceState.getSellerMarketRemainingMsNow());
+            return;
+        }
         String password = valueOf(passwordInput);
         if (password.length() < 8 || password.length() > 16) {
             passwordLayout.setError(getString(R.string.balance_action_password_length));
@@ -505,11 +927,6 @@ public final class BalanceActionFragment extends Fragment {
                 && depositAssetGroup.getCheckedRadioButtonId() == R.id.rbDepositXtu) {
             asset = "XTU";
         }
-        if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
-            startValidatedRequest(asset, password, recipient, amount, operationMode);
-            return;
-        }
-
         int confirmationMessage;
         String confirmationText;
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
@@ -522,7 +939,7 @@ public final class BalanceActionFragment extends Fragment {
             }
         } else if (BalanceActionActivity.ACTION_SELL.equals(action)) {
             confirmationMessage = R.string.balance_action_confirm_seller_campaign;
-            confirmationText = getString(confirmationMessage);
+            confirmationText = getSellerResConfirmationText(selectedSellerRes);
         } else {
             confirmationMessage = R.string.balance_action_confirm_withdrawal;
             confirmationText = getString(confirmationMessage, amount);
@@ -532,18 +949,20 @@ public final class BalanceActionFragment extends Fragment {
         final String requestRecipient = recipient;
         final String requestAmount = amount;
         final String requestMode = operationMode;
+        final int requestSellerRes = selectedSellerRes;
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.balance_action_confirm_title)
                 .setMessage(confirmationText)
                 .setNegativeButton(R.string.cancel, (dialog, which) -> dialog.dismiss())
                 .setPositiveButton(R.string.balance_action_confirm_button,
                         (dialog, which) -> startValidatedRequest(
-                                requestAsset, requestPassword, requestRecipient, requestAmount, requestMode))
+                                requestAsset, requestPassword, requestRecipient, requestAmount,
+                                requestMode, requestSellerRes))
                 .show();
     }
 
     private void startValidatedRequest(String asset, String password, String recipient,
-                                       String amount, String operationMode) {
+                                       String amount, String operationMode, int sellerResPercentage) {
         if (viewModel == null || viewModel.isRunning()) return;
         resultCard.setVisibility(View.GONE);
         latestRequestId = "";
@@ -551,7 +970,47 @@ public final class BalanceActionFragment extends Fragment {
         latestOperationMode = operationMode;
         copyAddressButton.setVisibility(View.GONE);
         statusButton.setVisibility(View.GONE);
-        viewModel.submit(action, asset, password, recipient, amount, operationMode);
+        viewModel.submit(action, asset, password, recipient, amount,
+                operationMode, sellerResPercentage);
+    }
+
+    private void showSellerMarketSuspensionDialog(long remainingMs) {
+        if (!isAdded()) return;
+        if (remainingMs <= 0L) {
+            if (viewModel != null) viewModel.refreshSellerCampaignPreference();
+            Snackbar.make(root, R.string.balance_action_seller_market_checking,
+                    Snackbar.LENGTH_SHORT).show();
+            return;
+        }
+        long totalMinutes = (remainingMs + 59_999L) / 60_000L;
+        long hours = totalMinutes / 60L;
+        long minutes = totalMinutes % 60L;
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.balance_action_seller_market_suspended_title)
+                .setMessage(getString(R.string.balance_action_seller_market_suspended_message,
+                        hours, minutes))
+                .setPositiveButton(R.string.close, (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+
+    private long getSellerMarketRemainingMs(JSONObject response) {
+        if (response == null) return 0L;
+        long remaining = response.optLong("seller_market_remaining_ms", 0L);
+        if (remaining > 0L) return remaining;
+        long deadline = response.optLong("seller_market_suspended_until_ms", 0L);
+        long serverTime = response.optLong("server_time_ms", 0L);
+        if (deadline > 0L && serverTime > 0L) return Math.max(0L, deadline - serverTime);
+        return 0L;
+    }
+
+    private void restoreSellerSelection(int serverPercentage) {
+        if (!BalanceActionViewModel.isAllowedSellerRes(serverPercentage)) {
+            serverPercentage = sellerPreferenceState != null
+                    ? sellerPreferenceState.selectedPercentage
+                    : (viewModel == null ? 50 : viewModel.getCachedSellerResPercentage());
+        }
+        sellerResSelectionTouched = false;
+        selectSellerRes(serverPercentage);
     }
 
     @Nullable
@@ -592,6 +1051,15 @@ public final class BalanceActionFragment extends Fragment {
     private void renderResult(BalanceActionViewModel.ResultState state) {
         if (!isAdded() || state == null || !action.equals(state.action)) return;
         submitButton.setEnabled(!state.loading);
+        boolean sellerCampaignLocked = BalanceActionActivity.ACTION_SELL.equals(action)
+                && (state.success || (state.response != null
+                && "seller_status_active".equals(state.response.optString("reason", "")))
+                || (sellerPreferenceState != null && sellerPreferenceState.campaignActive));
+        setSellerResButtonsEnabled(!state.loading && !sellerCampaignLocked);
+        if (BalanceActionActivity.ACTION_SELL.equals(action) && sellerCampaignLocked
+                && sellerResPreview != null) {
+            sellerResPreview.setText(R.string.balance_action_seller_campaign_selection_locked);
+        }
         statusButton.setEnabled(!state.loading);
         amountInput.setEnabled(!state.loading);
         passwordInput.setEnabled(!state.loading);
@@ -610,11 +1078,18 @@ public final class BalanceActionFragment extends Fragment {
         if (passwordInput != null) passwordInput.setText(null);
 
         if (!state.success && state.networkUnavailable) {
+            if (BalanceActionActivity.ACTION_SELL.equals(action)) {
+                restoreSellerSelection(-1);
+                if (viewModel != null) viewModel.refreshSellerCampaignPreference();
+            }
             if (requireActivity() instanceof BalanceActionActivity) {
                 ((BalanceActionActivity) requireActivity()).refreshNetworkWarning();
             }
             showError(R.string.balance_action_network_unavailable);
             return;
+        }
+        if (BalanceActionActivity.ACTION_SELL.equals(action) && !state.success && state.response != null) {
+            restoreSellerSelection(state.response.optInt("seller_res", -1));
         }
         if (state.statusLookup) {
             if (state.response != null) {
@@ -743,6 +1218,8 @@ public final class BalanceActionFragment extends Fragment {
         resultTitle.setText(R.string.balance_action_seller_campaign_activated_title);
         StringBuilder details = new StringBuilder();
         appendLine(details, getString(R.string.balance_action_campaign_id), response.optString("campaign_id", ""));
+        appendLine(details, getString(R.string.balance_action_seller_res_selected),
+                response.optString("seller_res", String.valueOf(selectedSellerRes)) + "%");
         appendLine(details, getString(R.string.balance_action_campaign_principal), response.optString("run_balance", ""));
         appendLine(details, getString(R.string.balance_action_campaign_reserved), response.optString("reserved_units", ""));
         appendLine(details, getString(R.string.balance_action_campaign_locked_root), response.optString("reserved_initial_asset", ""));
@@ -850,6 +1327,16 @@ public final class BalanceActionFragment extends Fragment {
         }
         String reason = response.optString("reason", "").trim().toLowerCase(Locale.ROOT);
         switch (reason) {
+            case "seller_market_suspended":
+                restoreSellerSelection(response.optInt("seller_res", -1));
+                showSellerMarketSuspensionDialog(getSellerMarketRemainingMs(response));
+                if (viewModel != null) viewModel.refreshSellerCampaignPreference();
+                return;
+            case "seller_campaign_unresolved":
+                restoreSellerSelection(response.optInt("seller_res", -1));
+                showError(R.string.balance_action_seller_campaign_already_active);
+                if (viewModel != null) viewModel.refreshSellerCampaignPreference();
+                return;
             case "global_disbursement_in_progress":
                 showError(R.string.balance_action_seller_global_campaign_active);
                 return;
@@ -868,6 +1355,9 @@ public final class BalanceActionFragment extends Fragment {
                 return;
             case "campaign_already_used_for_price_cycle":
                 showError(R.string.balance_action_seller_campaign_cycle_used);
+                return;
+            case "invalid_seller_res":
+                showError(R.string.balance_action_seller_res_invalid);
                 return;
             case "payout_wallet_required":
                 showError(R.string.balance_action_payout_wallet_missing);
@@ -1027,8 +1517,14 @@ public final class BalanceActionFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        depositRefreshHandler.removeCallbacks(depositRefreshRunnable);
+        latestCopyAddress = "";
         if (passwordInput != null) passwordInput.setText(null);
         root = null;
+        sellerResCard = null;
+        sellerResFirstRow = null;
+        sellerResSecondRow = null;
+        sellerResPreview = null;
         super.onDestroyView();
     }
 
