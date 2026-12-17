@@ -1,0 +1,218 @@
+{
+  "en": {
+    "sections": [
+      {
+        "title": "Account and security",
+        "items": [
+          {
+            "question": "Which identity document should I submit?",
+            "answer": "During registration, you must provide your nationality and country of residence. When both countries are the same, a national identity card issued by that country is required. When your country of residence differs from your nationality, a valid passport is required. Submit clear images of the document requested by the app and make sure the information is accurate."
+          },
+          {
+            "question": "Why does OneX ask for a BNB Smart Chain wallet address?",
+            "answer": "Your registered public wallet address is used to identify supported incoming transfers and, where applicable, to receive payments owed to your account. Use an address you are authorized to use and from which you can send transfers directly. OneX validates the address format but does not cryptographically prove that you own or control it. Never share a wallet private key or recovery phrase."
+          },
+          {
+            "question": "Can I use OneX on several Android devices at the same time?",
+            "answer": "OneX supports one authorized Android device per account. Authorizing a new device replaces the previously registered device and revokes its active session. Keep your password and account recovery seed private."
+          },
+          {
+            "question": "Does the FAQ need an Internet connection?",
+            "answer": "No. The FAQ is included in the Android application as a local English/French asset. It opens without contacting the server and uses the language currently configured for the app. Account balances, transaction statuses and service availability still require a successful server refresh."
+          }
+        ]
+      },
+      {
+        "title": "Balances, deposits and transfers",
+        "items": [
+          {
+            "question": "What is the difference between Root, XTU and XTU-Free?",
+            "answer": "Root is the app's display label for your internal initial-asset principal. It is not a blockchain token. XTU is the public transfer and valuation unit used by OneX. XTU-Free is a separate balance that can be credited only after OneX verifies and qualifies eligible returns of XTU previously externalized from the platform. These balances have different rules and are not interchangeable."
+          },
+          {
+            "question": "Which BSC-USD token and network should I use for a deposit?",
+            "answer": "Use only the Binance-Peg BSC-USD (BEP-20) token on BNB Smart Chain Mainnet (Chain ID 56), using the contract and destination displayed by OneX. It is not USDt directly issued by Tether. Sending another token, using another network or sending to an address that is not currently displayed by the app may prevent automatic credit."
+          },
+          {
+            "question": "Why should I send a deposit directly from my registered wallet?",
+            "answer": "Incoming transfers are matched using the blockchain sender address. Send directly from the BNB Smart Chain wallet registered to your OneX account. Transfers sent through an exchange omnibus wallet, pooled wallet or relayer may arrive from a different address and may not be matched automatically."
+          },
+          {
+            "question": "Why is my deposit not available immediately?",
+            "answer": "A deposit must be detected, checked against the supported token and network, reach the required blockchain finality and then be posted by the server. Until the server confirms the credit, the amount remains pending and cannot be spent. Network congestion, RPC availability and reconciliation checks can affect processing time."
+          },
+          {
+            "question": "How can XTU returned from my personal wallet become XTU-Free?",
+            "answer": "A return is eligible only when it comes from your registered wallet and OneX can match the finalized transfer to XTU previously externalized from your account. An arbitrary XTU transfer or simply holding XTU in a personal wallet does not create XTU-Free. The server must complete the qualification and post the credit before the amount is available."
+          },
+          {
+            "question": "Can I use XTU-Free for P2P transfers or seller campaigns?",
+            "answer": "No. XTU-Free is separate from Root and ordinary XTU accounting. Under the current rules it can be used only for eligible individual or global disbursement requests. It cannot fund P2P transfers, individual remuneration/accumulation or seller-campaign activation."
+          },
+          {
+            "question": "Can a completed P2P transfer be reversed?",
+            "answer": "A completed internal transfer may not be reversible. Check the recipient's username and the amount carefully before confirming. Consult your transaction history if you need to review a completed operation."
+          }
+        ]
+      },
+      {
+        "title": "Seller Market",
+        "items": [
+          {
+            "question": "When can I join the Seller Market?",
+            "answer": "Admission is subject to individual eligibility. Under the current rules, you must first reach the required individual-price threshold and have a current individual valuation of at least 20 XTU. The server performs the final eligibility and availability checks when you submit the request."
+          },
+          {
+            "question": "What does the reservation percentage mean?",
+            "answer": "Before activation, you select one of the available percentages: 50%, 60%, 70%, 80%, 90% or 100%. The selected portion of your initial-asset principal is reserved for the campaign and is temporarily unavailable for ordinary transfers. The selection does not change your individual remuneration or price progression."
+          },
+          {
+            "question": "What happens when a seller campaign reaches seven days?",
+            "answer": "When a participating campaign reaches its scheduled seven-day end, OneX closes all seller campaigns that are still active, including campaigns that started later. The system then pauses new Seller Market admissions globally for five consecutive days."
+          },
+          {
+            "question": "Will my unused seller reserve be returned during the global pause?",
+            "answer": "Yes. At global closure, the unused reserve remainder is unlocked and becomes available again in your main account balance. The principal was already included in that balance, so this is the release of an existing restriction, not a second credit. Amounts already consumed for eligible exchanges or deposits are not credited again."
+          },
+          {
+            "question": "What happens to seller payments that were already accepted?",
+            "answer": "The five-day pause affects new admissions; it does not cancel seller payments already accepted and recorded as payable. Those obligations remain recorded and continue through OneX's normal settlement workflow. The actual blockchain transfer remains subject to available treasury liquidity, gas-fee checks, BNB Smart Chain availability and final transaction confirmation, so processing may take time."
+          },
+          {
+            "question": "Does the Seller Market restart my old campaign after five days?",
+            "answer": "No. After five consecutive days, Seller Market availability is restored automatically, subject to individual eligibility checks. Campaigns closed by the global suspension are not reactivated. A new participation requires fresh eligibility, including a new eligible individual cycle."
+          }
+        ]
+      },
+      {
+        "title": "Notifications and help",
+        "items": [
+          {
+            "question": "When are in-app notifications synchronized?",
+            "answer": "OneX synchronizes the inbox when the app can successfully contact the authenticated server. Notifications already synchronized remain available on the device while offline. New server notifications are not guaranteed to arrive immediately while the app is closed or disconnected."
+          },
+          {
+            "question": "Will I receive a notification for my outgoing P2P transfer or disbursement?",
+            "answer": "OneX does not create transaction notifications for the sender's outgoing XTU P2P transfers or outgoing disbursement operations. The Android app displays the result through its in-app operation feedback, and you can review recorded transactions in History."
+          },
+          {
+            "question": "Do notifications depend on external push services?",
+            "answer": "No. OneX uses its own in-app inbox and does not depend on an external push provider. The app does not promise operating-system push delivery. Connect to the Internet and open the app to synchronize new items."
+          },
+          {
+            "question": "Which information should I trust if the FAQ and my account screen differ?",
+            "answer": "This FAQ is a general guide. Your authenticated account snapshot and the server's confirmed transaction records determine your current balances, payment statuses and service availability. The current Terms and Privacy documents govern the applicable rules."
+          }
+        ]
+      }
+    ]
+  },
+  "fr": {
+    "sections": [
+      {
+        "title": "Compte et sécurité",
+        "items": [
+          {
+            "question": "Quel document d’identité dois-je fournir ?",
+            "answer": "Lors de l’inscription, vous devez déclarer votre nationalité et votre pays de résidence. Lorsque les deux pays sont identiques, une carte nationale d’identité délivrée par ce pays est obligatoire. Lorsque votre pays de résidence est différent de votre pays de nationalité, un passeport valide est obligatoire. Fournissez des images lisibles du document demandé par l’application et vérifiez l’exactitude des informations."
+          },
+          {
+            "question": "Pourquoi OneX demande-t-il une adresse de portefeuille BNB Smart Chain ?",
+            "answer": "Votre adresse publique enregistrée sert à identifier les transferts entrants pris en charge et, le cas échéant, à recevoir les paiements dus à votre compte. Utilisez une adresse que vous êtes autorisé à utiliser et depuis laquelle vous pouvez effectuer directement les transferts. OneX vérifie le format de l’adresse, mais ne prouve pas cryptographiquement que vous en êtes propriétaire ou que vous la contrôlez. Ne communiquez jamais une clé privée ni une phrase de récupération de portefeuille."
+          },
+          {
+            "question": "Puis-je utiliser OneX simultanément sur plusieurs appareils Android ?",
+            "answer": "OneX prend en charge un seul appareil Android autorisé par compte. L’autorisation d’un nouvel appareil remplace l’appareil précédemment enregistré et révoque sa session active. Gardez votre mot de passe et votre phrase de récupération du compte confidentiels."
+          },
+          {
+            "question": "La FAQ nécessite-t-elle une connexion Internet ?",
+            "answer": "Non. La FAQ est intégrée à l’application Android sous forme de ressource locale en français et en anglais. Elle s’ouvre sans contacter le serveur et utilise la langue actuellement configurée dans l’application. En revanche, l’actualisation des soldes, des statuts de transaction et de la disponibilité des services nécessite une communication réussie avec le serveur."
+          }
+        ]
+      },
+      {
+        "title": "Soldes, dépôts et transferts",
+        "items": [
+          {
+            "question": "Quelle est la différence entre Root, XTU et XTU-Free ?",
+            "answer": "Root est le libellé affiché dans l’application pour désigner votre principal interne en actifs initiaux. Ce n’est pas un jeton blockchain. XTU est l’unité publique de transfert et de valorisation utilisée par OneX. XTU-Free est un solde distinct, crédité uniquement après vérification et qualification par OneX de retours admissibles de XTU précédemment externalisés depuis la plateforme. Ces soldes obéissent à des règles différentes et ne sont pas interchangeables."
+          },
+          {
+            "question": "Quel jeton BSC-USD et quel réseau dois-je utiliser pour un dépôt ?",
+            "answer": "Utilisez exclusivement le Binance-Peg BSC-USD (BEP-20) sur BNB Smart Chain Mainnet (Chain ID 56), en respectant le contrat et l’adresse de destination affichés par OneX. Il ne s’agit pas d’USDt émis directement par Tether. L’envoi d’un autre jeton, l’utilisation d’un autre réseau ou l’envoi vers une adresse qui n’est pas actuellement affichée par l’application peut empêcher le crédit automatique."
+          },
+          {
+            "question": "Pourquoi dois-je envoyer un dépôt directement depuis mon portefeuille enregistré ?",
+            "answer": "Les transferts entrants sont rapprochés à partir de l’adresse de l’expéditeur sur la blockchain. Effectuez l’envoi directement depuis le portefeuille BNB Smart Chain enregistré sur votre compte OneX. Un transfert effectué depuis le portefeuille collectif d’une plateforme d’échange, un portefeuille mutualisé ou un relais peut provenir d’une autre adresse et ne pas être automatiquement associé à votre compte."
+          },
+          {
+            "question": "Pourquoi mon dépôt n’est-il pas disponible immédiatement ?",
+            "answer": "Le dépôt doit être détecté, vérifié par rapport au jeton et au réseau pris en charge, atteindre le niveau de finalité blockchain requis, puis être crédité par le serveur. Tant que le serveur n’a pas confirmé le crédit, le montant reste en attente et ne peut pas être utilisé. La congestion du réseau, la disponibilité des fournisseurs RPC et les contrôles de rapprochement peuvent influencer le délai de traitement."
+          },
+          {
+            "question": "Comment un retour de XTU depuis mon portefeuille personnel peut-il devenir du XTU-Free ?",
+            "answer": "Le retour est admissible uniquement s’il provient de votre portefeuille enregistré et si OneX peut rapprocher le transfert finalisé avec des XTU précédemment externalisés depuis votre compte. Un transfert XTU quelconque ou la simple détention de XTU dans un portefeuille personnel ne crée pas de XTU-Free. Le serveur doit terminer la qualification et inscrire le crédit avant que le montant soit disponible."
+          },
+          {
+            "question": "Puis-je utiliser XTU-Free pour les transferts P2P ou les campagnes vendeurs ?",
+            "answer": "Non. XTU-Free est séparé de la comptabilité Root et XTU ordinaire. Selon les règles actuelles, il peut uniquement servir aux demandes admissibles de décaissement individuel ou global. Il ne peut pas financer les transferts P2P, la rémunération/accumulation individuelle ou l’activation d’une campagne vendeur."
+          },
+          {
+            "question": "Un transfert P2P terminé peut-il être annulé ?",
+            "answer": "Un transfert interne terminé peut ne pas être réversible. Vérifiez soigneusement le nom d’utilisateur du destinataire et le montant avant de confirmer. Consultez l’historique pour revoir une opération déjà effectuée."
+          }
+        ]
+      },
+      {
+        "title": "Marché des vendeurs",
+        "items": [
+          {
+            "question": "Quand puis-je rejoindre le Marché des vendeurs ?",
+            "answer": "L’admission dépend de votre éligibilité individuelle. Selon les règles actuelles, vous devez d’abord atteindre le seuil de prix individuel requis et disposer d’une valorisation individuelle actuelle d’au moins 20 XTU. Le serveur effectue les derniers contrôles d’éligibilité et de disponibilité lorsque vous envoyez votre demande."
+          },
+          {
+            "question": "Que signifie le pourcentage de réserve ?",
+            "answer": "Avant l’activation, vous choisissez l’un des pourcentages autorisés : 50 %, 60 %, 70 %, 80 %, 90 % ou 100 %. La part choisie de votre principal en actifs initiaux est réservée à la campagne et devient temporairement indisponible pour les transferts ordinaires. Ce choix ne modifie pas votre rémunération individuelle ni votre progression de prix."
+          },
+          {
+            "question": "Que se passe-t-il lorsqu’une campagne vendeur atteint sept jours ?",
+            "answer": "Lorsqu’une campagne participante atteint son échéance prévue de sept jours, OneX clôture toutes les campagnes vendeurs encore actives, y compris celles qui ont commencé plus tard. Le système suspend ensuite globalement toute nouvelle admission au Marché des vendeurs pendant cinq jours consécutifs."
+          },
+          {
+            "question": "Le reliquat inutilisé de ma réserve vendeur est-il libéré pendant la suspension globale ?",
+            "answer": "Oui. Lors de la clôture globale, le reliquat inutilisé de la réserve est déverrouillé et redevient disponible dans votre solde principal. Le principal étant déjà comptabilisé dans ce solde, il s’agit de la suppression d’un blocage existant et non d’un second crédit. Les montants déjà consommés pour des échanges ou dépôts admissibles ne sont pas crédités une seconde fois."
+          },
+          {
+            "question": "Que deviennent les paiements vendeurs déjà acceptés ?",
+            "answer": "La suspension de cinq jours concerne les nouvelles admissions ; elle n’annule pas les paiements vendeurs déjà acceptés et enregistrés comme dus. Ces obligations restent enregistrées et continuent d’être traitées dans le circuit normal de règlement de OneX. Le transfert blockchain effectif reste soumis à la liquidité disponible de la trésorerie, aux contrôles des frais de gas, à la disponibilité de BNB Smart Chain et à la confirmation définitive de la transaction ; le traitement peut donc prendre du temps."
+          },
+          {
+            "question": "Ma campagne précédente sera-t-elle réactivée après les cinq jours ?",
+            "answer": "Non. Après cinq jours consécutifs, la disponibilité du Marché des vendeurs est rétablie automatiquement, sous réserve des contrôles d’éligibilité individuels. Les campagnes clôturées par la suspension globale ne sont pas réactivées. Une nouvelle participation exige une nouvelle éligibilité, notamment un nouveau cycle individuel admissible."
+          }
+        ]
+      },
+      {
+        "title": "Notifications et assistance",
+        "items": [
+          {
+            "question": "Quand les notifications intégrées sont-elles synchronisées ?",
+            "answer": "OneX synchronise la boîte de réception lorsque l’application peut contacter le serveur authentifié. Les notifications déjà synchronisées restent accessibles sur l’appareil hors ligne. La réception immédiate de nouvelles notifications serveur n’est pas garantie lorsque l’application est fermée ou déconnectée."
+          },
+          {
+            "question": "Vais-je recevoir une notification pour mon transfert P2P sortant ou mon décaissement ?",
+            "answer": "OneX ne crée pas de notification de transaction pour les transferts XTU P2P sortants de l’expéditeur ni pour les opérations de décaissement sortantes. L’application Android affiche le résultat au moyen du retour intégré à l’opération ; vous pouvez également consulter les transactions enregistrées dans l’Historique."
+          },
+          {
+            "question": "Les notifications dépendent-elles de services push externes ?",
+            "answer": "Non. OneX utilise sa propre boîte de réception intégrée à l’application et ne dépend d’aucun fournisseur de notification push externe. L’application ne promet pas de notification push du système d’exploitation. Connectez-vous à Internet et ouvrez l’application pour synchroniser les nouveaux éléments."
+          },
+          {
+            "question": "Quelle information prévaut si la FAQ et mon écran de compte semblent différents ?",
+            "answer": "Cette FAQ est un guide général. L’instantané authentifié de votre compte et les enregistrements de transaction confirmés par le serveur déterminent vos soldes actuels, les statuts de paiement et la disponibilité des services. Les versions en vigueur des Conditions d’utilisation et de la Politique de confidentialité définissent les règles applicables."
+          }
+        ]
+      }
+    ]
+  }
+}

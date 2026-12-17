@@ -604,4 +604,16 @@
     <string name="balance_action_deposit_reserve_value">%1$s XTU</string>
     <string name="balance_action_deposit_refresh_requested">Deposit information refresh requested.</string>
     <string name="balance_action_deposit_rules_unavailable">Current deposit rules are unavailable. Refresh the information before sending funds.</string>
+
+    <!-- Offline FAQ -->
+    <string name="home_faq_open">Open Frequently Asked Questions</string>
+    <string name="faq_title">Frequently Asked Questions</string>
+    <string name="faq_subtitle">Clear answers about your OneX account and how the platform works.</string>
+    <string name="faq_offline_note">This help guide is stored on your device and is available offline. Your live account information still requires a server connection.</string>
+    <string name="faq_load_error">The help content could not be opened. Please try again.</string>
+    <string name="faq_empty">There are no questions available in this language.</string>
+    <string name="faq_expand_accessibility">Expand answer: %1$s</string>
+    <string name="faq_collapse_accessibility">Collapse answer: %1$s</string>
+    <!-- End offline FAQ -->
+
 </resources>

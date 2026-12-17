@@ -604,4 +604,16 @@
     <string name="balance_action_deposit_reserve_value">%1$s XTU</string>
     <string name="balance_action_deposit_refresh_requested">Actualisation des informations de dépôt demandée.</string>
     <string name="balance_action_deposit_rules_unavailable">Les règles actuelles de dépôt sont indisponibles. Actualisez les informations avant tout envoi de fonds.</string>
+
+    <!-- FAQ hors ligne -->
+    <string name="home_faq_open">Ouvrir la foire aux questions</string>
+    <string name="faq_title">Foire aux questions</string>
+    <string name="faq_subtitle">Des réponses claires sur votre compte OneX et le fonctionnement de la plateforme.</string>
+    <string name="faq_offline_note">Ce guide est enregistré sur votre appareil et reste accessible hors ligne. Les informations en temps réel de votre compte nécessitent toujours une connexion au serveur.</string>
+    <string name="faq_load_error">Le contenu de l’aide n’a pas pu être ouvert. Veuillez réessayer.</string>
+    <string name="faq_empty">Aucune question n’est disponible dans cette langue.</string>
+    <string name="faq_expand_accessibility">Développer la réponse : %1$s</string>
+    <string name="faq_collapse_accessibility">Réduire la réponse : %1$s</string>
+    <!-- Fin FAQ hors ligne -->
+
 </resources>

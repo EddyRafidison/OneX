@@ -210,6 +210,8 @@ public final class HomeActivity extends AppCompatActivity {
         });
         drawerLayout = findViewById(R.id.homeDrawerLayout);
         accountInfoButton = findViewById(R.id.btnAccountInfo);
+        ImageButton faqButton = findViewById(R.id.btnHomeFaq);
+        faqButton.setOnClickListener(v -> startActivity(new Intent(this, FaqActivity.class)));
         notificationButton = findViewById(R.id.btnHomeNotifications);
         initializeNotificationBadge();
         notificationButton.setOnClickListener(v -> toggleNotificationsPopup());
@@ -762,10 +764,6 @@ public final class HomeActivity extends AppCompatActivity {
                 AccountActionActivity.ACTION_SEED));
         findViewById(R.id.menuContact).setOnClickListener(v -> openAccountAction(
                 AccountActionActivity.ACTION_CONTACT));
-        findViewById(R.id.menuNotifications).setOnClickListener(v -> {
-            syncNotifications(true);
-            openNotificationsActivity();
-        });
         findViewById(R.id.menuHistory).setOnClickListener(v -> openHistoryActivity());
         findViewById(R.id.menuDeleteAccount).setOnClickListener(v -> openAccountAction(
                 AccountActionActivity.ACTION_DELETE));

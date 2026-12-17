@@ -74,6 +74,16 @@
             app:autoSizeStepGranularity="0.5sp"
             app:autoSizeTextType="uniform" />
 
+        <ImageButton
+            android:id="@+id/btnHomeFaq"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_icon_button_ripple"
+            android:contentDescription="@string/home_faq_open"
+            android:padding="11dp"
+            android:src="@drawable/ic_help_outline"
+            app:tint="?attr/colorOnSurface" />
+
         <FrameLayout
             android:id="@+id/notificationButtonContainer"
             android:layout_width="48dp"
@@ -867,11 +877,6 @@
                     <LinearLayout android:id="@+id/menuContact" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_contact">
                         <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_contact" app:tint="?attr/colorOnSurfaceVariant" />
                         <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_contact" />
-                    </LinearLayout>
-                    <View style="@style/OneX.DrawerDivider" />
-                    <LinearLayout android:id="@+id/menuNotifications" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/notifications_title">
-                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_notifications" app:tint="?attr/colorOnSurfaceVariant" />
-                        <TextView style="@style/OneX.DrawerMenuText" android:text="@string/notifications_title" />
                     </LinearLayout>
                     <View style="@style/OneX.DrawerDivider" />
                     <LinearLayout android:id="@+id/menuHistory" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_history">
