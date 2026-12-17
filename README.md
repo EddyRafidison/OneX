@@ -77,7 +77,7 @@ The Gradle wrapper downloads the configured Gradle distribution when it is not a
 Clone the repository and open the project root (the directory containing `settings.gradle.kts`) in Android Studio:
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/EddyRafidison/OneX.git
 cd OneX
 ```
 
