@@ -36,7 +36,7 @@ public final class SplashActivity extends AppCompatActivity {
     private static final String PREFS = "onex_app_preferences";
     private static final String PREF_LANGUAGE = "language";
     private static final String PREF_NIGHT_MODE = "night_mode";
-    private static final long MIN_SPLASH_DURATION_MS = 650L;
+    private static final long MIN_SPLASH_DURATION_MS = 2_650L;
     private static final long PLAY_UPDATE_CHECK_TIMEOUT_MS = 8_000L;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());

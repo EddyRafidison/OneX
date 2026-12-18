@@ -78,6 +78,7 @@ public final class BalanceActionFragment extends Fragment {
     private TextView resultTitle;
     private TextView resultText;
     private TextView freeXtuBalanceText;
+    private View depositPrivacyCard;
     private View depositReserveCard;
     private View depositAddressCard;
     private View depositRulesCard;
@@ -197,6 +198,7 @@ public final class BalanceActionFragment extends Fragment {
         recipientEditableKeyListener = recipientInput.getKeyListener();
         amountInput = view.findViewById(R.id.etBalanceActionAmount);
         freeXtuBalanceText = view.findViewById(R.id.tvBalanceActionFreeXtuBalance);
+        depositPrivacyCard = view.findViewById(R.id.cardDepositPrivacy);
         depositReserveCard = view.findViewById(R.id.cardDepositReserve);
         depositAddressCard = view.findViewById(R.id.cardDepositAddress);
         depositRulesCard = view.findViewById(R.id.cardDepositRules);
@@ -256,6 +258,7 @@ public final class BalanceActionFragment extends Fragment {
                 titleRes = R.string.balance_action_title_deposit;
                 rulesRes = R.string.balance_action_rules_deposit;
                 submitRes = R.string.balance_action_refresh_deposit_overview;
+                depositPrivacyCard.setVisibility(View.VISIBLE);
                 depositAssetLabel.setVisibility(View.VISIBLE);
                 depositAssetGroup.setVisibility(View.VISIBLE);
                 depositReserveCard.setVisibility(View.VISIBLE);
@@ -311,6 +314,7 @@ public final class BalanceActionFragment extends Fragment {
                 return;
         }
         if (!BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
+            depositPrivacyCard.setVisibility(View.GONE);
             depositAssetLabel.setVisibility(View.GONE);
             depositAssetGroup.setVisibility(View.GONE);
             depositReserveCard.setVisibility(View.GONE);
@@ -340,7 +344,8 @@ public final class BalanceActionFragment extends Fragment {
         }
         if (debugPreview && sellerMarketInfo != null
                 && BalanceActionActivity.ACTION_SELL.equals(action)) {
-            sellerMarketInfo.setText(R.string.debug_preview_data_notice);
+            sellerMarketInfo.append("\n\n");
+            sellerMarketInfo.append(getString(R.string.debug_preview_data_notice));
         }
         requireActivity().setTitle(titleRes);
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) updateTransferModeUi();

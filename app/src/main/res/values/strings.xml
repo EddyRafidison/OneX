@@ -312,6 +312,8 @@
     <string name="balance_action_title_sell">Activate seller campaign</string>
     <string name="balance_action_title_withdraw">Withdraw XTU to BSC wallet</string>
     <string name="balance_action_heading_deposit">Deposit instructions</string>
+    <string name="balance_action_deposit_privacy_title">Privacy between participants</string>
+    <string name="balance_action_deposit_privacy_message">A purchase may remain anonymous between participants: the buyer may not be shown the identity of the person who owns the assets being acquired. This does not make the transaction anonymous to OneX or hide public blockchain records.</string>
     <string name="balance_action_heading_transfer">Send XTU to another OneX account</string>
     <string name="balance_action_heading_sell">Activate your priority seller campaign</string>
     <string name="balance_action_heading_withdraw">Withdraw XTU to your registered wallet</string>
@@ -420,7 +422,7 @@
     <string name="balance_action_confirm_system_sale">You are about to request a disbursement of %1$s XTU to OneX. The server will select the applicable individual or global mode and reserve the eligible XTU-free amount if accepted. The BSC-USD payout remains pending until blockchain processing is confirmed.</string>
     <string name="balance_action_confirm_seller_campaign">You selected %1$d%% of your initial-asset principal. The latest server estimate is %2$s XTU reserved for 7 days. The final amount is recalculated and confirmed by OneX when you activate the campaign. This choice does not change your individual remuneration, cycle or individual price. This action is distinct from a sale or disbursement to OneX.</string>
     <string name="balance_action_confirm_seller_campaign_no_preview">You selected %1$d%% of your initial-asset principal. The current estimate is unavailable. OneX will calculate and validate the exact reserve during activation. This choice does not change your individual remuneration or price cycle.</string>
-    <string name="balance_action_seller_market_intro">The OneX Seller Market is an internal service offered and governed by OneX for its community to facilitate exchanges between users. Participation is optional and subject to eligibility and availability.</string>
+    <string name="balance_action_seller_market_intro">The OneX Seller Market is an internal service offered and governed by OneX to facilitate exchanges within its community. Participation is voluntary and subject to eligibility and availability. Sales are anonymous between participants: the seller is not shown the buyer’s identity. This privacy applies between users; OneX may still process the account and transaction data needed to operate and protect the service.</string>
     <string name="balance_action_seller_market_temporarily_suspended">New seller admissions are temporarily suspended globally. Review the availability message before submitting a request.</string>
     <string name="balance_action_seller_market_suspended_title">Seller Market Temporarily Unavailable</string>
     <string name="balance_action_seller_market_suspended_message">New seller admissions are temporarily suspended globally. Remaining time before admissions reopen: %1$d hours and %2$02d minutes. No new seller campaign or reservation request can be accepted during this period.</string>

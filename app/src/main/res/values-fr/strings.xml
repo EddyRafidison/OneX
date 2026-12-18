@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">OneX</string>
-    <string name="brand_tagline">Vous pouvez rester en sécurité et préserver votre anonymat.</string>
+    <string name="brand_tagline">Sécurité et confidentialité.</string>
     <string name="welcome_back">Bon retour</string>
     <string name="login_subtitle">Connectez-vous pour accéder à votre compte OneX.</string>
     <string name="username">Nom d’utilisateur</string>
@@ -312,6 +312,8 @@
     <string name="balance_action_title_sell">Activer la campagne vendeur</string>
     <string name="balance_action_title_withdraw">Retirer des XTU vers le portefeuille BSC</string>
     <string name="balance_action_heading_deposit">Instructions de dépôt</string>
+    <string name="balance_action_deposit_privacy_title">Confidentialité entre participants</string>
+    <string name="balance_action_deposit_privacy_message">Un achat peut rester anonyme entre participants : l’acheteur peut ne pas connaître l’identité du détenteur des actifs acquis. Cela ne rend toutefois pas l’opération anonyme vis-à-vis de OneX et ne masque pas les données publiques de la blockchain.</string>
     <string name="balance_action_heading_transfer">Envoyer des XTU vers un autre compte OneX</string>
     <string name="balance_action_heading_sell">Activer votre campagne vendeur prioritaire</string>
     <string name="balance_action_heading_withdraw">Retirer des XTU vers votre portefeuille enregistré</string>
@@ -420,7 +422,7 @@
     <string name="balance_action_confirm_system_sale">Vous allez demander le décaissement de %1$s XTU à OneX. Le serveur sélectionnera le mode individuel ou global applicable et réservera le solde XTU libre admissible si la demande est acceptée. Le paiement BSC-USD restera en attente jusqu’à confirmation du traitement blockchain.</string>
     <string name="balance_action_confirm_seller_campaign">Vous avez choisi %1$d%% de votre principal en actifs initiaux. La dernière estimation du serveur est de %2$s XTU réservés pendant 7 jours. Le montant définitif sera recalculé et confirmé par OneX lors de l’activation de la campagne. Ce choix ne modifie pas votre rémunération individuelle, votre cycle ou votre prix individuel. Cette action est distincte d’une vente ou d’un décaissement à OneX.</string>
     <string name="balance_action_confirm_seller_campaign_no_preview">Vous avez choisi %1$d%% de votre principal en actifs initiaux. L’estimation actuelle est indisponible. OneX calculera et validera le montant exact de la réserve lors de l’activation. Ce choix ne modifie pas votre rémunération individuelle ni votre cycle de prix.</string>
-    <string name="balance_action_seller_market_intro">Le marché des vendeurs OneX est un service interne proposé et régulé par OneX pour sa communauté afin de faciliter les échanges entre utilisateurs. La participation est volontaire et soumise aux conditions d’éligibilité et de disponibilité.</string>
+    <string name="balance_action_seller_market_intro">Le marché des vendeurs OneX est un service interne proposé et encadré par OneX pour faciliter les échanges au sein de sa communauté. La participation est volontaire et soumise aux conditions d’éligibilité et de disponibilité. Les ventes restent anonymes entre participants : le vendeur ne voit pas l’identité de l’acheteur. Cette confidentialité concerne les échanges entre utilisateurs ; OneX peut néanmoins traiter les données de compte et de transaction nécessaires au fonctionnement et à la protection du service.</string>
     <string name="balance_action_seller_market_temporarily_suspended">Les nouvelles admissions au marché des vendeurs sont temporairement suspendues à l’échelle globale. Consultez le message de disponibilité avant toute demande.</string>
     <string name="balance_action_seller_market_suspended_title">Marché des vendeurs temporairement indisponible</string>
     <string name="balance_action_seller_market_suspended_message">Les nouvelles admissions au marché des vendeurs sont temporairement suspendues à l’échelle globale. Temps restant avant la réouverture des admissions : %1$d heures et %2$02d minutes. Aucune nouvelle campagne vendeur ni demande de réservation ne peut être acceptée pendant cette période.</string>

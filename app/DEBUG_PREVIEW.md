@@ -24,3 +24,9 @@ The preview banner remains visible on the Home and action screens so it cannot b
 ## Build note
 
 The source archive is the Android module snapshot. Build it from the complete OneX Android project root with its normal Gradle settings, version catalog, and wrapper files.
+
+## Additional UI notes
+
+- The Seller Market admission screen retains its seller/buyer privacy explanation in preview mode, followed by a visible preview-only notice.
+- The deposit screen displays its participant-privacy explanation locally, including in preview mode; live deposit addresses and reserve figures remain unavailable in the preview.
+- The XTU amount icon is used in the Transfer and Withdraw forms.

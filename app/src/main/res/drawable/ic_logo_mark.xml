@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cropped OneX logo mark with a transparent background for light and dark themes. -->
+<!-- Two-tone OneX mark used by the app-owned splash screen. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="42dp"
     android:height="42dp"
     android:viewportWidth="54"
@@ -12,33 +11,15 @@
         android:translateY="-27">
 
         <path
-            android:pathData="M37,37 L71,71"
+            android:pathData="M37,37 L54,54 M71,37 L61.8,46.2"
+            android:strokeColor="@color/ic_launcher_top"
             android:strokeWidth="9"
-            android:strokeLineCap="round">
-            <aapt:attr name="android:strokeColor">
-                <gradient
-                    android:type="linear"
-                    android:startX="37" android:startY="37"
-                    android:endX="71" android:endY="71">
-                    <item android:offset="0" android:color="#00BFA6" />
-                    <item android:offset="1" android:color="#3B6CFF" />
-                </gradient>
-            </aapt:attr>
-        </path>
+            android:strokeLineCap="round" />
 
         <path
-            android:pathData="M71,37 L61.8,46.2 M46.2,61.8 L37,71"
+            android:pathData="M54,54 L71,71 M46.2,61.8 L37,71"
+            android:strokeColor="@color/ic_launcher_bottom"
             android:strokeWidth="9"
-            android:strokeLineCap="round">
-            <aapt:attr name="android:strokeColor">
-                <gradient
-                    android:type="linear"
-                    android:startX="71" android:startY="37"
-                    android:endX="37" android:endY="71">
-                    <item android:offset="0" android:color="#3B6CFF" />
-                    <item android:offset="1" android:color="#8B5CF6" />
-                </gradient>
-            </aapt:attr>
-        </path>
+            android:strokeLineCap="round" />
     </group>
 </vector>
