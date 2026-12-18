@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">OneX</string>
-    <string name="brand_tagline">Your account, securely connected</string>
+    <string name="brand_tagline">You can stay safe and anonymous.</string>
     <string name="welcome_back">Welcome back</string>
     <string name="login_subtitle">Sign in to continue to your OneX account.</string>
     <string name="username">Username</string>
@@ -225,9 +225,9 @@
     <string name="account_device_count_model">%1$d (%2$s)</string>
     <string name="account_unavailable">Unavailable</string>
     <string name="account_menu_title">Account settings</string>
+    <string name="legal_documents_menu_title">Legal documents</string>
     <string name="menu_change_password">Change password</string>
     <string name="menu_change_seed">Change secret phrase</string>
-    <string name="menu_contact">Contact OneX</string>
     <string name="menu_delete_account">Delete my account</string>
     <string name="menu_terms">Terms &amp; Conditions</string>
     <string name="menu_privacy">Privacy Policy</string>
@@ -456,7 +456,6 @@
     <string name="balance_action_recipient_system_hint">OneX destination (fixed in disbursement mode)</string>
 
     <!-- Transaction history -->
-    <string name="menu_history">Transaction history</string>
     <string name="home_recent_transactions">Recent transactions</string>
     <string name="home_history_view_all">View all</string>
     <string name="history_title">Transaction history</string>
@@ -623,4 +622,7 @@
     <string name="faq_collapse_accessibility">Collapse answer: %1$s</string>
     <!-- End offline FAQ -->
 
+    <string name="faq_contact_section_title">Still need help?</string>
+    <string name="faq_contact_section_message">Contact OneX Support for assistance with your account or the platform.</string>
+    <string name="faq_contact_button">Contact us</string>
 </resources>

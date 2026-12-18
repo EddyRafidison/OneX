@@ -890,21 +890,35 @@
                         <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_change_seed" />
                     </LinearLayout>
                     <View style="@style/OneX.DrawerDivider" />
-                    <LinearLayout android:id="@+id/menuContact" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_contact">
-                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_contact" app:tint="?attr/colorOnSurfaceVariant" />
-                        <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_contact" />
-                    </LinearLayout>
-                    <View style="@style/OneX.DrawerDivider" />
-                    <LinearLayout android:id="@+id/menuHistory" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_history">
-                        <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_history" app:tint="?attr/colorOnSurfaceVariant" />
-                        <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_history" />
-                    </LinearLayout>
-                    <View style="@style/OneX.DrawerDivider" />
                     <LinearLayout android:id="@+id/menuDeleteAccount" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_delete_account">
                         <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_delete_account" app:tint="@color/onex_error" />
                         <TextView style="@style/OneX.DrawerMenuText" android:text="@string/menu_delete_account" android:textColor="@color/onex_error" />
                     </LinearLayout>
-                    <View style="@style/OneX.DrawerDivider" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/account_information_security_note"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:text="@string/legal_documents_menu_title"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/legalDocumentsMenuContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical">
                     <LinearLayout android:id="@+id/menuTerms" style="@style/OneX.DrawerMenuItem" android:contentDescription="@string/menu_terms">
                         <ImageView android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/ic_terms" app:tint="?attr/colorOnSurfaceVariant" />
                         <TextView android:id="@+id/tvDrawerTerms" style="@style/OneX.DrawerMenuText" android:text="@string/menu_terms" />
@@ -916,13 +930,6 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
-                    android:text="@string/account_information_security_note"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="12sp" />
             </LinearLayout>
         </ScrollView>
     </androidx.drawerlayout.widget.DrawerLayout>

@@ -3,6 +3,7 @@ package com.onex.app;
 import android.graphics.Typeface;
 import android.graphics.Color;
 import android.content.res.ColorStateList;
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.transition.AutoTransition;
@@ -21,6 +22,7 @@ import androidx.core.widget.ImageViewCompat;
 import androidx.core.view.ViewCompat;
 
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 
 import org.json.JSONArray;
@@ -106,6 +108,70 @@ public final class FaqActivity extends AppCompatActivity {
         } catch (IOException | JSONException exception) {
             faqContainer.addView(createStatusText(getString(R.string.faq_load_error)));
         }
+        faqContainer.addView(createContactSection());
+    }
+
+    private View createContactSection() {
+        MaterialCardView card = new MaterialCardView(this);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardParams.topMargin = dp(16);
+        cardParams.bottomMargin = dp(8);
+        card.setLayoutParams(cardParams);
+        card.setRadius(dp(16));
+        card.setCardElevation(0f);
+        card.setStrokeWidth(dp(1));
+        card.setStrokeColor(outlineColor);
+        card.setCardBackgroundColor(surfaceColor);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(16), dp(16), dp(16));
+        card.addView(content, new MaterialCardView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.faq_contact_section_title);
+        title.setTextColor(textColor);
+        title.setTextSize(16);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        ViewCompat.setAccessibilityHeading(title, true);
+        content.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView message = new TextView(this);
+        message.setText(R.string.faq_contact_section_message);
+        message.setTextColor(secondaryTextColor);
+        message.setTextSize(13);
+        message.setLineSpacing(dp(3), 1.05f);
+        LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        messageParams.topMargin = dp(6);
+        content.addView(message, messageParams);
+
+        MaterialButton contactButton = new MaterialButton(this);
+        contactButton.setText(R.string.faq_contact_button);
+        contactButton.setIcon(ContextCompat.getDrawable(this, R.drawable.ic_contact));
+        contactButton.setIconTint(ColorStateList.valueOf(
+                MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnPrimary, Color.WHITE)));
+        contactButton.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+        contactButton.setCornerRadius(dp(14));
+        contactButton.setBackgroundTintList(ColorStateList.valueOf(primaryColor));
+        contactButton.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnPrimary, Color.WHITE));
+        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        buttonParams.topMargin = dp(14);
+        content.addView(contactButton, buttonParams);
+        contactButton.setOnClickListener(view -> openContactForm());
+        return card;
+    }
+
+    private void openContactForm() {
+        Intent intent = new Intent(this, AccountActionActivity.class);
+        intent.putExtra(AccountActionActivity.EXTRA_ACTION, AccountActionActivity.ACTION_CONTACT);
+        DebugPreview.propagate(getIntent(), intent);
+        startActivity(intent);
     }
 
     private JSONObject readFaqAsset() throws IOException, JSONException {

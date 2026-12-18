@@ -6,7 +6,7 @@ The Debug UI Preview is a development-only entry point for inspecting applicatio
 
 1. Build and install the **Debug** variant of the Android app.
 2. On the sign-in screen, tap **Open developer preview (no sign-in)** (or its French translation, depending on the app language).
-3. Navigate through the Home screen, drawer, transaction history, notification inbox, account-action forms, and XTU-action forms.
+3. Navigate through the Home screen, drawer, offline FAQ, the Contact OneX form (opened from the bottom of the FAQ), notification inbox, and account/XTU action forms. Transaction history remains available from the Home screen's recent-transactions section.
 
 The preview banner remains visible on the Home and action screens so it cannot be mistaken for a live account session.
 
@@ -18,7 +18,7 @@ The preview banner remains visible on the Home and action screens so it cannot b
 - Balances and profile fields are shown as unavailable, not as fabricated account data.
 - History and notifications can display only local Room records scoped to `DEBUG-PREVIEW`; no sample financial or notification records are fabricated.
 - Refresh, mark-as-read, account changes, deposits, transfers, seller-campaign submissions, withdrawals, and status checks are not sent to the server in preview mode.
-- Form fields and client-side validation remain available for interface testing.
+- Form fields and client-side validation remain available for interface testing. The Contact OneX form can be opened from the FAQ, but its submission is blocked in preview mode.
 - Normal sign-in and all authenticated behavior are unchanged. Release builds cannot activate this preview because the guard checks `BuildConfig.DEBUG`.
 
 ## Build note

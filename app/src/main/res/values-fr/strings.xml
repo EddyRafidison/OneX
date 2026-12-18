@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">OneX</string>
-    <string name="brand_tagline">Votre compte, connecté en toute sécurité</string>
+    <string name="brand_tagline">Vous pouvez rester en sécurité et préserver votre anonymat.</string>
     <string name="welcome_back">Bon retour</string>
     <string name="login_subtitle">Connectez-vous pour accéder à votre compte OneX.</string>
     <string name="username">Nom d’utilisateur</string>
@@ -225,9 +225,9 @@
     <string name="account_device_count_model">%1$d (%2$s)</string>
     <string name="account_unavailable">Non disponible</string>
     <string name="account_menu_title">Paramètres du compte</string>
+    <string name="legal_documents_menu_title">Documents juridiques</string>
     <string name="menu_change_password">Modifier le mot de passe</string>
     <string name="menu_change_seed">Modifier la phrase secrète</string>
-    <string name="menu_contact">Contacter OneX</string>
     <string name="menu_delete_account">Supprimer mon compte</string>
     <string name="menu_terms">Conditions générales</string>
     <string name="menu_privacy">Politique de confidentialité</string>
@@ -456,7 +456,6 @@
     <string name="balance_action_recipient_system_hint">Destination OneX (fixe en mode décaissement)</string>
 
     <!-- Transaction history -->
-    <string name="menu_history">Historique des transactions</string>
     <string name="home_recent_transactions">Transactions récentes</string>
     <string name="home_history_view_all">Tout voir</string>
     <string name="history_title">Historique des transactions</string>
@@ -623,4 +622,7 @@
     <string name="faq_collapse_accessibility">Réduire la réponse : %1$s</string>
     <!-- Fin FAQ hors ligne -->
 
+    <string name="faq_contact_section_title">Besoin d’aide supplémentaire ?</string>
+    <string name="faq_contact_section_message">Contactez le support OneX pour obtenir de l’aide concernant votre compte ou la plateforme.</string>
+    <string name="faq_contact_button">Contacter OneX</string>
 </resources>

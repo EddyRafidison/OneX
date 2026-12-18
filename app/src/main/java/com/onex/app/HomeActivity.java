@@ -8,8 +8,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -213,7 +213,11 @@ public final class HomeActivity extends AppCompatActivity {
         drawerLayout = findViewById(R.id.homeDrawerLayout);
         accountInfoButton = findViewById(R.id.btnAccountInfo);
         ImageButton faqButton = findViewById(R.id.btnHomeFaq);
-        faqButton.setOnClickListener(v -> startActivity(new Intent(this, FaqActivity.class)));
+        faqButton.setOnClickListener(v -> {
+            Intent faqIntent = new Intent(this, FaqActivity.class);
+            DebugPreview.propagate(getIntent(), faqIntent);
+            startActivity(faqIntent);
+        });
         notificationButton = findViewById(R.id.btnHomeNotifications);
         initializeNotificationBadge();
         notificationButton.setOnClickListener(v -> toggleNotificationsPopup());
@@ -256,7 +260,6 @@ public final class HomeActivity extends AppCompatActivity {
         drawerBscAddress = findViewById(R.id.tvDrawerBscAddress);
         drawerDeviceCount = findViewById(R.id.tvDrawerDeviceCount);
 
-        // Underline legal-document links programmatically; paintFlags is a TextView API.
         TextView drawerTerms = findViewById(R.id.tvDrawerTerms);
         TextView drawerPrivacy = findViewById(R.id.tvDrawerPrivacy);
         drawerTerms.setPaintFlags(drawerTerms.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
@@ -816,9 +819,6 @@ public final class HomeActivity extends AppCompatActivity {
                 AccountActionActivity.ACTION_PASSWORD));
         findViewById(R.id.menuChangeSeed).setOnClickListener(v -> openAccountAction(
                 AccountActionActivity.ACTION_SEED));
-        findViewById(R.id.menuContact).setOnClickListener(v -> openAccountAction(
-                AccountActionActivity.ACTION_CONTACT));
-        findViewById(R.id.menuHistory).setOnClickListener(v -> openHistoryActivity());
         findViewById(R.id.menuDeleteAccount).setOnClickListener(v -> openAccountAction(
                 AccountActionActivity.ACTION_DELETE));
         findViewById(R.id.menuTerms).setOnClickListener(v -> openLegalDocument("terms"));
