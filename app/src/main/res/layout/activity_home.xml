@@ -81,7 +81,7 @@
             android:background="@drawable/bg_icon_button_ripple"
             android:contentDescription="@string/home_faq_open"
             android:padding="11dp"
-            android:src="@drawable/ic_help_outline"
+            android:src="@drawable/ic_help"
             app:tint="?attr/colorOnSurface" />
 
         <FrameLayout

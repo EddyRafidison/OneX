@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView
+        xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/balanceActionScroll"
     android:layout_width="match_parent"
@@ -603,8 +604,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:hint="@string/balance_action_amount"
-                app:startIconDrawable="@drawable/ic_xtu"
-                app:startIconTint="@color/onex_field_icon_tint">
+                app:startIconDrawable="@drawable/ic_xtu">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etBalanceActionAmount"
@@ -644,7 +644,7 @@
             android:textSize="13sp"
             android:visibility="gone" />
 
-        
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBalanceActionSubmit"
             android:layout_width="match_parent"
@@ -654,7 +654,7 @@
             android:text="@string/balance_action_submit"
             android:textAllCaps="false"
             app:cornerRadius="16dp"
-        app:rippleColor="@color/onex_interaction_ripple" />
+            app:rippleColor="@color/onex_interaction_ripple" />
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardBalanceActionResult"
@@ -702,7 +702,7 @@
                     android:textAllCaps="false"
                     android:visibility="gone"
                     app:cornerRadius="14dp"
-        app:rippleColor="@color/onex_interaction_ripple" />
+                    app:rippleColor="@color/onex_interaction_ripple" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnBalanceActionStatus"
@@ -714,7 +714,7 @@
                     android:textAllCaps="false"
                     android:visibility="gone"
                     app:cornerRadius="14dp"
-        app:rippleColor="@color/onex_interaction_ripple" />
+                    app:rippleColor="@color/onex_interaction_ripple" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>

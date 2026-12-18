@@ -1,5 +1,4 @@
 <resources>
-    <color name="onex_field_icon_tint">#FF000000</color>
     <color name="onex_interaction_ripple">#553B82F6</color>
     <color name="notification_badge_background">#B42318</color>
     <color name="onex_error">#B42318</color>
