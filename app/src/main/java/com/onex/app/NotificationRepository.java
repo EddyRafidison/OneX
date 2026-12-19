@@ -196,6 +196,7 @@ public final class NotificationRepository {
                 markAccessRevoked(request.context, request.username);
                 result = SyncResult.revoked();
             } catch (Exception error) {
+                FailureLogManager.recordRequestException(request.context, "/app/notifications", error);
                 result = SyncResult.failure("notification_sync_failed");
             }
 
@@ -410,6 +411,8 @@ public final class NotificationRepository {
                         state == null ? "0" : state.notificationsRevision,
                         state == null ? 0 : state.serverUnreadCount, false, null);
             } catch (RuntimeException error) {
+                FailureLogManager.recordJavaException(context,
+                        "Marking a OneX notification as read locally", error);
                 saved = false;
             }
             if (!saved && callback != null) post(callback, false);
@@ -446,6 +449,8 @@ public final class NotificationRepository {
                 post(callback, true);
                 syncIfChanged(context, account, "0", 0, false, null);
             } catch (RuntimeException error) {
+                FailureLogManager.recordJavaException(context,
+                        "Marking all OneX notifications as read locally", error);
                 post(callback, false);
             }
         });
@@ -471,8 +476,9 @@ public final class NotificationRepository {
                     items = dao.getPage(account, Math.max(1, Math.min(50, limit)), Math.max(0, offset));
                 }
                 unread = getEffectiveUnreadCount(dao, account, state);
-            } catch (RuntimeException ignored) {
-                // The UI can display its empty state; the caller never receives a stale Activity.
+            } catch (RuntimeException error) {
+                FailureLogManager.recordJavaException(context,
+                        "Loading the local OneX notifications page", error);
             }
             List<NotificationEntity> resultItems = items;
             int resultUnread = unread;
@@ -546,6 +552,7 @@ public final class NotificationRepository {
                 markAccessRevoked(context, account);
                 result = SyncResult.revoked();
             } catch (Exception error) {
+                FailureLogManager.recordRequestException(context, "/app/notifications", error);
                 result = SyncResult.failure("notification_older_load_failed");
             }
             post(callback, result);
@@ -630,8 +637,9 @@ public final class NotificationRepository {
                 state.pendingReadAllSync = false;
                 dao.saveSyncState(state);
             });
-        } catch (RuntimeException ignored) {
-            // The inbox remains hidden on the next successful authorization check.
+        } catch (RuntimeException error) {
+            FailureLogManager.recordJavaException(context,
+                    "Updating local OneX notification access state", error);
         }
     }
 

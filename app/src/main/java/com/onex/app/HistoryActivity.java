@@ -184,7 +184,9 @@ public final class HistoryActivity extends AppCompatActivity {
             if (result != null && result.success && !result.skipped) {
                 loadLocalFirstPage();
             } else if (result != null && !result.success && !result.networkUnavailable) {
-                Snackbar.make(root, R.string.history_sync_failed, Snackbar.LENGTH_LONG).show();
+                FailureLogManager.recordServerFailure(getApplicationContext(),
+                        "/app/transactions-history", result.errorCode.isEmpty()
+                                ? getString(R.string.history_sync_failed) : result.errorCode);
             }
         });
     }
@@ -230,7 +232,8 @@ public final class HistoryActivity extends AppCompatActivity {
                         return;
                     }
                     if (result == null || !result.success) {
-                        Snackbar.make(root, R.string.history_older_load_failed, Snackbar.LENGTH_LONG).show();
+                        FailureLogManager.recordServerFailure(getApplicationContext(),
+                                "/app/transactions-history", getString(R.string.history_older_load_failed));
                         loadingMore = false;
                         return;
                     }

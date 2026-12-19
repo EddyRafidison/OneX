@@ -124,14 +124,34 @@ public final class AccountActionViewModel extends AndroidViewModel {
             if (success && !AccountActionActivity.ACTION_CONTACT.equals(action)) {
                 deviceAuth.clearSessionToken();
             }
+            if (!success) {
+                String endpoint = endpointForAction(action);
+                String reason = FailureLogManager.extractServerFailureReason(
+                        endpoint, response, response.optInt("_http_status", 200));
+                if (reason == null) FailureLogManager.recordServerFailure(getApplication(), endpoint,
+                        "OneX rejected the account operation.");
+            }
             finish(new ResultState(action, false, success, false, response));
         } catch (ApiClient.NetworkUnavailableException unavailable) {
             finish(new ResultState(action, false, false, true, null));
         } catch (Exception error) {
+            FailureLogManager.recordRequestException(getApplication(), "OneX account action", error);
             finish(new ResultState(action, false, false, false, null));
         } finally {
             // Never retain the credentials in the ViewModel after the request finishes.
             running = false;
+        }
+    }
+
+
+    private String endpointForAction(String action) {
+        switch (action) {
+            case AccountActionActivity.ACTION_PASSWORD:
+            case AccountActionActivity.ACTION_TEMP_PASSWORD: return "/app/modify-pin-or-password";
+            case AccountActionActivity.ACTION_SEED: return "/app/modify-seed";
+            case AccountActionActivity.ACTION_CONTACT: return "/app/contact-onex";
+            case AccountActionActivity.ACTION_DELETE: return "/app/delete-user";
+            default: return "OneX account action";
         }
     }
 

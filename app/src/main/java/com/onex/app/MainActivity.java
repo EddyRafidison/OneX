@@ -81,6 +81,7 @@ public class MainActivity extends AppCompatActivity {
 
         btnSignIn.setOnClickListener(v -> signIn());
         MaterialButton debugPreviewButton = findViewById(R.id.btnDebugPreview);
+        MaterialButton debugFailureTestButton = findViewById(R.id.btnDebugFailureTest);
         if (BuildConfig.DEBUG) {
             debugPreviewButton.setVisibility(View.VISIBLE);
             debugPreviewButton.setOnClickListener(v -> {
@@ -89,8 +90,13 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(previewIntent);
                 finish();
             });
+            if (debugFailureTestButton != null) {
+                debugFailureTestButton.setVisibility(View.VISIBLE);
+                debugFailureTestButton.setOnClickListener(v -> triggerDebugFailureBannerTest());
+            }
         } else {
             debugPreviewButton.setVisibility(View.GONE);
+            if (debugFailureTestButton != null) debugFailureTestButton.setVisibility(View.GONE);
         }
         forgot.setOnClickListener(v -> new RecoverBottomSheet().show(getSupportFragmentManager(), "recover"));
         create.setOnClickListener(v -> new RegisterBottomSheet().show(getSupportFragmentManager(), "register"));
@@ -102,6 +108,19 @@ public class MainActivity extends AppCompatActivity {
         }
         handleLoginReturn(getIntent());
         handlePlayStoreUpdateIntent(getIntent());
+    }
+
+
+    /** Deliberately raises and catches a test exception in Debug to verify the diagnostic banner. */
+    private void triggerDebugFailureBannerTest() {
+        if (!BuildConfig.DEBUG || isFinishing() || isDestroyed()) return;
+        try {
+            throw new IllegalStateException(
+                    "Intentional Debug exception used to verify the OneX diagnostic banner.");
+        } catch (IllegalStateException testException) {
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Debug-only diagnostic banner verification", testException);
+        }
     }
 
     @Override
@@ -164,16 +183,34 @@ public class MainActivity extends AppCompatActivity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, webUri));
         } catch (ActivityNotFoundException | SecurityException unavailable) {
-            showMessage(getString(R.string.play_store_unavailable));
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Opening the Play Store listing", unavailable);
         }
     }
 
     public void showNetworkUnavailable() {
+        showNetworkUnavailable(null);
+    }
+
+    /** Routes an offline warning into a modal Fragment while it covers this Activity. */
+    public void showNetworkUnavailable(@Nullable View modalAnchor) {
+        if (!isActivityAvailable()) return;
         if (networkStatusMonitor != null) {
-            networkStatusMonitor.refresh();
-        } else if (isActivityAvailable() && root != null) {
-            Snackbar.make(root, R.string.internet_unavailable, Snackbar.LENGTH_INDEFINITE)
-                    .show();
+            if (modalAnchor != null) {
+                networkStatusMonitor.setTemporaryWarningAnchor(modalAnchor);
+            } else {
+                networkStatusMonitor.refresh();
+            }
+        } else {
+            AppFeedback.showNetworkUnavailableSnackbar(this,
+                    modalAnchor != null ? modalAnchor : root);
+        }
+    }
+
+    /** Called by modal BottomSheets to restore the normal Activity warning position. */
+    public void clearNetworkUnavailableAnchor(@Nullable View modalAnchor) {
+        if (networkStatusMonitor != null) {
+            networkStatusMonitor.clearTemporaryWarningAnchor(modalAnchor);
         }
     }
 
@@ -188,14 +225,23 @@ public class MainActivity extends AppCompatActivity {
             if (etPassword != null) etPassword.setText("");
             if (messageRes == R.string.internet_unavailable) {
                 showNetworkUnavailable();
-            } else if (root != null) {
+            } else if (isPositiveServerNotice(messageRes)) {
                 root.post(() -> {
-                    if (isActivityAvailable()) showMessage(getString(messageRes));
+                    if (isActivityAvailable()) {
+                        AppFeedback.showSuccessTop(this, getString(messageRes));
+                    }
                 });
             }
             intent.removeExtra(EXTRA_LOGIN_ERROR_RES);
         }
         intent.removeExtra(EXTRA_PREFILL_USERNAME);
+    }
+
+    private boolean isPositiveServerNotice(int messageRes) {
+        return messageRes == R.string.password_changed
+                || messageRes == R.string.account_action_password_changed
+                || messageRes == R.string.account_action_seed_changed
+                || messageRes == R.string.account_action_deleted;
     }
 
     private boolean isDarkMode() {
@@ -243,12 +289,17 @@ public class MainActivity extends AppCompatActivity {
         } catch (RuntimeException navigationError) {
             OneXApp.clearPendingSignIn();
             btnSignIn.setEnabled(true);
-            showMessage(getString(R.string.network_error));
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Opening the authenticated Home screen", navigationError);
         }
     }
 
     public void showMessage(String message) {
         if (!isActivityAvailable() || root == null) return;
+        if (getString(R.string.internet_unavailable).equals(message)) {
+            showNetworkUnavailable();
+            return;
+        }
         Snackbar snackbar = Snackbar.make(root, message, Snackbar.LENGTH_LONG);
         snackbar.setActionTextColor(ContextCompat.getColor(this, R.color.onex_secondary));
         snackbar.show();
@@ -296,6 +347,8 @@ public class MainActivity extends AppCompatActivity {
                 message = getString(R.string.email_exists);
                 break;
             case "account_created_email_failed":
+                FailureLogManager.recordServerFailure(getApplicationContext(), "/app/signup",
+                        "The account was created, but the confirmation email could not be delivered.");
                 showSignupEmailFailureDialog(response);
                 return;
             case "invalid_email":
@@ -335,8 +388,8 @@ public class MainActivity extends AppCompatActivity {
                 if (message.isEmpty()) message = getString(R.string.country_pair_invalid);
                 break;
             case "recovery email sent":
-                message = getString(R.string.recovery_success);
-                break;
+                AppFeedback.showSuccessTop(this, getString(R.string.recovery_success));
+                return;
             case "no_internet":
                 showNetworkUnavailable();
                 return;
@@ -349,7 +402,17 @@ public class MainActivity extends AppCompatActivity {
                 message = key.isEmpty() ? getString(R.string.network_error) : key;
                 break;
         }
-        showMessage(message);
+        // ApiClient has already recorded recognized failures. This fallback covers only
+        // negative business responses whose server token is not in the generic classifier.
+        String failureReason = FailureLogManager.extractServerFailureReason(
+                "OneX request", response, response.optInt("_http_status", 200));
+        if (failureReason == null) {
+            FailureLogManager.recordServerFailure(getApplicationContext(), "OneX request", message);
+        }
+    }
+
+    public void showSuccessMessage(String message) {
+        AppFeedback.showSuccessTop(this, message);
     }
 
     private void showSignupEmailFailureDialog(JSONObject response) {

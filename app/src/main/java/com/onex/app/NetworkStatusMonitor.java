@@ -1,21 +1,19 @@
 package com.onex.app;
 
-import android.content.ActivityNotFoundException;
 import android.content.Context;
-import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.view.View;
+import android.widget.TextView;
 
+import androidx.annotation.Nullable;
 import java.lang.ref.WeakReference;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -31,6 +29,8 @@ public final class NetworkStatusMonitor {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ConnectivityManager connectivityManager;
     private Snackbar offlineSnackbar;
+    private View temporaryWarningAnchor;
+    private TextView inlineOfflineWarning;
     private boolean active;
     private boolean registered;
     private boolean dismissing;
@@ -72,6 +72,60 @@ public final class NetworkStatusMonitor {
         validatedInternetListener = listener;
     }
 
+    /**
+     * Temporarily anchors the offline warning to a modal Fragment's content (for example, a
+     * BottomSheetDialog) instead of displaying it behind that modal in the Activity window.
+     */
+    public void setTemporaryWarningAnchor(@NonNull View anchorView) {
+        mainHandler.post(() -> {
+            if (temporaryWarningAnchor == anchorView) {
+                refreshOnMainThread();
+                return;
+            }
+            temporaryWarningAnchor = anchorView;
+            if (offlineSnackbar != null) {
+                // The dismiss callback recreates the persistent warning using the new anchor.
+                dismissOfflineSnackbar();
+            } else {
+                refreshOnMainThread();
+            }
+        });
+    }
+
+    /** Restores the Activity-level warning anchor when the modal Fragment closes. */
+    public void clearTemporaryWarningAnchor(@Nullable View anchorView) {
+        mainHandler.post(() -> {
+            if (anchorView != null && temporaryWarningAnchor != anchorView) return;
+            temporaryWarningAnchor = null;
+            if (offlineSnackbar != null) {
+                // The dismiss callback recreates the warning using the Activity root.
+                dismissOfflineSnackbar();
+            } else {
+                refreshOnMainThread();
+            }
+        });
+    }
+
+    /** Uses an in-layout warning instead of a Snackbar (used by HomeActivity only). */
+    public void setInlineOfflineWarning(@NonNull TextView warningView) {
+        inlineOfflineWarning = warningView;
+        warningView.setVisibility(View.GONE);
+        warningView.setClickable(true);
+        warningView.setFocusable(true);
+        warningView.setOnClickListener(view -> openNetworkSettings());
+    }
+
+    /** The entire Home offline TextView opens system network settings. */
+    private void openNetworkSettings() {
+        if (!active || activity.isFinishing() || activity.isDestroyed()) return;
+        openingSettings = true;
+        if (inlineOfflineWarning != null) inlineOfflineWarning.setVisibility(View.GONE);
+        if (!AppFeedback.openNetworkSettings(activity)) {
+            openingSettings = false;
+            refresh();
+        }
+    }
+
     public void start() {
         if (active) return;
         NetworkStatusMonitor previous = foregroundMonitor.get();
@@ -83,7 +137,9 @@ public final class NetworkStatusMonitor {
             try {
                 connectivityManager.registerDefaultNetworkCallback(callback);
                 registered = true;
-            } catch (RuntimeException ignored) {
+            } catch (RuntimeException registrationError) {
+                FailureLogManager.recordJavaException(activity.getApplicationContext(),
+                        "Registering the Android network status callback", registrationError);
                 // The initial validated-network probe below remains available as a fallback.
             }
         }
@@ -102,6 +158,7 @@ public final class NetworkStatusMonitor {
             registered = false;
         }
         dismissOfflineSnackbar();
+        if (inlineOfflineWarning != null) inlineOfflineWarning.setVisibility(View.GONE);
     }
 
     /** Called when the owning Activity returns to the foreground, including from Settings. */
@@ -132,23 +189,30 @@ public final class NetworkStatusMonitor {
         lastReportedValidatedInternet = hasInternet;
         if (hasInternet) {
             openingSettings = false;
+            if (inlineOfflineWarning != null) inlineOfflineWarning.setVisibility(View.GONE);
             dismissOfflineSnackbar();
             if (becameValidated && validatedInternetListener != null) {
                 validatedInternetListener.run();
             }
         } else if (!openingSettings) {
-            showOfflineSnackbar();
+            if (inlineOfflineWarning != null) {
+                inlineOfflineWarning.setVisibility(View.VISIBLE);
+                dismissOfflineSnackbar();
+            } else {
+                showOfflineSnackbar();
+            }
         }
     }
 
     private void showOfflineSnackbar() {
+        if (inlineOfflineWarning != null) return;
         if (!active || dismissing || offlineSnackbar != null
                 || activity.isFinishing() || activity.isDestroyed()) return;
 
-        Snackbar snackbar = Snackbar.make(anchor,
-                R.string.internet_unavailable, Snackbar.LENGTH_INDEFINITE);
-        snackbar.setAction(R.string.open_network_settings, view -> openNetworkSettings());
-        snackbar.setActionTextColor(ContextCompat.getColor(activity, R.color.onex_secondary));
+        View warningAnchor = temporaryWarningAnchor != null
+                ? temporaryWarningAnchor : anchor;
+        Snackbar snackbar = AppFeedback.createNetworkUnavailableSnackbar(activity, warningAnchor);
+        if (snackbar == null) return;
         snackbar.addCallback(new Snackbar.Callback() {
             @Override
             public void onDismissed(Snackbar dismissed, int event) {
@@ -170,21 +234,5 @@ public final class NetworkStatusMonitor {
         offlineSnackbar.dismiss();
     }
 
-    private void openNetworkSettings() {
-        openingSettings = true;
-        Intent wirelessSettings = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
-        try {
-            activity.startActivity(wirelessSettings);
-            return;
-        } catch (ActivityNotFoundException | SecurityException ignored) {
-            // Fall through to Wi-Fi settings on devices without a wireless settings page.
-        }
 
-        try {
-            activity.startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
-        } catch (ActivityNotFoundException | SecurityException unavailable) {
-            openingSettings = false;
-            refresh();
-        }
-    }
 }

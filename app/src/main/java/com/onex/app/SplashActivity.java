@@ -101,6 +101,8 @@ public final class SplashActivity extends AppCompatActivity {
                     })
                     .addOnFailureListener(error -> completePlayStoreUpdateCheck(false));
         } catch (RuntimeException unavailable) {
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Checking Play Store update availability", unavailable);
             completePlayStoreUpdateCheck(false);
         }
     }

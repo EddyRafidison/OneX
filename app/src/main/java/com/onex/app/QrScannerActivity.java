@@ -125,7 +125,8 @@ public final class QrScannerActivity extends AppCompatActivity {
             startActivity(intent);
         } catch (ActivityNotFoundException unavailable) {
             awaitingPermissionSettingsReturn = false;
-            Snackbar.make(root, R.string.permission_settings_unavailable, Snackbar.LENGTH_LONG).show();
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Opening Android camera permission settings", unavailable);
         }
     }
 
@@ -164,7 +165,8 @@ public final class QrScannerActivity extends AppCompatActivity {
             providerFuture = ProcessCameraProvider.getInstance(this);
         } catch (RuntimeException unavailable) {
             cameraStartInProgress.set(false);
-            Snackbar.make(root, R.string.qr_scan_camera_unavailable, Snackbar.LENGTH_LONG).show();
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Starting the QR camera", unavailable);
             return;
         }
         providerFuture.addListener(() -> {
@@ -190,9 +192,8 @@ public final class QrScannerActivity extends AppCompatActivity {
                 cameraBound = true;
             } catch (Exception exception) {
                 cameraBound = false;
-                if (!isFinishing() && !isDestroyed()) {
-                    Snackbar.make(root, R.string.qr_scan_camera_unavailable, Snackbar.LENGTH_LONG).show();
-                }
+                FailureLogManager.recordJavaException(getApplicationContext(),
+                        "Binding the QR camera", exception);
             } finally {
                 cameraStartInProgress.set(false);
             }
@@ -229,6 +230,8 @@ public final class QrScannerActivity extends AppCompatActivity {
         } catch (RuntimeException exception) {
             processingFrame.set(false);
             imageProxy.close();
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Analyzing a QR camera frame", exception);
         }
     }
 
@@ -252,20 +255,24 @@ public final class QrScannerActivity extends AppCompatActivity {
                                 }
                             });
                         })
-                        .addOnFailureListener(exception -> runOnUiThread(() -> {
-                            if (!isFinishing() && !isDestroyed()) {
-                                instructionText.setText(R.string.qr_scan_instruction);
-                                Snackbar.make(root, R.string.qr_scan_image_read_error, Snackbar.LENGTH_LONG).show();
-                                restartCameraIfAllowed();
-                            }
-                        }))
+                        .addOnFailureListener(exception -> {
+                            FailureLogManager.recordJavaException(getApplicationContext(),
+                                    "Decoding a QR code from an image", exception);
+                            runOnUiThread(() -> {
+                                if (!isFinishing() && !isDestroyed()) {
+                                    instructionText.setText(R.string.qr_scan_instruction);
+                                    restartCameraIfAllowed();
+                                }
+                            });
+                        })
                         .addOnCompleteListener(task -> processingFile.set(false));
             } catch (IOException | RuntimeException exception) {
                 processingFile.set(false);
+                FailureLogManager.recordJavaException(getApplicationContext(),
+                        "Reading the selected QR image", exception);
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
                         instructionText.setText(R.string.qr_scan_instruction);
-                        Snackbar.make(root, R.string.qr_scan_image_read_error, Snackbar.LENGTH_LONG).show();
                         restartCameraIfAllowed();
                     }
                 });

@@ -60,6 +60,7 @@ import java.util.TimeZone;
 public class RegisterBottomSheet extends DialogFragment {
     // Declare state before launchers: their callbacks reference these fields.
     private TextInputEditText name, email, birth, address;
+    private View sheetRoot;
     private MaterialAutoCompleteTextView nationality, residenceCountry;
     private MaterialAutoCompleteTextView nationalityCountryName, residenceCountryName;
     private TextInputEditText identityNumber, wallet, password, seed;
@@ -111,7 +112,9 @@ public class RegisterBottomSheet extends DialogFragment {
                 if (completedDocument == null || !completedDocument.equals(pendingLegalDocument)
                         || version == null || !version.matches("[a-f0-9]{64}")
                         || language == null || !("en".equals(language) || "fr".equals(language))) {
-                    showMessage(getString(R.string.legal_load_failed));
+                    FailureLogManager.recordJavaException(requireContext().getApplicationContext(),
+                            "Receiving the Terms/Privacy page result", 
+                            new IllegalStateException("The legal document result was incomplete or invalid."));
                     return;
                 }
                 if ("terms".equals(completedDocument)) {
@@ -135,6 +138,7 @@ public class RegisterBottomSheet extends DialogFragment {
         BottomSheetDialog dialog = new BottomSheetDialog(requireContext(), R.style.ThemeOverlay_OneX_BottomSheetDialog);
         View view = LayoutInflater.from(requireContext()).inflate(R.layout.sheet_register, null, false);
         dialog.setContentView(view);
+        sheetRoot = view;
         bindViews(view);
         dialog.setOnShowListener(ignored -> expandSheet(dialog));
         return dialog;
@@ -208,7 +212,8 @@ public class RegisterBottomSheet extends DialogFragment {
             countryCatalog = CountryCatalog.load(requireContext());
         } catch (java.io.IOException | org.json.JSONException error) {
             countryCatalog = null;
-            showMessage(getString(R.string.country_list_unavailable));
+            FailureLogManager.recordJavaException(requireContext().getApplicationContext(),
+                    "Loading the country catalog asset", error);
             return;
         }
 
@@ -424,7 +429,8 @@ public class RegisterBottomSheet extends DialogFragment {
             else backImagePicker.launch(mimeTypes);
         } catch (RuntimeException error) {
             setCountrySelectorsEnabled(true);
-            showMessage(getString(R.string.network_error));
+            FailureLogManager.recordJavaException(requireContext().getApplicationContext(),
+                    "Opening the identity document picker", error);
         }
     }
 
@@ -494,9 +500,8 @@ public class RegisterBottomSheet extends DialogFragment {
                     setCountrySelectorsEnabled(true);
                     setImageButtonsEnabled(true);
                     statusView.setText(getString(R.string.image_not_selected));
-                    String message = error.getMessage() == null
-                            ? getString(R.string.network_error) : error.getMessage();
-                    showMessage(message);
+                    FailureLogManager.recordJavaException(currentActivity.getApplicationContext(),
+                            "Reading the selected identity document", error);
                 });
             }
         }).start();
@@ -519,7 +524,10 @@ public class RegisterBottomSheet extends DialogFragment {
                     if (!TextUtils.isEmpty(name)) return name;
                 }
             }
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException error) {
+            FailureLogManager.recordJavaException(requireContext().getApplicationContext(),
+                    "Reading the selected identity document filename", error);
+        }
         String fallback = uri.getLastPathSegment();
         if (!TextUtils.isEmpty(fallback)) return fallback;
         return getString(front ? R.string.default_front_filename : R.string.default_back_filename);
@@ -594,6 +602,10 @@ public class RegisterBottomSheet extends DialogFragment {
             for (byte b : bytes) hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));
             return hex.toString();
         } catch (Exception error) {
+            if (getContext() != null) {
+                FailureLogManager.recordJavaException(requireContext().getApplicationContext(),
+                        "Building the registration review fingerprint", error);
+            }
             return "";
         }
     }
@@ -617,7 +629,9 @@ public class RegisterBottomSheet extends DialogFragment {
         LinearLayout items = content.findViewById(R.id.llRegistrationReviewItems);
         androidx.core.widget.NestedScrollView reviewScroll = content.findViewById(R.id.nsvRegistrationReview);
         if (items == null || reviewScroll == null) {
-            showMessage(getString(R.string.network_error));
+            FailureLogManager.recordJavaException(requireContext().getApplicationContext(),
+                    "Building the registration review dialog",
+                    new IllegalStateException("A required registration review view is missing."));
             return;
         }
 
@@ -781,7 +795,14 @@ public class RegisterBottomSheet extends DialogFragment {
             options.inSampleSize = sample;
             options.inPreferredConfig = Bitmap.Config.RGB_565;
             return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
-        } catch (RuntimeException | OutOfMemoryError ignored) {
+        } catch (OutOfMemoryError memoryError) {
+            // Avoid allocating more memory while the device is under memory pressure.
+            return null;
+        } catch (RuntimeException decodeError) {
+            if (getContext() != null) {
+                FailureLogManager.recordJavaException(requireContext().getApplicationContext(),
+                        "Decoding the registration identity thumbnail", decodeError);
+            }
             return null;
         }
     }
@@ -878,11 +899,7 @@ public class RegisterBottomSheet extends DialogFragment {
         }
         if (!ApiClient.hasValidatedInternet(requireContext())) {
             Activity host = getActivity();
-            if (host instanceof MainActivity) {
-                ((MainActivity) host).showNetworkUnavailable();
-            } else {
-                showMessage(getString(R.string.internet_unavailable));
-            }
+            showNetworkUnavailableOnSheet(host);
             return;
         }
 
@@ -927,11 +944,18 @@ public class RegisterBottomSheet extends DialogFragment {
                 try {
                     response = ApiClient.post("/app/signup", payload);
                 } catch (Exception error) {
+                    if (!ApiClient.isNetworkUnavailable(error)) {
+                        FailureLogManager.recordRequestException(hostActivity.getApplicationContext(),
+                                "/app/signup", error);
+                    }
                     response = new JSONObject();
                     try {
                         response.put("auth", ApiClient.isNetworkUnavailable(error) ? "no_internet" : "error");
                         response.put("msg", error.getMessage() == null ? "error" : error.getMessage());
-                    } catch (Exception ignored) { }
+                    } catch (Exception payloadError) {
+                        FailureLogManager.recordJavaException(hostActivity.getApplicationContext(),
+                                "Building the registration failure response", payloadError);
+                    }
                 }
                 JSONObject finalResponse = response;
                 hostActivity.runOnUiThread(() -> {
@@ -945,7 +969,7 @@ public class RegisterBottomSheet extends DialogFragment {
                                 ? getString(R.string.signup_success)
                                 : getString(R.string.signup_success_to, maskedEmail);
                         if (currentActivity instanceof MainActivity) {
-                            ((MainActivity) currentActivity).showMessage(successMessage);
+                            ((MainActivity) currentActivity).showSuccessMessage(successMessage);
                         }
                         dismissAllowingStateLoss();
                     } else if ("account_created_email_failed".equals(finalResponse.optString("auth"))) {
@@ -962,14 +986,26 @@ public class RegisterBottomSheet extends DialogFragment {
                         legalConsent.setChecked(false);
                         termsLink.setText(R.string.read_terms);
                         privacyLink.setText(R.string.read_privacy);
-                        showMessage(getString(R.string.legal_documents_updated));
-                    } else if ("identity_storage_unavailable".equals(finalResponse.optString("auth"))) {
-                        showMessage(getString(R.string.identity_storage_unavailable));
+                        if (currentActivity instanceof MainActivity) {
+                            ((MainActivity) currentActivity).showSuccessMessage(
+                                    getString(R.string.legal_documents_updated));
+                        }
                     } else if ("registration_review_required".equals(finalResponse.optString("auth"))) {
                         invalidateRegistrationReview();
-                        showMessage(getString(R.string.registration_review_changed));
-                    } else if ("age_restriction".equals(finalResponse.optString("auth"))) {
-                        showMessage(getString(R.string.birth_date_age_restriction));
+                        if (currentActivity instanceof MainActivity) {
+                            ((MainActivity) currentActivity).showApiError(finalResponse, true);
+                        } else {
+                            FailureLogManager.recordServerFailure(currentActivity.getApplicationContext(),
+                                    "/app/signup", "The registration review must be completed again.");
+                        }
+                    } else if ("identity_storage_unavailable".equals(finalResponse.optString("auth"))
+                            || "age_restriction".equals(finalResponse.optString("auth"))) {
+                        if (currentActivity instanceof MainActivity) {
+                            ((MainActivity) currentActivity).showApiError(finalResponse, true);
+                        } else {
+                            FailureLogManager.recordServerFailure(currentActivity.getApplicationContext(),
+                                    "/app/signup", finalResponse.optString("auth", "Registration rejected."));
+                        }
                     } else {
                         if (currentActivity instanceof MainActivity) {
                             ((MainActivity) currentActivity).showApiError(finalResponse, true);
@@ -979,7 +1015,8 @@ public class RegisterBottomSheet extends DialogFragment {
             }, "OneX-Registration").start();
         } catch (Exception error) {
             setRegistrationBusy(false);
-            showMessage(getString(R.string.network_error));
+            FailureLogManager.recordJavaException(requireContext().getApplicationContext(),
+                    "Starting the registration request", error);
         }
     }
 
@@ -1168,7 +1205,22 @@ public class RegisterBottomSheet extends DialogFragment {
         return true;
     }
 
+    private void showNetworkUnavailableOnSheet(@Nullable Activity host) {
+        if (host == null || host.isFinishing() || host.isDestroyed()) return;
+        View anchor = sheetRoot != null ? sheetRoot : getView();
+        if (host instanceof MainActivity && anchor != null) {
+            ((MainActivity) host).showNetworkUnavailable(anchor);
+        } else {
+            AppFeedback.showNetworkUnavailableSnackbar(host, anchor);
+        }
+    }
+
     private void showMessage(String message) {
+        if (getString(R.string.internet_unavailable).equals(message)) {
+            Activity host = getActivity();
+            showNetworkUnavailableOnSheet(host);
+            return;
+        }
         View anchor = getView();
         if (anchor != null) Snackbar.make(anchor, message, Snackbar.LENGTH_LONG).show();
     }
@@ -1180,6 +1232,25 @@ public class RegisterBottomSheet extends DialogFragment {
     @Override
     public void onStart() {
         super.onStart();
-        if (getDialog() instanceof BottomSheetDialog) expandSheet((BottomSheetDialog) getDialog());
+        if (getDialog() instanceof BottomSheetDialog) {
+            expandSheet((BottomSheetDialog) getDialog());
+            FailureBannerController.registerDialogHost(getActivity(), getDialog());
+            Activity host = getActivity();
+            View anchor = sheetRoot != null ? sheetRoot : getView();
+            if (host instanceof MainActivity && anchor != null) {
+                ((MainActivity) host).showNetworkUnavailable(anchor);
+            }
+        }
+    }
+
+    @Override
+    public void onStop() {
+        Activity host = getActivity();
+        View anchor = sheetRoot != null ? sheetRoot : getView();
+        if (host instanceof MainActivity) {
+            ((MainActivity) host).clearNetworkUnavailableAnchor(anchor);
+        }
+        FailureBannerController.unregisterDialogHost(getDialog());
+        super.onStop();
     }
 }

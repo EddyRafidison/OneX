@@ -103,8 +103,12 @@ final class TransactionHistoryDetailsDialog {
         TypedValue value = new TypedValue();
         if (context.getTheme().resolveAttribute(android.R.attr.textColorPrimary, value, true)) {
             if (value.resourceId != 0) {
-                try { return ContextCompat.getColor(context, value.resourceId); }
-                catch (RuntimeException ignored) { }
+                try {
+                    return ContextCompat.getColor(context, value.resourceId);
+                } catch (RuntimeException colorError) {
+                    FailureLogManager.recordJavaException(context.getApplicationContext(),
+                            "Resolving a transaction detail text color", colorError);
+                }
             }
             return value.data;
         }

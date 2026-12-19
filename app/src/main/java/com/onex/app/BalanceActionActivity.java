@@ -22,7 +22,6 @@ public final class BalanceActionActivity extends AppCompatActivity {
 
     private NetworkStatusMonitor networkStatusMonitor;
     private ApiRequestProgressManager.Subscription requestProgressSubscription;
-    private boolean networkMonitorRequested;
     private boolean debugPreview;
 
     @Override
@@ -65,17 +64,13 @@ public final class BalanceActionActivity extends AppCompatActivity {
         super.onStart();
         requestProgressSubscription = ApiRequestProgressManager.bind(
                 findViewById(R.id.apiRequestProgress));
-        if (networkMonitorRequested && networkStatusMonitor != null) {
-            networkStatusMonitor.start();
-        }
+        if (networkStatusMonitor != null) networkStatusMonitor.start();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (networkMonitorRequested && networkStatusMonitor != null) {
-            networkStatusMonitor.onActivityResumed();
-        }
+        if (networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
     }
 
     @Override
@@ -88,9 +83,8 @@ public final class BalanceActionActivity extends AppCompatActivity {
         super.onStop();
     }
 
-    /** Starts the persistent offline warning only after a real request failed its preflight. */
+    /** Rechecks the persistent offline warning after an action reports a network failure. */
     public void refreshNetworkWarning() {
-        networkMonitorRequested = true;
         if (networkStatusMonitor != null) {
             networkStatusMonitor.start();
             networkStatusMonitor.refresh();

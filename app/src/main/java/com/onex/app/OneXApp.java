@@ -53,9 +53,42 @@ public class OneXApp extends Application {
     public void onCreate() {
         super.onCreate();
         ApiClient.initialize(getApplicationContext());
+        FailureLogManager.initialize(getApplicationContext());
+        FailureBannerController.register(this);
+        installUncaughtExceptionRecorder();
         int mode = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getInt(PREF_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
         applyNightMode(this, mode);
+    }
+
+
+    private void installUncaughtExceptionRecorder() {
+        Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        if (previous instanceof OneXUncaughtExceptionHandler) return;
+        Thread.setDefaultUncaughtExceptionHandler(
+                new OneXUncaughtExceptionHandler(getApplicationContext(), previous));
+    }
+
+    private static final class OneXUncaughtExceptionHandler implements Thread.UncaughtExceptionHandler {
+        private final Context context;
+        private final Thread.UncaughtExceptionHandler delegate;
+
+        OneXUncaughtExceptionHandler(Context context, Thread.UncaughtExceptionHandler delegate) {
+            this.context = context.getApplicationContext();
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void uncaughtException(Thread thread, Throwable error) {
+            try {
+                FailureLogManager.recordFatalJavaException(context, thread, error);
+            } catch (Throwable ignored) {
+                // Failure recording must never replace Android's normal crash handling.
+            }
+            if (delegate != null) {
+                delegate.uncaughtException(thread, error);
+            }
+        }
     }
 
     static void applyNightMode(Context context, int mode) {

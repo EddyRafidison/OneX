@@ -106,6 +106,8 @@ public final class FaqActivity extends AppCompatActivity {
                 faqContainer.addView(createStatusText(getString(R.string.faq_empty)));
             }
         } catch (IOException | JSONException exception) {
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Loading the offline FAQ asset", exception);
             faqContainer.addView(createStatusText(getString(R.string.faq_load_error)));
         }
         faqContainer.addView(createContactSection());

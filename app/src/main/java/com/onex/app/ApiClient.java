@@ -88,6 +88,8 @@ public final class ApiClient {
                     && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                     && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
         } catch (RuntimeException unavailable) {
+            FailureLogManager.recordJavaException(context,
+                    "Checking validated Internet connectivity", unavailable);
             return false;
         }
     }
@@ -104,6 +106,8 @@ public final class ApiClient {
                     && url.getQuery() == null && url.getRef() == null
                     && url.getUserInfo() == null;
         } catch (Exception invalidUrl) {
+            FailureLogManager.recordJavaException(applicationContext,
+                    "Validating the OneX API address", invalidUrl);
             return false;
         }
     }
@@ -199,6 +203,13 @@ public final class ApiClient {
                 throw new IOException("OneX legal page content is empty or invalid.");
             }
             return new LegalDocument(html, version.trim(), language);
+        } catch (IOException requestFailure) {
+            FailureLogManager.recordRequestException(applicationContext, path, requestFailure);
+            throw requestFailure;
+        } catch (RuntimeException unexpected) {
+            FailureLogManager.recordRequestException(applicationContext,
+                    "ApiClient GET legal document", unexpected);
+            throw unexpected;
         } finally {
             try {
                 connection.disconnect();
@@ -294,7 +305,15 @@ public final class ApiClient {
                         ? responseText.substring(0, 2000) : responseText);
             }
             response.put("_http_status", status);
+            FailureLogManager.recordServerResponse(applicationContext, path, response);
             return response;
+        } catch (IOException requestFailure) {
+            FailureLogManager.recordRequestException(applicationContext, path, requestFailure);
+            throw requestFailure;
+        } catch (RuntimeException unexpected) {
+            FailureLogManager.recordRequestException(applicationContext,
+                    "ApiClient POST " + path, unexpected);
+            throw unexpected;
         } finally {
             try {
                 connection.disconnect();

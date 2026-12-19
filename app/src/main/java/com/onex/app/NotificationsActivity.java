@@ -209,8 +209,10 @@ public final class NotificationsActivity extends AppCompatActivity {
                                 syncStatus.setText(R.string.notifications_offline);
                                 syncStatus.setVisibility(View.VISIBLE);
                             } else {
-                                Snackbar.make(root, R.string.notifications_older_failed,
-                                        Snackbar.LENGTH_LONG).show();
+                                syncStatus.setText(R.string.notifications_sync_failed);
+                                syncStatus.setVisibility(View.VISIBLE);
+                                FailureLogManager.recordServerFailure(getApplicationContext(),
+                                        "/app/notifications", getString(R.string.notifications_older_failed));
                             }
                         }
                     });
@@ -296,7 +298,9 @@ public final class NotificationsActivity extends AppCompatActivity {
             JSONObject payload = notification.payloadJson == null
                     ? null : new JSONObject(notification.payloadJson);
             if (payload != null) requested = payload.optString("screen", "");
-        } catch (Exception ignored) {
+        } catch (Exception error) {
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Reading a OneX notification navigation payload", error);
             requested = "";
         }
         switch (requested) {

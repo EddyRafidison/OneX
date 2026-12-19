@@ -152,6 +152,7 @@
     <string name="country_list_unavailable">The country list could not be loaded. Please reinstall or update OneX.</string>
     <string name="country_pair_invalid">Choose a country name and its matching two-letter ISO code.</string>
     <string name="debug_preview_open">Open developer preview (no sign-in)</string>
+    <string name="debug_test_failure_banner">Test diagnostic alert</string>
     <string name="debug_preview_banner">DEBUG PREVIEW · NO LIVE ACCOUNT · ONEX ACTIONS DISABLED</string>
     <string name="debug_preview_status">Developer preview — not signed in</string>
     <string name="debug_preview_profile">Sample profile (preview only)</string>
@@ -200,7 +201,7 @@
     <string name="password_must_be_different">Choose a new password that is different from your temporary password.</string>
     <string name="password_change_not_allowed">This password change cannot be completed from the current session. Please sign in again or use account recovery.</string>
     <string name="home_account_drawer_hint">Account details and device security information will appear here after sign-in is complete.</string>
-    <string name="internet_unavailable">No Internet connection. Connect to Wi-Fi or mobile data to use OneX.</string>
+    <string name="internet_unavailable">Internet unavailable. Click to open Settings</string>
     <string name="open_network_settings">Network settings</string>
     <string name="play_update_title">OneX update available</string>
     <string name="play_update_message">A newer version of OneX is available on Google Play. Update to benefit from the latest improvements.</string>
@@ -544,7 +545,7 @@
     <string name="history_search_no_results">No transactions match these criteria.</string>
     <string name="history_search_not_ready">History search is not ready yet. Please wait until your account data has loaded.</string>
     <string name="history_search_database_error">Unable to search the transactions stored on this device. Please try again.</string>
-    <string name="history_search_no_results_snackbar">No transactions match the selected username and filter.</string>
+    <string name="history_search_no_results_snackbar">No transactions match these search criteria.</string>
     <string name="history_search_cannot_start">The search could not be started. Please try again.</string>
     <string-array name="home_history_filter_options">
         <item>@string/history_filter_all</item>
@@ -619,4 +620,17 @@
     <string name="faq_contact_section_title">Still need help?</string>
     <string name="faq_contact_section_message">Contact OneX Support for assistance with your account or the platform.</string>
     <string name="faq_contact_button">Contact us</string>
+
+    <!-- Central diagnostics and Home connectivity indicator -->
+    <string name="failure_banner_title">Request or application error</string>
+    <string name="failure_banner_view_all">View all</string>
+    <string name="failure_activity_title">Failures and bugs</string>
+    <string name="failure_activity_description">OneX keeps a local record of failed requests and unexpected application errors. Copy an entry to share its diagnostic details.</string>
+    <string name="failure_empty">No failures or application errors have been recorded.</string>
+    <string name="failure_type_server">OneX request failure</string>
+    <string name="failure_type_java">Java application exception</string>
+    <string name="failure_copy">Copy</string>
+    <string name="failure_copy_label">OneX diagnostic</string>
+    <string name="failure_copied">Diagnostic copied.</string>
+    <string name="failure_copy_unavailable">Clipboard is unavailable.</string>
 </resources>

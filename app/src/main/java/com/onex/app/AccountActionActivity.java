@@ -19,7 +19,6 @@ public final class AccountActionActivity extends AppCompatActivity {
 
     private NetworkStatusMonitor networkStatusMonitor;
     private ApiRequestProgressManager.Subscription requestProgressSubscription;
-    private boolean networkMonitorRequested;
     private boolean debugPreview;
 
     @Override
@@ -60,13 +59,13 @@ public final class AccountActionActivity extends AppCompatActivity {
         super.onStart();
         requestProgressSubscription = ApiRequestProgressManager.bind(
                 findViewById(R.id.apiRequestProgress));
-        if (networkMonitorRequested && networkStatusMonitor != null) networkStatusMonitor.start();
+        if (networkStatusMonitor != null) networkStatusMonitor.start();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (networkMonitorRequested && networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
+        if (networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
     }
 
     @Override
@@ -80,7 +79,6 @@ public final class AccountActionActivity extends AppCompatActivity {
     }
 
     public void refreshNetworkWarning() {
-        networkMonitorRequested = true;
         if (networkStatusMonitor != null) {
             networkStatusMonitor.start();
             networkStatusMonitor.refresh();

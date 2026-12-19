@@ -160,7 +160,8 @@ public class LegalActivity extends AppCompatActivity {
                     if (ApiClient.isNetworkUnavailable(error)) {
                         if (networkStatusMonitor != null) networkStatusMonitor.refresh();
                     } else {
-                        showError(getString(R.string.legal_load_failed));
+                        FailureLogManager.recordRequestException(getApplicationContext(),
+                                "/app/privacy-terms-info", error);
                     }
                 });
             }
@@ -208,6 +209,10 @@ public class LegalActivity extends AppCompatActivity {
                 response = ApiClient.postProtectedWithTimeout(
                         "/app/accept-legal-update", payload, auth, token, 35_000);
             } catch (Exception error) {
+                if (!ApiClient.isNetworkUnavailable(error)) {
+                    FailureLogManager.recordRequestException(getApplicationContext(),
+                            "/app/accept-legal-update", error);
+                }
                 failure = error;
             }
             JSONObject finalResponse = response;
@@ -219,19 +224,23 @@ public class LegalActivity extends AppCompatActivity {
                     confirmButton.setEnabled(pageLoaded && !web.canScrollVertically(1));
                     if (ApiClient.isNetworkUnavailable(finalFailure)) {
                         if (networkStatusMonitor != null) networkStatusMonitor.refresh();
-                    } else {
-                        showError(getString(R.string.legal_acceptance_failed));
                     }
                     return;
                 }
                 if (finalResponse != null && "accepted".equals(finalResponse.optString("auth"))) {
                     completeAndClose(true);
                 } else if (finalResponse != null && "legal_document_updated".equals(finalResponse.optString("auth"))) {
-                    showError(getString(R.string.legal_document_changed_retry));
+                    FailureLogManager.recordServerFailure(getApplicationContext(),
+                            "/app/accept-legal-update", "The legal document version changed before acceptance.");
+                    confirmButton.setEnabled(pageLoaded && !web.canScrollVertically(1));
                     loadDocument();
                 } else {
                     confirmButton.setEnabled(pageLoaded && !web.canScrollVertically(1));
-                    showError(getString(R.string.legal_acceptance_failed));
+                    if (FailureLogManager.extractServerFailureReason("/app/accept-legal-update",
+                            finalResponse, finalResponse == null ? 200 : finalResponse.optInt("_http_status", 200)) == null) {
+                        FailureLogManager.recordServerFailure(getApplicationContext(),
+                                "/app/accept-legal-update", "OneX did not confirm legal document acceptance.");
+                    }
                 }
             });
         }, "onex-legal-acceptance").start();

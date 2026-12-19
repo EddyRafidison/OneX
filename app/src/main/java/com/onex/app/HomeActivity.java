@@ -29,7 +29,6 @@ import android.widget.ArrayAdapter;
 import android.widget.AdapterView;
 import android.widget.EditText;
 import android.widget.Spinner;
-import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -203,6 +202,12 @@ public final class HomeActivity extends AppCompatActivity {
         root = findViewById(R.id.homeRoot);
         configureHomeHistoryPreview();
         networkStatusMonitor = new NetworkStatusMonitor(this, root);
+        TextView homeNetworkWarning = findViewById(R.id.tvHomeNetworkSettings);
+        if (homeNetworkWarning != null) {
+            homeNetworkWarning.setText(R.string.internet_unavailable);
+            // The complete warning surface is clickable and already has a ripple background.
+            networkStatusMonitor.setInlineOfflineWarning(homeNetworkWarning);
+        }
         networkStatusMonitor.setOnValidatedInternetListener(() -> {
             if (authenticated && !isFinishing() && !isDestroyed()) {
                 requestAccountSnapshot(true);
@@ -469,6 +474,7 @@ public final class HomeActivity extends AppCompatActivity {
                 List<TransactionEntity> records = new java.util.ArrayList<>();
                 int count = 0;
                 int errorMessageRes = 0;
+                boolean javaFailure = false;
                 try {
                     if (searchMode) {
                         records = TransactionHistoryRepository.searchLocal(
@@ -486,11 +492,14 @@ public final class HomeActivity extends AppCompatActivity {
                         errorMessageRes = R.string.history_search_database_error;
                     }
                 } catch (RuntimeException databaseError) {
-                    errorMessageRes = R.string.history_search_database_error;
+                    FailureLogManager.recordJavaException(getApplicationContext(),
+                            "Searching the local transaction history", databaseError);
+                    javaFailure = true;
                 }
                 final List<TransactionEntity> result = records;
                 final int resultCount = count;
                 final int failureMessage = errorMessageRes;
+                final boolean hadJavaFailure = javaFailure;
                 mainHandler.post(() -> {
                     if (isFinishing() || isDestroyed() || !canBrowseFeatures()
                             || generation != homeHistorySearchGeneration
@@ -500,15 +509,22 @@ public final class HomeActivity extends AppCompatActivity {
                     homeHistorySearchButton.setEnabled(true);
                     homeHistorySearchButton.setAlpha(1f);
 
-                    if (failureMessage != 0) {
+                    if (hadJavaFailure) {
                         restoreHomeHistorySearchState(previousTerm, previousDirection,
                                 previousSearchActive);
-                        showHistorySearchMessage(failureMessage);
+                        showHistorySearchInlineError(R.string.history_search_database_error);
+                        return;
+                    }
+                    if (failureMessage != 0) {
+                        showHistorySearchInlineError(failureMessage);
                         return;
                     }
 
                     renderHomeHistoryRows(result, resultCount, searchMode);
-                    if (result.isEmpty()) {
+                    // Blank username + All means "show my recent history", not a search.
+                    // An empty local database is therefore an ordinary empty state, not a
+                    // misleading message claiming that a username/filter was searched.
+                    if (searchMode && result.isEmpty()) {
                         showHistorySearchMessage(R.string.history_search_no_results_snackbar);
                     }
                 });
@@ -519,7 +535,11 @@ public final class HomeActivity extends AppCompatActivity {
             homeHistorySearchButton.setAlpha(1f);
             restoreHomeHistorySearchState(previousTerm, previousDirection,
                     previousSearchActive);
-            showHistorySearchMessage(R.string.history_search_cannot_start);
+            if (!isFinishing() && !isDestroyed()) {
+                FailureLogManager.recordJavaException(getApplicationContext(),
+                        "Starting the local transaction history search", rejected);
+                showHistorySearchInlineError(R.string.history_search_cannot_start);
+            }
         }
     }
 
@@ -591,6 +611,8 @@ public final class HomeActivity extends AppCompatActivity {
                     count = TransactionHistoryDatabase.getInstance(getApplicationContext())
                             .transactionHistoryDao().getStoredCount(requestedUsername);
                 } catch (RuntimeException databaseError) {
+                    FailureLogManager.recordJavaException(getApplicationContext(),
+                            "Loading the local Home transaction preview", databaseError);
                     records = new java.util.ArrayList<>();
                     count = 0;
                 }
@@ -741,8 +763,6 @@ public final class HomeActivity extends AppCompatActivity {
                     passwordDialogError.setText(passwordErrorRes);
                     passwordDialogError.setVisibility(View.VISIBLE);
                     setPasswordDialogButtonsEnabled(true);
-                } else {
-                    showMessage(getString(passwordErrorRes));
                 }
                 break;
             case PASSWORD_CHANGED:
@@ -788,8 +808,6 @@ public final class HomeActivity extends AppCompatActivity {
     private void handleSignInFailure(int messageRes) {
         if (messageRes == R.string.internet_unavailable && networkStatusMonitor != null) {
             networkStatusMonitor.refresh();
-        } else {
-            showMessage(getString(messageRes));
         }
 
         // A short inspection window is deliberately debug-only. Release builds navigate back
@@ -884,7 +902,9 @@ public final class HomeActivity extends AppCompatActivity {
                 } else {
                     nationalityLabel = nationalityCode;
                 }
-            } catch (Exception ignored) {
+            } catch (Exception catalogError) {
+                FailureLogManager.recordJavaException(getApplicationContext(),
+                        "Loading the nationality label in the account drawer", catalogError);
                 nationalityLabel = nationalityCode;
             }
         }
@@ -1144,7 +1164,9 @@ public final class HomeActivity extends AppCompatActivity {
             JSONObject payload = notification.payloadJson == null
                     ? null : new JSONObject(notification.payloadJson);
             if (payload != null) requested = payload.optString("screen", "");
-        } catch (Exception ignored) {
+        } catch (Exception payloadError) {
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Reading a Home notification navigation payload", payloadError);
             requested = "";
         }
         switch (requested) {
@@ -1344,6 +1366,8 @@ public final class HomeActivity extends AppCompatActivity {
             formatter.setRoundingMode(RoundingMode.DOWN);
             return formatter.format(amount);
         } catch (NumberFormatException error) {
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Formatting a OneX balance returned by the system", error);
             return "0";
         }
     }
@@ -1370,7 +1394,11 @@ public final class HomeActivity extends AppCompatActivity {
         String total = summary.optString("total_pending_amount", "0");
         try {
             hasPending = hasPending || new BigDecimal(total).compareTo(BigDecimal.ZERO) > 0;
-        } catch (NumberFormatException ignored) { /* OneX's boolean remains authoritative. */ }
+        } catch (NumberFormatException malformedAmount) {
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Reading the pending XTU recharge total", malformedAmount);
+            // The server-provided has_pending flag remains authoritative.
+        }
 
         if (!hasPending) {
             pendingXtuWarningButton.setVisibility(View.GONE);
@@ -1524,22 +1552,6 @@ public final class HomeActivity extends AppCompatActivity {
         });
         pendingXtuSnackbar = snackbar;
         snackbar.show();
-        snackbarView.post(() -> {
-            ViewGroup.LayoutParams rawParams = snackbarView.getLayoutParams();
-            if (rawParams instanceof FrameLayout.LayoutParams) {
-                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) rawParams;
-                params.width = ViewGroup.LayoutParams.MATCH_PARENT;
-                params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-                params.leftMargin = dp(10);
-                params.rightMargin = dp(10);
-                View toolbar = findViewById(R.id.homeToolbar);
-                View progress = findViewById(R.id.homeAuthProgress);
-                int top = toolbar == null ? 0 : toolbar.getHeight();
-                if (progress != null && progress.getVisibility() == View.VISIBLE) top += progress.getHeight();
-                params.topMargin = top + dp(8);
-                snackbarView.setLayoutParams(params);
-            }
-        });
     }
 
     private int dp(float value) {
@@ -1606,6 +1618,8 @@ public final class HomeActivity extends AppCompatActivity {
             saveQrButton.setEnabled(knownUsername);
             saveQrButton.setAlpha(knownUsername ? 1f : 0.4f);
         } catch (WriterException | RuntimeException generationError) {
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Generating the account QR code", generationError);
             drawerQrCode.setImageDrawable(null);
             drawerQrCode.setVisibility(View.GONE);
             saveQrButton.setVisibility(View.GONE);
@@ -1661,13 +1675,15 @@ public final class HomeActivity extends AppCompatActivity {
                 saved = true;
             } catch (WriterException | IOException | RuntimeException error) {
                 saved = false;
+                FailureLogManager.recordJavaException(getApplicationContext(),
+                        "Saving the account QR code to a selected location", error);
             } finally {
                 if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
             }
             final boolean result = saved;
-            mainHandler.post(() -> showMessage(result
-                    ? getString(R.string.account_qr_saved_to_location, fileName)
-                    : getString(R.string.account_qr_save_failed)));
+            if (result) {
+                mainHandler.post(() -> showMessage(getString(R.string.account_qr_saved_to_location, fileName)));
+            }
         });
     }
 
@@ -1685,13 +1701,15 @@ public final class HomeActivity extends AppCompatActivity {
                 saved = true;
             } catch (WriterException | IOException | RuntimeException error) {
                 saved = false;
+                FailureLogManager.recordJavaException(getApplicationContext(),
+                        "Saving the account QR code to the device gallery", error);
             } finally {
                 if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
             }
             final boolean result = saved;
-            mainHandler.post(() -> showMessage(result
-                    ? getString(R.string.account_qr_saved, fileName)
-                    : getString(R.string.account_qr_save_failed)));
+            if (result) {
+                mainHandler.post(() -> showMessage(getString(R.string.account_qr_saved, fileName)));
+            }
         });
     }
 
@@ -1963,8 +1981,23 @@ public final class HomeActivity extends AppCompatActivity {
         showMessage(getString(messageRes));
     }
 
+    /** Displays local storage/search failures inline; exception details are available in the diagnostics list. */
+    private void showHistorySearchInlineError(int messageRes) {
+        if (homeHistoryEmpty == null || homeHistoryEmptyContainer == null) return;
+        homeHistoryTitle.setText(R.string.history_search_results_title);
+        homeHistoryEmpty.setText(messageRes);
+        homeHistoryEmptyContainer.setVisibility(View.VISIBLE);
+        homeHistoryHeader.setVisibility(View.GONE);
+        homeHistoryRecycler.setVisibility(View.GONE);
+        homeHistorySeeAll.setVisibility(View.GONE);
+    }
+
     private void showMessage(String message) {
         if (isFinishing() || isDestroyed() || root == null) return;
+        if (getString(R.string.internet_unavailable).equals(message) && networkStatusMonitor != null) {
+            networkStatusMonitor.refresh();
+            return;
+        }
         View snackbarHost = findViewById(android.R.id.content);
         if (snackbarHost == null) snackbarHost = root;
         Snackbar.make(snackbarHost, message, Snackbar.LENGTH_LONG).show();

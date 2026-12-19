@@ -270,7 +270,7 @@ public final class AccountActionFragment extends Fragment {
 
     private void handleSuccess() {
         if (AccountActionActivity.ACTION_CONTACT.equals(action)) {
-            Snackbar.make(root, R.string.account_action_sent, Snackbar.LENGTH_LONG).show();
+            AppFeedback.showSuccessTop(requireActivity(), getString(R.string.account_action_sent));
             subject.setText("");
             message.setText("");
             currentPassword.setText("");

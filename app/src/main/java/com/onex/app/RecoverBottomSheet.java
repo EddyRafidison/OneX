@@ -62,11 +62,7 @@ public class RecoverBottomSheet extends DialogFragment {
         }
         if (!ApiClient.hasValidatedInternet(requireContext())) {
             Activity host = getActivity();
-            if (host instanceof MainActivity) {
-                ((MainActivity) host).showNetworkUnavailable();
-            } else {
-                showMessage(getString(R.string.internet_unavailable));
-            }
+            showNetworkUnavailableOnSheet(host);
             return;
         }
 
@@ -80,10 +76,17 @@ public class RecoverBottomSheet extends DialogFragment {
                         .put("user", user)
                         .put("seed", recoverySeed));
             } catch (Exception error) {
+                if (!ApiClient.isNetworkUnavailable(error)) {
+                    FailureLogManager.recordRequestException(hostActivity.getApplicationContext(),
+                            "/app/recover-account", error);
+                }
                 response = new JSONObject();
                 try {
                     response.put("auth", ApiClient.isNetworkUnavailable(error) ? "no_internet" : "error");
-                } catch (Exception ignored) { }
+                } catch (Exception payloadError) {
+                    FailureLogManager.recordJavaException(hostActivity.getApplicationContext(),
+                            "Building the recovery failure response", payloadError);
+                }
             }
             JSONObject result = response;
             hostActivity.runOnUiThread(() -> {
@@ -97,7 +100,7 @@ public class RecoverBottomSheet extends DialogFragment {
                             ? getString(R.string.recovery_success)
                             : getString(R.string.recovery_success_to, maskedEmail);
                     if (currentActivity instanceof MainActivity) {
-                        ((MainActivity) currentActivity).showMessage(successMessage);
+                        ((MainActivity) currentActivity).showSuccessMessage(successMessage);
                     }
                     dismissAllowingStateLoss();
                 } else {
@@ -119,7 +122,22 @@ public class RecoverBottomSheet extends DialogFragment {
         if (getDialog() != null) getDialog().setCanceledOnTouchOutside(!value);
     }
 
+    private void showNetworkUnavailableOnSheet(@Nullable Activity host) {
+        if (host == null || host.isFinishing() || host.isDestroyed()) return;
+        View anchor = sheetRoot != null ? sheetRoot : getView();
+        if (host instanceof MainActivity && anchor != null) {
+            ((MainActivity) host).showNetworkUnavailable(anchor);
+        } else {
+            AppFeedback.showNetworkUnavailableSnackbar(host, anchor);
+        }
+    }
+
     private void showMessage(String message) {
+        if (getString(R.string.internet_unavailable).equals(message)) {
+            Activity host = getActivity();
+            showNetworkUnavailableOnSheet(host);
+            return;
+        }
         View view = sheetRoot != null ? sheetRoot : getView();
         if (view != null) Snackbar.make(view, message, Snackbar.LENGTH_LONG).show();
     }
@@ -140,6 +158,25 @@ public class RecoverBottomSheet extends DialogFragment {
     @Override
     public void onStart() {
         super.onStart();
-        if (getDialog() instanceof BottomSheetDialog) expandSheet((BottomSheetDialog) getDialog());
+        if (getDialog() instanceof BottomSheetDialog) {
+            expandSheet((BottomSheetDialog) getDialog());
+            FailureBannerController.registerDialogHost(getActivity(), getDialog());
+            Activity host = getActivity();
+            View anchor = sheetRoot != null ? sheetRoot : getView();
+            if (host instanceof MainActivity && anchor != null) {
+                ((MainActivity) host).showNetworkUnavailable(anchor);
+            }
+        }
+    }
+
+    @Override
+    public void onStop() {
+        Activity host = getActivity();
+        View anchor = sheetRoot != null ? sheetRoot : getView();
+        if (host instanceof MainActivity) {
+            ((MainActivity) host).clearNetworkUnavailableAnchor(anchor);
+        }
+        FailureBannerController.unregisterDialogHost(getDialog());
+        super.onStop();
     }
 }

@@ -159,6 +159,10 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
             display.setTimeZone(TimeZone.getDefault());
             return display.format(parsed);
         } catch (RuntimeException invalidTimestamp) {
+            if (context != null) {
+                FailureLogManager.recordJavaException(context.getApplicationContext(),
+                        "Formatting a transaction history timestamp", invalidTimestamp);
+            }
             return utc;
         }
     }

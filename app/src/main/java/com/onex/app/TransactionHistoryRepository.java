@@ -179,6 +179,7 @@ public final class TransactionHistoryRepository {
             } catch (ApiClient.NetworkUnavailableException unavailable) {
                 finalResult[0] = SyncResult.offline();
             } catch (Exception error) {
+                FailureLogManager.recordRequestException(context, HISTORY_PATH, error);
                 finalResult[0] = SyncResult.failure("history_sync_failed");
             } finally {
                 List<Callback> waiting;
@@ -241,6 +242,7 @@ public final class TransactionHistoryRepository {
             } catch (ApiClient.NetworkUnavailableException unavailable) {
                 postResult(callback, SyncResult.offline());
             } catch (Exception error) {
+                FailureLogManager.recordRequestException(appContext, HISTORY_PATH, error);
                 postResult(callback, SyncResult.failure("history_older_load_failed"));
             } finally {
                 List<Callback> waiting;

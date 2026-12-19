@@ -191,6 +191,21 @@
                         android:visibility="gone"
                         app:cornerRadius="14dp"
                         app:rippleColor="@color/onex_interaction_ripple" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnDebugFailureTest"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/debug_test_failure_banner"
+                        android:textAllCaps="false"
+                        android:textColor="@color/onex_error"
+                        android:textSize="12sp"
+                        android:visibility="gone"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="@color/onex_error"
+                        app:rippleColor="@color/onex_interaction_ripple" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

@@ -16,6 +16,7 @@ The application is built with **Java and Android XML layouts**. Its interface is
 - [API configuration](#api-configuration)
 - [Permissions and security](#permissions-and-security)
 - [Notifications and synchronization](#notifications-and-synchronization)
+- [Message feedback and diagnostics](#message-feedback-and-diagnostics)
 - [Localization](#localization)
 - [Build and verification notes](#build-and-verification-notes)
 - [License](#license)
@@ -174,6 +175,20 @@ OneX uses an authenticated **in-app notification inbox** with local Room-backed 
 
 The current Android project does not implement Firebase Cloud Messaging or Telegram delivery. The in-app inbox is not an instant push channel and does not promise immediate notification while the application is closed or the device is offline.
 
+## Message feedback and diagnostics
+
+OneX separates positive server confirmations from errors and ordinary interface feedback:
+
+- A **top Snackbar** is reserved for positive confirmations returned by OneX.
+- Local validation, copy confirmations, permission guidance and other ordinary messages use the **bottom Snackbar**. Network unavailability is also reported at the bottom on ordinary screens.
+- Network unavailability is reported with the same complete message on ordinary screens: **“Internet unavailable. Click to open Settings”**. The entire bottom Snackbar surface is clickable and opens Android network settings. On Home, the same wording appears in a red TextView occupying the status strip in place of the horizontal progress indicator; the full TextView is clickable, and it is hidden by default and restored when validated Internet access returns. Bottom-sheet Fragments use a Snackbar anchored inside the modal window, so the whole notice remains visible and clickable instead of appearing behind the sheet.
+- Failed OneX requests and unexpected Java exceptions are stored in a local diagnostics history, not displayed as Snackbars. API responses are logged centrally once; higher-level screens add a fallback entry only when the response has no recognized failure reason, avoiding duplicate records. A compact red diagnostic banner appears at the bottom of normal screens and inside active registration/recovery sheets for three seconds after a new incident. It contains only the latest reason (up to three lines), a warning icon and a centered **View all** action. The banner slides in from the left and exits to the right; each new incident updates the displayed reason and restarts the three-second timer. Its fixed overlay consumes touches in the banner area until the exit animation finishes, preventing taps from reaching views behind it. **View all** opens the complete **Failures and bugs** history.
+- Each diagnostics entry includes its category, date/time and reason. Java exception details include a bounded stack trace. The Copy action copies the diagnostic text to the clipboard. The RecyclerView refreshes immediately if a new incident is recorded while the diagnostics screen is open.
+- Uncaught Java exceptions are committed to local storage before the normal crash handler is called. Since the process terminates, the saved crash entry is presented in the diagnostic banner when the login screen opens after the next restart. Diagnostics raised while SplashActivity is visible are also held until the login screen; SplashActivity never displays the banner. Caught unexpected exceptions can be recorded immediately.
+- The diagnostics log is local to the device (up to 100 recent entries); OneX does not upload these logs automatically. The user can copy an entry and share it through their chosen support channel.
+
+Existing Dialog and AlertDialog flows are preserved. Routine field validation and expected permission/network state handling are not treated as unexpected Java bugs.
+
 ## Localization
 
 English resources are stored in `app/src/main/res/values/`; French translations are stored in `app/src/main/res/values-fr/`. When adding or changing user-facing text, keep both resource sets aligned, including formatted string parameters and plurals where applicable.
@@ -182,9 +197,11 @@ English resources are stored in `app/src/main/res/values/`; French translations 
 
 The repository includes implementation notes under `docs/`. These documents describe selected application behaviors and integration contracts; they are not substitutes for running the application against a configured backend.
 
+Build note for this supplied source snapshot: it contains the `app/` module and Gradle wrapper support files, but the uploaded archive did not include the root-level `gradlew`, `gradlew.bat`, `settings.gradle(.kts)` or root `build.gradle(.kts)` files. Restore these from the complete AndroidIDE/Android Studio project before invoking Gradle. The wrapper properties specify Gradle 9.0.0.
+
 Before a release:
 
-- Build the intended variant with the checked-in Gradle wrapper.
+- Build the intended variant from the complete project root with the Gradle wrapper.
 - Run the Java deprecation check and Android lint.
 - Test sign-in, registration, recovery, account/device actions, transaction history, notifications, QR scanning and financial workflows against the matching OneX platform version.
 - Verify seller-market admission, global suspension messaging and the remaining-time dialog against OneX platform responses.
@@ -216,6 +233,20 @@ L’application est développée en **Java**, avec des interfaces Android XML et
 - Affichage et lecture de QR codes OneX par caméra ou depuis une image.
 - Accès aux Conditions générales, à la Politique de confidentialité et à la FAQ hors ligne, également accessible depuis les formulaires d’opérations financières.
 
+### Messages et diagnostics
+
+OneX distingue les confirmations positives du système, les messages ordinaires et les incidents :
+
+- Le **Snackbar supérieur** est réservé aux confirmations positives renvoyées par OneX.
+- Les validations locales, confirmations de copie, consignes d’autorisation et autres messages habituels utilisent le **Snackbar inférieur**. L’indisponibilité d’Internet y est également signalée sur les écrans ordinaires.
+- Sur Home, l’absence d’Internet est signalée par un court bandeau rouge dans la zone de statut, à la place de la barre de progression horizontale. Il est masqué par défaut, disparaît lorsque la connexion Internet est de nouveau validée et affiche le texte complet « Connexion Internet indisponible. Appuyez pour ouvrir les paramètres » ; toute la surface du TextView est cliquable et ouvre les réglages réseau Android. Dans les BottomSheets d’inscription et de récupération, le Snackbar est ancré dans la fenêtre modale afin de rester visible au-dessus de l’écran parent ; toute sa surface ouvre les paramètres réseau.
+- Les requêtes OneX échouées et les exceptions Java inattendues sont enregistrées dans un historique local de diagnostics, sans Snackbar. Les réponses API sont journalisées une seule fois dans la couche centrale ; les écrans n’ajoutent une entrée de secours que si aucun motif d’échec reconnu n’est disponible, afin d’éviter les doublons. Un bandeau rouge compact apparaît en bas des écrans normaux et à l’intérieur des feuilles d’inscription/récupération pendant trois secondes après un nouvel incident. Il affiche uniquement le dernier motif (trois lignes maximum), une icône d’alerte et l’action centrée **Tout voir**. Il entre depuis la gauche et sort vers la droite ; chaque nouvel incident actualise le motif et relance le délai de trois secondes. La couche overlay fixe intercepte les clics dans sa zone jusqu’à la fin de l’animation de sortie afin qu’aucun élément situé derrière ne reçoive ces clics. **Tout voir** ouvre l’historique complet **Échecs et erreurs**.
+- Chaque entrée indique sa catégorie, sa date et son motif. Les exceptions Java incluent une trace technique limitée. Le bouton **Copier** place les informations de diagnostic dans le presse-papiers. La liste RecyclerView se met à jour immédiatement lorsqu’un nouvel incident est enregistré pendant que cette page est ouverte.
+- Les exceptions Java non interceptées sont enregistrées de façon synchrone avant l’appel au gestionnaire normal de crash. Comme le processus s’arrête, l’entrée du crash est présentée dans le bandeau lorsque la page de connexion s’ouvre après le redémarrage. Les incidents provenant du Splashscreen sont également reportés jusqu’à la page de connexion ; le Splashscreen n’affiche jamais le bandeau. Les exceptions inattendues interceptées peuvent être enregistrées immédiatement.
+- L’historique est conservé localement sur l’appareil (jusqu’à 100 entrées récentes) ; OneX ne téléverse pas automatiquement ces diagnostics. L’utilisateur peut copier une entrée et la partager par le canal d’assistance de son choix.
+
+Les parcours Dialog et AlertDialog existants sont conservés. Les validations habituelles des champs et les états attendus des autorisations ou du réseau ne sont pas considérés comme des bugs Java inattendus.
+
 ### Environnement de développement
 
 - JDK 17 et Android Studio compatible avec Android Gradle Plugin 8.13.0.
@@ -223,7 +254,9 @@ L’application est développée en **Java**, avec des interfaces Android XML et
 - Gradle Wrapper 9.0.0.
 - `minSdk 24` (Android 7.0), `targetSdk 34`.
 
-Compiler l’application en mode debug :
+L’archive source reçue pour cette mise à jour contient le module `app/` et les fichiers de support du wrapper, mais pas les fichiers racine `gradlew`, `gradlew.bat`, `settings.gradle(.kts)` et `build.gradle(.kts)`. Il faut les restaurer depuis le projet AndroidIDE/Android Studio complet avant de lancer Gradle. La configuration du wrapper indique Gradle 9.0.0.
+
+Compiler l’application en mode debug depuis la racine du projet complet :
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -238,3 +271,19 @@ Vérifier la compilation Java et les avertissements d’API dépréciées :
 Le système OneX reste la référence pour les soldes, les droits d’accès, l’éligibilité, les résultats financiers, l’état du Marché des vendeurs et les notifications. Les notifications sont synchronisées dans l’application lorsque la connexion à OneX est disponible ; elles ne constituent pas un service push instantané.
 
 Pour les détails techniques, consultez le dossier `docs/` et les fichiers de configuration Gradle du projet.
+
+### Vérification du bandeau de diagnostic en Debug
+
+Les builds **Debug** affichent sur la page de connexion le bouton **Tester l’alerte de diagnostic**. Son activation déclenche volontairement une `IllegalStateException`, immédiatement interceptée puis enregistrée par `FailureLogManager`. Le bandeau de diagnostic apparaît ainsi sans fermer l’application. Ce bouton est masqué dans les builds **Release** et ne simule pas un crash fatal.
+
+Les quatre écrans d’action financière et les écrans d’action du compte démarrent désormais `NetworkStatusMonitor` pendant toute leur présence à l’écran. Le Snackbar persistant d’indisponibilité Internet apparaît donc dès que la connexion validée manque, avant même l’envoi d’une opération. Toute sa surface possède un Ripple visible adapté au thème.
+
+Dans la recherche d’historique de Home, le message « aucun résultat » n’est présenté que si un terme de recherche est saisi ou si un filtre directionnel est sélectionné. Un champ de nom d’utilisateur vide avec le filtre **Tous** correspond à l’affichage normal de l’historique récent et conserve son état vide habituel.
+
+## Debug diagnostic banner test
+
+On Debug builds only, the login screen includes **Test diagnostic alert**. Tapping it deliberately throws and immediately catches an `IllegalStateException`, records it through `FailureLogManager`, and verifies that the bottom diagnostic banner appears without terminating the app. The control is hidden in Release builds and does not simulate a fatal crash.
+
+The four financial action screens and the account-action screens now start `NetworkStatusMonitor` for their full visible lifecycle. This means the persistent, fully clickable offline Snackbar appears as soon as validated Internet is unavailable, even before the user submits an operation. The network Snackbar surface now has a visible theme-aware Ripple foreground.
+
+The Home history search only displays a no-results search message when a non-empty username term or a directional filter is actually selected. An empty username field with the **All** filter is treated as the normal recent-history view and uses its ordinary empty state.

@@ -134,7 +134,8 @@ public final class SignInViewModel extends AndroidViewModel {
         } catch (ApiClient.NetworkUnavailableException error) {
             fail(null, R.string.internet_unavailable);
         } catch (Exception error) {
-            fail(null, R.string.network_error);
+            FailureLogManager.recordRequestException(getApplication(), "/app/device/challenge", error);
+            fail(null, 0);
         }
     }
 
@@ -191,7 +192,8 @@ public final class SignInViewModel extends AndroidViewModel {
         } catch (ApiClient.NetworkUnavailableException error) {
             fail(null, R.string.internet_unavailable);
         } catch (Exception error) {
-            fail(null, R.string.network_error);
+            FailureLogManager.recordRequestException(getApplication(), "/app/signin", error);
+            fail(null, 0);
         }
     }
 
@@ -219,6 +221,11 @@ public final class SignInViewModel extends AndroidViewModel {
                     publish(new UiState(Status.PASSWORD_CHANGED, 100, response,
                             R.string.password_changed));
                 } else {
+                    if (FailureLogManager.extractServerFailureReason("/app/modify-pin-or-password",
+                            response, response.optInt("_http_status", 200)) == null) {
+                        FailureLogManager.recordServerFailure(getApplication(),
+                                "/app/modify-pin-or-password", "OneX rejected the password update.");
+                    }
                     passwordChangeInProgress = false;
                     publish(new UiState(Status.PASSWORD_CHANGE_FAILED, 100, response, 0));
                 }
@@ -227,6 +234,7 @@ public final class SignInViewModel extends AndroidViewModel {
                 publish(new UiState(Status.PASSWORD_CHANGE_FAILED, 100, null,
                         R.string.internet_unavailable));
             } catch (Exception error) {
+                FailureLogManager.recordRequestException(getApplication(), "/app/modify-pin-or-password", error);
                 passwordChangeInProgress = false;
                 publish(new UiState(Status.PASSWORD_CHANGE_FAILED, 100, null,
                         R.string.network_error));
@@ -271,9 +279,10 @@ public final class SignInViewModel extends AndroidViewModel {
                 if (response.has("legal_document_updates") && response.has("account_profile")) {
                     accountSnapshot.postValue(response);
                 }
-            } catch (Exception ignored) {
-                // Connectivity feedback is centralized by ApiClient/NetworkStatusMonitor.
-                // A transient refresh error must not navigate away from the active home screen.
+            } catch (Exception error) {
+                FailureLogManager.recordRequestException(getApplication(),
+                        "/app/user-last-stock (account refresh)", error);
+                // A transient refresh error is logged without navigating away from Home.
             } finally {
                 boolean runPendingRefresh;
                 String pendingLanguage;
@@ -325,6 +334,16 @@ public final class SignInViewModel extends AndroidViewModel {
 
     private void fail(JSONObject response, int messageRes) {
         if (cancelled) return;
+        if (response != null) {
+            if (FailureLogManager.extractServerFailureReason("/app/signin", response,
+                    response.optInt("_http_status", 200)) == null) {
+                FailureLogManager.recordServerFailure(getApplication(), "/app/signin",
+                        "The authentication response was rejected.");
+            }
+        } else if (messageRes != 0 && messageRes != R.string.internet_unavailable) {
+            FailureLogManager.recordServerFailure(getApplication(), "/app/signin",
+                    "The authentication response was incomplete.");
+        }
         password = "";
         if (!sessionToken.isEmpty() && deviceAuth != null) {
             deviceAuth.clearSessionToken();

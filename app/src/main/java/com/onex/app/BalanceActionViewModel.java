@@ -458,6 +458,8 @@ public final class BalanceActionViewModel extends AndroidViewModel {
             latestDepositOverview = fallback;
             publishDepositOverview(fallback);
         } catch (Exception exception) {
+            FailureLogManager.recordRequestException(getApplication(),
+                    "Refreshing OneX deposit availability", exception);
             DepositOverviewState fallback = current == null
                     ? emptyDepositOverview(false, !snapshotFresh)
                     : current.withLoading(false, !snapshotFresh);
@@ -542,6 +544,8 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         } catch (ApiClient.NetworkUnavailableException unavailable) {
             publishDisbursementStatus(new DisbursementStatusState(false, cached, true));
         } catch (Exception exception) {
+            FailureLogManager.recordRequestException(getApplication(),
+                    "/app/user-last-stock (disbursement availability)", exception);
             publishDisbursementStatus(new DisbursementStatusState(false, cached, false));
         } finally {
             synchronized (this) { disbursementStatusLoading = false; }
@@ -678,6 +682,8 @@ public final class BalanceActionViewModel extends AndroidViewModel {
             publishSellerCampaignPreference(new SellerCampaignPreferenceState(
                     false, false, true, false, cachedPercentage, "", Collections.emptyMap()));
         } catch (Exception exception) {
+            FailureLogManager.recordRequestException(getApplication(),
+                    "/app/user-last-stock (seller campaign preference)", exception);
             publishSellerCampaignPreference(new SellerCampaignPreferenceState(
                     false, false, networkUnavailable, false, cachedPercentage, "", Collections.emptyMap()));
         } finally {
@@ -754,6 +760,8 @@ public final class BalanceActionViewModel extends AndroidViewModel {
             publishFreeBalance(new FreeBalanceState(false, false, true, latestFreeXtuBalance,
                     "network_unavailable"));
         } catch (Exception exception) {
+            FailureLogManager.recordRequestException(getApplication(),
+                    "/app/user-last-stock (XTU-Free balance)", exception);
             publishFreeBalance(new FreeBalanceState(false, false, false, latestFreeXtuBalance,
                     "snapshot_unavailable"));
         } finally {
@@ -871,6 +879,13 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                     throw new IllegalArgumentException("Unsupported financial action");
             }
             boolean success = isSuccessful(action, operationMode, response);
+            if (!success && response != null) {
+                String endpoint = endpointForAction(action, operationMode);
+                String reason = FailureLogManager.extractServerFailureReason(
+                        endpoint, response, response.optInt("_http_status", 200));
+                if (reason == null) FailureLogManager.recordServerFailure(getApplication(), endpoint,
+                        "OneX rejected the financial operation.");
+            }
             if (BalanceActionActivity.ACTION_SELL.equals(action) && success && response != null) {
                 int acceptedPercentage = response.optInt("seller_res", -1);
                 if (isAllowedSellerRes(acceptedPercentage)) rememberSellerResPercentage(acceptedPercentage);
@@ -879,6 +894,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         } catch (ApiClient.NetworkUnavailableException unavailable) {
             finish(new ResultState(action, false, false, true, error("network_unavailable"), false, operationMode));
         } catch (Exception exception) {
+            FailureLogManager.recordRequestException(getApplication(), "OneX financial action", exception);
             finish(new ResultState(action, false, false, false,
                     error("request_failed"), false, operationMode));
         } finally {
@@ -1025,6 +1041,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         } catch (ApiClient.NetworkUnavailableException unavailable) {
             finish(new ResultState(action, false, false, true, error("network_unavailable"), true, operationMode));
         } catch (Exception exception) {
+            FailureLogManager.recordRequestException(getApplication(), "OneX financial action", exception);
             finish(new ResultState(action, false, false, false,
                     error("request_failed"), true, operationMode));
         } finally {
@@ -1084,6 +1101,17 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     }
 
     /** Detects an unsuccessful profile snapshot without treating the legacy numeric msg as an error. */
+    private String endpointForAction(String action, String operationMode) {
+        if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) return "/app/deposit-address";
+        if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
+            return BalanceActionActivity.TRANSFER_MODE_SYSTEM_DISBURSEMENT.equals(operationMode)
+                    ? "/app/disbursement" : "/app/transfer-xtu";
+        }
+        if (BalanceActionActivity.ACTION_SELL.equals(action)) return "/app/join-system-sellers";
+        if (BalanceActionActivity.ACTION_WITHDRAW.equals(action)) return "/app/withdraw-xtu";
+        return "OneX financial action";
+    }
+
     private boolean isSnapshotFailure(JSONObject response, String message) {
         if (response == null || isAuthFailure(response)) return true;
         String normalized = message == null ? "" : message.trim().toLowerCase(Locale.ROOT);
@@ -1097,8 +1125,9 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         JSONObject payload = new JSONObject();
         try {
             payload.put("client_error", code);
-        } catch (org.json.JSONException ignored) {
-            // A fixed key and string value cannot normally fail; keep a valid empty payload as fallback.
+        } catch (org.json.JSONException payloadError) {
+            FailureLogManager.recordJavaException(getApplication(),
+                    "Building the financial request payload", payloadError);
         }
         return payload;
     }

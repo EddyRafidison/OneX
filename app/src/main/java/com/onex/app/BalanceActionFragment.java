@@ -1143,8 +1143,7 @@ public final class BalanceActionFragment extends Fragment {
             if (requireActivity() instanceof BalanceActionActivity) {
                 ((BalanceActionActivity) requireActivity()).refreshNetworkWarning();
             }
-            showError(R.string.balance_action_network_unavailable);
-            return;
+            return; // NetworkStatusMonitor owns the single bottom offline warning.
         }
         if (BalanceActionActivity.ACTION_SELL.equals(action) && !state.success && state.response != null) {
             restoreSellerSelection(state.response.optInt("seller_res", -1));
@@ -1344,8 +1343,19 @@ public final class BalanceActionFragment extends Fragment {
 
     private void showServerError(JSONObject response) {
         if (response == null) {
+            FailureLogManager.recordServerFailure(requireContext().getApplicationContext(),
+                    "OneX financial action", "The request returned no response.");
             showError(R.string.balance_action_server_error);
             return;
+        }
+        String endpoint = BalanceActionActivity.ACTION_DEPOSIT.equals(action) ? "/app/deposit-address"
+                : BalanceActionActivity.ACTION_TRANSFER.equals(action) ? "/app/transfer-xtu"
+                : BalanceActionActivity.ACTION_SELL.equals(action) ? "/app/join-system-sellers"
+                : "/app/withdraw-xtu";
+        if (FailureLogManager.extractServerFailureReason(endpoint, response,
+                response.optInt("_http_status", 200)) == null) {
+            FailureLogManager.recordServerFailure(requireContext().getApplicationContext(), endpoint,
+                    response.optString("reason", response.optString("status", "OneX rejected the operation.")));
         }
         String clientError = response.optString("client_error", "");
         switch (clientError) {
@@ -1372,7 +1382,9 @@ public final class BalanceActionFragment extends Fragment {
                         response.optString("minimum", "")));
                 return;
             case "network_unavailable":
-                showError(R.string.balance_action_network_unavailable);
+                if (requireActivity() instanceof BalanceActionActivity) {
+                    ((BalanceActionActivity) requireActivity()).refreshNetworkWarning();
+                }
                 return;
             case "status_reference_missing":
                 showError(R.string.balance_action_status_reference_missing);
