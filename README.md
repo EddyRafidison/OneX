@@ -40,15 +40,16 @@ The application is built with **Java and Android XML layouts**. Its interface is
 
 - **Account access:** sign-in, account registration, account recovery, and authenticated session handling.
 - **Registration and identity information:** country selection, identity-document details and image selection, BNB Smart Chain public wallet address entry, and an explicit review of submitted details and legal consent.
-- **Account and device management:** account information, registered-device status, account security actions, and account deletion requests subject to server-side checks.
-- **Financial account interface:** account balances and the financial actions made available to the authenticated account by the OneX server, including the Seller Market screen and its eligibility and availability checks.
+- **Account and device management:** account information, registered-device status, account security actions, and account deletion requests subject to OneX eligibility and safety checks.
+- **Financial account interface:** account balances and authenticated financial actions, including BSC-USD deposits, XTU returns for XTU-Free qualification, P2P transfers, XTU withdrawals, OneX disbursements and Seller Market participation.
 - **Transaction history:** account-scoped local caching, transaction details, filtering and search, with older records loaded in pages. History synchronization is designed to request at most 50 records per page.
 - **In-app notifications:** unread badge, notification preview, full notification inbox, read status, and account-scoped local caching.
 - **QR code tools:** display of the account QR code and scanning of OneX recipient QR codes using the camera or an image selected from the device.
-- **Legal information:** access to the Terms & Conditions and Privacy Policy from the application.
+- **Legal information and help:** access to the Terms & Conditions, Privacy Policy and an offline English/French FAQ, including a direct FAQ link from financial action forms.
 - **Language support:** English and French resources.
+- **Deposit modes:** BSC-USD credits XTU assets; eligible returns of previously withdrawn XTU may qualify the separate XTU-Free balance. XTU-Free is reserved for eligible OneX disbursement requests and cannot be used to purchase XTU assets.
 
-The server remains authoritative for account status, balances, eligibility, transaction outcomes, seller-market availability, and notification state. Local data is used to support the user interface and offline access to previously synchronized records; it does not replace server validation.
+OneX remains authoritative for account status, balances, eligibility, transaction outcomes, seller-market availability, and notification state. Local data is used to support the user interface and offline access to previously synchronized records; it does not replace validation performed by OneX.
 
 ## Technology stack
 
@@ -126,7 +127,7 @@ The build configuration treats Java deprecation warnings as errors (`-Werror`) a
 │   ├── proguard-rules.pro
 │   └── src/main/
 │       ├── AndroidManifest.xml
-│       ├── assets/                 # Shared country catalogue
+│       ├── assets/                 # Country catalogue and offline bilingual FAQ
 │       ├── java/com/onex/app/      # Activities, fragments, ViewModels and data layer
 │       ├── java/com/onex/security/ # Device authorization support
 │       └── res/                    # Layouts, drawables, themes and localized strings
@@ -153,7 +154,7 @@ buildConfigField(
 )
 ```
 
-For a separate development or staging environment, update this value through the project's build configuration before building that variant. The Android client expects an HTTPS API origin. Do not add API secrets, database credentials, private keys, signing secrets, or other server-only credentials to the mobile application.
+For a separate development or staging environment, update this value through the project's build configuration before building that variant. The Android client expects an HTTPS API origin. Do not add API secrets, database credentials, private keys, signing secrets, or other OneX-internal credentials to the mobile application.
 
 The build generates a timestamp-based version name in UTC using `yyyyMMddHHmm`. The numeric Android `versionCode` is generated from seconds elapsed since `2020-01-01T00:00:00Z`, with a check against Android's supported maximum.
 
@@ -165,11 +166,11 @@ The manifest currently declares:
 - `ACCESS_NETWORK_STATE` — network-connectivity checks.
 - `CAMERA` — live QR-code scanning. Camera hardware is declared optional, and the app also supports selecting a QR image from device storage.
 
-Cleartext network traffic is disabled in the application manifest (`android:usesCleartextTraffic="false"`). Account authorization and financial decisions must be validated by the OneX server. Never commit real user documents, account recovery phrases, wallet private keys, production credentials, or release keystores to the repository.
+Cleartext network traffic is disabled in the application manifest (`android:usesCleartextTraffic="false"`). Account authorization and financial decisions must be validated by the OneX system. Never commit real user documents, account recovery phrases, wallet private keys, production credentials, or release keystores to the repository.
 
 ## Notifications and synchronization
 
-OneX uses an authenticated **in-app notification inbox** with local Room-backed caching. The application synchronizes notification state when it can contact the server. Previously synchronized notifications can remain visible locally while offline, but new server events cannot be fetched without connectivity.
+OneX uses an authenticated **in-app notification inbox** with local Room-backed caching. The application synchronizes notification state when it can contact OneX. Previously synchronized notifications can remain visible locally while offline, but new OneX platform events cannot be fetched without connectivity.
 
 The current Android project does not implement Firebase Cloud Messaging or Telegram delivery. The in-app inbox is not an instant push channel and does not promise immediate notification while the application is closed or the device is offline.
 
@@ -185,8 +186,8 @@ Before a release:
 
 - Build the intended variant with the checked-in Gradle wrapper.
 - Run the Java deprecation check and Android lint.
-- Test sign-in, registration, recovery, account/device actions, transaction history, notifications, QR scanning and financial workflows against the matching server version.
-- Verify seller-market admission, global suspension messaging and the remaining-time dialog against server responses.
+- Test sign-in, registration, recovery, account/device actions, transaction history, notifications, QR scanning and financial workflows against the matching OneX platform version.
+- Verify seller-market admission, global suspension messaging and the remaining-time dialog against OneX platform responses.
 - Confirm that release signing and distribution settings are supplied securely by the release environment.
 
 A successful source inspection or XML parse alone does not establish that an APK has been built or fully tested on a device. Record the results of actual build and device tests for each release.
@@ -199,21 +200,21 @@ No `LICENSE` file is included in this Android project archive. Add the license s
 
 ## Présentation en français
 
-OneX est l’application Android cliente de la plateforme OneX. Elle fournit une interface mobile pour l’accès sécurisé au compte, l’inscription, la récupération du compte, la gestion des informations et des appareils, les fonctionnalités financières disponibles côté serveur, l’historique des transactions et la boîte de réception des notifications intégrées.
+OneX est l’application Android cliente de la plateforme OneX. Elle fournit une interface mobile pour l’accès sécurisé au compte, l’inscription, la récupération du compte, la gestion des informations et des appareils, les fonctionnalités financières proposées par le système OneX, l’historique des transactions et la boîte de réception des notifications intégrées.
 
-L’application est développée en **Java**, avec des interfaces Android XML et les composants Material. Elle propose des ressources en français et en anglais.
+L’application est développée en **Java**, avec des interfaces Android XML et les composants Material. Elle propose des ressources en français et en anglais. La recharge BSC-USD crédite des actifs XTU ; le retour de XTU précédemment retirés peut qualifier un solde interne XTU-Free, réservé aux demandes de décaissement OneX et non à l’achat d’actifs XTU.
 
 ### Fonctionnalités principales
 
 - Connexion, inscription et récupération du compte.
 - Saisie des informations d’identité, sélection du pays, ajout des images des documents et récapitulatif avant confirmation.
 - Consultation du compte, état de l’appareil autorisé et actions de sécurité.
-- Consultation des soldes et accès aux opérations financières autorisées par le serveur OneX.
-- Accès au Marché des vendeurs, avec vérification de l’éligibilité et de la disponibilité globale par le serveur.
+- Consultation des soldes et accès aux opérations financières autorisées par OneX.
+- Accès au Marché des vendeurs, avec vérification de l’éligibilité et de la disponibilité globale par OneX.
 - Historique des transactions avec cache local, recherche, filtres, détails et chargement paginé (jusqu’à 50 enregistrements par page).
 - Notifications intégrées, badge des éléments non lus, consultation complète et cache local.
 - Affichage et lecture de QR codes OneX par caméra ou depuis une image.
-- Accès aux Conditions générales et à la Politique de confidentialité.
+- Accès aux Conditions générales, à la Politique de confidentialité et à la FAQ hors ligne, également accessible depuis les formulaires d’opérations financières.
 
 ### Environnement de développement
 
@@ -234,6 +235,6 @@ Vérifier la compilation Java et les avertissements d’API dépréciées :
 ./gradlew :app:checkDeprecatedApiUsage
 ```
 
-Le serveur OneX reste l’autorité pour les soldes, les droits d’accès, l’éligibilité, les résultats financiers, l’état du Marché des vendeurs et les notifications. Les notifications sont synchronisées dans l’application lorsque la connexion au serveur est disponible ; elles ne constituent pas un service push instantané.
+Le système OneX reste la référence pour les soldes, les droits d’accès, l’éligibilité, les résultats financiers, l’état du Marché des vendeurs et les notifications. Les notifications sont synchronisées dans l’application lorsque la connexion à OneX est disponible ; elles ne constituent pas un service push instantané.
 
 Pour les détails techniques, consultez le dossier `docs/` et les fichiers de configuration Gradle du projet.

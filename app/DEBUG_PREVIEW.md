@@ -13,11 +13,11 @@ The preview banner remains visible on the Home and action screens so it cannot b
 ## Safety boundaries
 
 - The preview is enabled only when `BuildConfig.DEBUG` is true and the explicit preview intent flag is present.
-- It does not create, simulate, or persist an authenticated server session.
+- It does not create, simulate, or persist an authenticated OneX account session.
 - The preview uses the reserved local identity `DEBUG-PREVIEW`; it does not use the last signed-in username.
 - Balances and profile fields are shown as unavailable, not as fabricated account data.
 - History and notifications can display only local Room records scoped to `DEBUG-PREVIEW`; no sample financial or notification records are fabricated.
-- Refresh, mark-as-read, account changes, deposits, transfers, seller-campaign submissions, withdrawals, and status checks are not sent to the server in preview mode.
+- Refresh, mark-as-read, account changes, deposits, transfers, seller-campaign submissions, withdrawals, and status checks are not sent to the OneX in preview mode.
 - Form fields and client-side validation remain available for interface testing. The Contact OneX form can be opened from the FAQ, but its submission is blocked in preview mode.
 - Normal sign-in and all authenticated behavior are unchanged. Release builds cannot activate this preview because the guard checks `BuildConfig.DEBUG`.
 
@@ -30,3 +30,5 @@ The source archive is the Android module snapshot. Build it from the complete On
 - The Seller Market admission screen retains its seller/buyer privacy explanation in preview mode, followed by a visible preview-only notice.
 - The deposit screen displays its participant-privacy explanation locally, including in preview mode; live deposit addresses and reserve figures remain unavailable in the preview.
 - The XTU amount icon is used in the Transfer and Withdraw forms.
+- Every financial action form offers a direct link to the offline FAQ; opening it preserves the Debug Preview flag.
+- The Deposit screen labels its two modes BSC-USD and XTU-Free. The XTU-Free mode still asks for an eligible XTU return from the registered wallet; it does not ask for a separate XTU-Free token.

@@ -586,7 +586,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         }
     }
 
-    /** Loads the account's saved seller reservation percentage from its signed server snapshot. */
+    /** Loads the account's saved seller reservation percentage from its signed OneX snapshot. */
     public synchronized void refreshSellerCampaignPreference() {
         if (cleared || sellerCampaignPreferenceLoading || running) return;
         String storedUsername = getLastUsername();
@@ -985,7 +985,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                 "/app/xtu2wallet", body, deviceAuth, token, REQUEST_TIMEOUT_MS);
     }
 
-    /** Explicit user opt-in: the server applies eligibility and reserves seller-campaign assets. */
+    /** Explicit user opt-in: OneX applies eligibility and reserves seller-campaign assets. */
     private JSONObject requestSellerCampaignJoin(String username, String password, String token,
                                                   OneXDeviceAuth deviceAuth,
                                                   int sellerResPercentage) throws Exception {

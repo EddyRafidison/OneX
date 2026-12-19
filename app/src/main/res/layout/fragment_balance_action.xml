@@ -97,6 +97,27 @@
                 android:textSize="13sp" />
         </com.google.android.material.card.MaterialCardView>
 
+        <TextView
+            android:id="@+id/tvBalanceActionFaqHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_text_click_ripple"
+            android:clickable="true"
+            android:drawableStart="@drawable/ic_help"
+            android:drawablePadding="8dp"
+            android:drawableTint="?attr/colorPrimary"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="40dp"
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp"
+            android:text="@string/balance_action_faq_hint"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="12sp" />
+
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardSellerResSelection"
             android:layout_width="match_parent"
@@ -332,6 +353,16 @@
                 android:background="@drawable/bg_text_click_ripple" />
         </RadioGroup>
 
+        <TextView
+            android:id="@+id/tvDepositModesHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineSpacingExtra="1dp"
+            android:text="@string/balance_action_deposit_modes_hint"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="12sp"
+            android:visibility="gone" />
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardDepositAddress"
@@ -551,6 +582,7 @@
 
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView
                     android:id="@+id/etBalanceActionRecipient"
+                    style="@style/Widget.Material3.AutoCompleteTextView.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:autofillHints="username"

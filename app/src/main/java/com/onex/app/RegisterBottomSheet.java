@@ -391,7 +391,7 @@ public class RegisterBottomSheet extends DialogFragment {
     }
 
     private void showDatePicker() {
-        // Use the same UTC calendar day as the server-side age policy.
+        // Use the same UTC calendar day as the OneX age policy.
         Calendar adultCutoffUtc = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.ROOT);
         adultCutoffUtc.set(Calendar.HOUR_OF_DAY, 0);
         adultCutoffUtc.set(Calendar.MINUTE, 0);
@@ -893,7 +893,7 @@ public class RegisterBottomSheet extends DialogFragment {
                     .put("email", mail)
                     .put("birth", date)
                     .put("addr", homeAddress)
-                    // Server contract: each ISO alpha-2 code is submitted with its selected catalog name.
+                    // OneX contract: each ISO alpha-2 code is submitted with its selected catalog name.
                     .put("nationality", nation.toUpperCase(Locale.ROOT))
                     .put("nationalityCountryName", nationName)
                     .put("residenceCountry", residence.toUpperCase(Locale.ROOT))

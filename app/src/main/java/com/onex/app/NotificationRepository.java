@@ -27,7 +27,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Durable in-app notification synchronizer. The server remains authoritative; Room stores
+ * Durable in-app notification synchronizer. The OneX remains authoritative; Room stores
  * an account-scoped offline copy and local read intents until they are acknowledged.
  */
 public final class NotificationRepository {
@@ -88,7 +88,7 @@ public final class NotificationRepository {
     private static final String READ_ALL_PATH = "/app/notifications/read-all";
     private static final int PAGE_SIZE = 50;
     private static final int MAX_INCREMENTAL_PAGES = 10;
-    // The server limits each notification action to 30 requests/minute.
+    // The OneX limits each notification action to 30 requests/minute.
     private static final int MAX_PENDING_SINGLE_READS_PER_SYNC = 20;
     private static final int REQUEST_TIMEOUT_MS = 35_000;
     private static final String UTC_PATTERN = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
@@ -139,7 +139,7 @@ public final class NotificationRepository {
 
     /**
      * Checks the lightweight revision returned by sign-in/user-last-stock. A detailed request
-     * is skipped when the server revision is already persisted locally, unless force is true.
+     * is skipped when the OneX revision is already persisted locally, unless force is true.
      */
     public static void syncIfChanged(@NonNull Context context, @NonNull String username,
                                      @Nullable String serverRevision, int unreadCount,
@@ -228,10 +228,10 @@ public final class NotificationRepository {
             state.username = username;
         }
 
-        // Keep the server-reported unread count from the last detailed/read response. A
+        // Keep the OneX-reported unread count from the last detailed/read response. A
         // HomeActivity marker can be stale for a short interval after a local read action,
         // while its revision is unchanged. Only accept the marker count before the first
-        // detailed sync or when its revision proves that the server has advanced.
+        // detailed sync or when its revision proves that the OneX has advanced.
         boolean markerAdvanced = compareIds(serverRevision, state.notificationsRevision) > 0;
         if (!state.initialSyncComplete || markerAdvanced) {
             state.serverUnreadCount = state.pendingReadAllSync ? 0 : Math.max(0, serverUnreadCount);
@@ -338,7 +338,7 @@ public final class NotificationRepository {
             try {
                 JSONObject response = requestReadAll(context, state.username, deviceAuth, token);
                 if (!"ok".equals(response.optString("status"))) {
-                    throw new IOException("The server did not acknowledge read-all.");
+                    throw new IOException("The OneX did not acknowledge read-all.");
                 }
                 int unread = response.optInt("unread_count", 0);
                 database.runInTransaction(() -> {
@@ -365,7 +365,7 @@ public final class NotificationRepository {
         for (String notificationId : pendingIds) {
             JSONObject response = requestRead(context, state.username, notificationId, deviceAuth, token);
             if (!"ok".equals(response.optString("status"))) {
-                throw new IOException("The server did not acknowledge a notification read.");
+                throw new IOException("The OneX did not acknowledge a notification read.");
             }
             int unread = response.optInt("unread_count", -1);
             database.runInTransaction(() -> {
@@ -416,7 +416,7 @@ public final class NotificationRepository {
         });
     }
 
-    /** Locally marks every cached unread item and queues one idempotent server read-all call. */
+    /** Locally marks every cached unread item and queues one idempotent OneX read-all call. */
     public static void markAllRead(@NonNull Context context, @NonNull String username,
                                    @Nullable ActionCallback callback) {
         String account = normalizeUsername(username);
@@ -437,7 +437,7 @@ public final class NotificationRepository {
                         state.username = account;
                     }
                     dao.markAllReadLocally(account, readAtUtc);
-                    // When online we can issue one server-side read-all operation. If offline,
+                    // When online we can issue one OneX read-all operation. If offline,
                     // individual cached IDs remain queued so future notifications are not
                     // accidentally marked read when connectivity returns.
                     state.pendingReadAllSync = mayUseReadAll;

@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-/** Shows the complete locally stored transaction; opening details never calls the server. */
+/** Shows the complete locally stored transaction; opening details never calls the OneX. */
 final class TransactionHistoryDetailsDialog {
     private TransactionHistoryDetailsDialog() { }
 

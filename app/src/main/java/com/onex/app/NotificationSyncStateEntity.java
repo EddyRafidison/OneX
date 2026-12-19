@@ -5,7 +5,7 @@ import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
 
-/** Per-account notification cursors and server unread state. */
+/** Per-account notification cursors and OneX unread state. */
 @Entity(tableName = "onex_notification_sync_state")
 public class NotificationSyncStateEntity {
     @PrimaryKey @NonNull public String username = "";

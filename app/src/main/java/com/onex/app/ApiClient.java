@@ -149,7 +149,7 @@ public final class ApiClient {
         return postBytes(path, bytes, headers);
     }
 
-    /** Fetches a legal page and its server-computed SHA-256 version header. */
+    /** Fetches a legal page and its OneX-computed SHA-256 version header. */
     public static LegalDocument getLegalDocument(String path, String language) throws Exception {
         requireValidatedInternet();
         if (!isConfigured()) throw new SecurityException("OneX HTTPS URL is not configured.");

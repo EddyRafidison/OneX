@@ -78,6 +78,7 @@ public final class BalanceActionFragment extends Fragment {
     private TextView resultTitle;
     private TextView resultText;
     private TextView freeXtuBalanceText;
+    private TextView faqHint;
     private View depositPrivacyCard;
     private View depositReserveCard;
     private View depositAddressCard;
@@ -88,6 +89,7 @@ public final class BalanceActionFragment extends Fragment {
     private TextView depositAddressValue;
     private TextView depositAddressDetails;
     private TextView depositRulesText;
+    private TextView depositModesHint;
     private ImageButton depositCopyIcon;
     private TextView disbursementStatusText;
     private View sellerResCard;
@@ -198,6 +200,8 @@ public final class BalanceActionFragment extends Fragment {
         recipientEditableKeyListener = recipientInput.getKeyListener();
         amountInput = view.findViewById(R.id.etBalanceActionAmount);
         freeXtuBalanceText = view.findViewById(R.id.tvBalanceActionFreeXtuBalance);
+        faqHint = view.findViewById(R.id.tvBalanceActionFaqHint);
+        faqHint.setOnClickListener(v -> openFaq());
         depositPrivacyCard = view.findViewById(R.id.cardDepositPrivacy);
         depositReserveCard = view.findViewById(R.id.cardDepositReserve);
         depositAddressCard = view.findViewById(R.id.cardDepositAddress);
@@ -208,6 +212,8 @@ public final class BalanceActionFragment extends Fragment {
         depositAddressValue = view.findViewById(R.id.tvDepositAddressValue);
         depositAddressDetails = view.findViewById(R.id.tvDepositAddressDetails);
         depositRulesText = view.findViewById(R.id.tvDepositRulesText);
+        
+        depositModesHint = view.findViewById(R.id.tvDepositModesHint);
         depositCopyIcon = view.findViewById(R.id.btnDepositCopyIcon);
         disbursementStatusText = view.findViewById(R.id.tvBalanceActionDisbursementStatus);
         sellerResCard = view.findViewById(R.id.cardSellerResSelection);
@@ -261,6 +267,7 @@ public final class BalanceActionFragment extends Fragment {
                 depositPrivacyCard.setVisibility(View.VISIBLE);
                 depositAssetLabel.setVisibility(View.VISIBLE);
                 depositAssetGroup.setVisibility(View.VISIBLE);
+                if (depositModesHint != null) depositModesHint.setVisibility(View.VISIBLE);
                 depositReserveCard.setVisibility(View.VISIBLE);
                 depositAddressCard.setVisibility(View.VISIBLE);
                 depositRulesCard.setVisibility(View.VISIBLE);
@@ -317,6 +324,7 @@ public final class BalanceActionFragment extends Fragment {
             depositPrivacyCard.setVisibility(View.GONE);
             depositAssetLabel.setVisibility(View.GONE);
             depositAssetGroup.setVisibility(View.GONE);
+            if (depositModesHint != null) depositModesHint.setVisibility(View.GONE);
             depositReserveCard.setVisibility(View.GONE);
             depositAddressCard.setVisibility(View.GONE);
             depositRulesCard.setVisibility(View.GONE);
@@ -349,6 +357,15 @@ public final class BalanceActionFragment extends Fragment {
         }
         requireActivity().setTitle(titleRes);
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) updateTransferModeUi();
+    }
+
+    private void openFaq() {
+        if (!isAdded()) return;
+        Intent faqIntent = new Intent(requireContext(), FaqActivity.class);
+        if (requireActivity() instanceof BalanceActionActivity) {
+            DebugPreview.propagate(requireActivity().getIntent(), faqIntent);
+        }
+        startActivity(faqIntent);
     }
 
     private void viewRulesCardVisibility(boolean visible) {

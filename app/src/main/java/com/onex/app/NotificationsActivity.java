@@ -174,7 +174,7 @@ public final class NotificationsActivity extends AppCompatActivity {
     private void loadNextPage() {
         if (debugPreview || loadingOlder || isFinishing() || isDestroyed()) return;
         loadingOlder = true;
-        // First reveal any older items already cached locally. Only then ask the server.
+        // First reveal any older items already cached locally. Only then ask the OneX.
         int offset = loadedCount;
         NotificationRepository.loadPage(getApplicationContext(), username, 50, offset,
                 (cached, unread, state) -> {
@@ -230,7 +230,7 @@ public final class NotificationsActivity extends AppCompatActivity {
             if (saved) {
                 unreadCount = 0;
                 loadFirstLocalPage();
-                // Re-read the authoritative count after the server read-all attempt. If the
+                // Re-read the authoritative count after the OneX read-all attempt. If the
                 // request lost connectivity, the repository downgrades to individual IDs.
                 refreshInbox(false);
             }

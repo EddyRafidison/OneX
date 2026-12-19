@@ -233,7 +233,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        // Do not wait for a network probe or server response before showing the home screen.
+        // Do not wait for a network probe or OneX response before showing the home screen.
         // Credentials remain in process memory only and are consumed by SignInViewModel.
         OneXApp.setPendingSignIn(username, password);
         btnSignIn.setEnabled(false);
@@ -426,7 +426,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** Selects the server's bilingual reason using the language configured in OneX. */
+    /** Selects the OneX's bilingual reason using the language configured in OneX. */
     private String localizedServerMessage(JSONObject response) {
         if (response == null) return "";
         String language = getSharedPreferences(PREFS, MODE_PRIVATE)

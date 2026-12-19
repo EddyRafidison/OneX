@@ -13,7 +13,7 @@ import java.io.InputStream;
 /** Reduces identity photos before Base64 encoding to keep registration payloads bounded. */
 public final class ImageCompressor {
     private static final int MAX_DIMENSION = 2200;
-    // Keep each side below the server's 3 MB decoded-image limit.
+    // Keep each side below the OneX's 3 MB decoded-image limit.
     private static final int MAX_JPEG_BYTES = 1536 * 1024;
 
     private ImageCompressor() { }

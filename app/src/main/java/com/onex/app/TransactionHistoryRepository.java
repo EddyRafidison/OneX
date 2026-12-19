@@ -24,7 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 /**
- * Incremental account-history synchronizer. Each server response is capped at 50 rows;
+ * Incremental account-history synchronizer. Each OneX response is capped at 50 rows;
  * every page is saved to Room atomically with its next cursor before another page is requested.
  */
 public final class TransactionHistoryRepository {
@@ -69,7 +69,7 @@ public final class TransactionHistoryRepository {
 
     private static final String HISTORY_PATH = "/app/transactions-history";
     private static final int PAGE_SIZE = 50;
-    // Keep one sync below the server's 20 requests/minute history limiter with headroom.
+    // Keep one sync below the OneX's 20 requests/minute history limiter with headroom.
     private static final int MAX_INCREMENTAL_PAGES_PER_SYNC = 15;
     private static final int REQUEST_TIMEOUT_MS = 35_000;
     private static final Pattern ID_PATTERN = Pattern.compile("\\d{1,20}");

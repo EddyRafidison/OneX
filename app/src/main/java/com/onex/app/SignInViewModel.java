@@ -308,7 +308,7 @@ public final class SignInViewModel extends AndroidViewModel {
         return combined.length() > 100 ? combined.substring(0, 100) : combined;
     }
 
-    /** Shares one 120-second server-wait budget across the challenge and sign-in calls. */
+    /** Shares one 120-second OneX-wait budget across the challenge and sign-in calls. */
     private JSONObject postAuthenticationRequest(String path, JSONObject payload) throws Exception {
         long remaining = AUTH_REQUEST_TIMEOUT_MS - authenticationNetworkElapsedMs;
         if (remaining < 1000L) {

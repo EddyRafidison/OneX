@@ -100,7 +100,7 @@
     <string name="password_changed">Password changed. Sign in again with your new password.</string>
     <string name="login_success">Signed in successfully. This device is now associated with your account.</string>
     <string name="server_not_configured">Set the public HTTPS address in the app Gradle configuration first.</string>
-    <string name="network_error">Unable to reach our server. Check your connection and try again.</string>
+    <string name="network_error">Unable to reach OneX. Check your connection and try again.</string>
     <string name="wrong_credentials">Incorrect username or password.</string>
     <string name="new_device_seed_required">This is a new device. Enter your OneX recovery seed to authorize it.</string>
     <string name="recovery_seed_label">OneX recovery seed (10–50 characters)</string>
@@ -152,11 +152,11 @@
     <string name="country_list_unavailable">The country list could not be loaded. Please reinstall or update OneX.</string>
     <string name="country_pair_invalid">Choose a country name and its matching two-letter ISO code.</string>
     <string name="debug_preview_open">Open developer preview (no sign-in)</string>
-    <string name="debug_preview_banner">DEBUG PREVIEW · NO LIVE ACCOUNT · SERVER ACTIONS DISABLED</string>
+    <string name="debug_preview_banner">DEBUG PREVIEW · NO LIVE ACCOUNT · ONEX ACTIONS DISABLED</string>
     <string name="debug_preview_status">Developer preview — not signed in</string>
     <string name="debug_preview_profile">Sample profile (preview only)</string>
     <string name="debug_preview_not_available">Not available in preview</string>
-    <string name="debug_preview_operation_blocked">Preview only: this operation was not sent to the OneX server.</string>
+    <string name="debug_preview_operation_blocked">Preview only: this operation was not sent to OneX.</string>
     <string name="debug_preview_data_notice">Preview mode: only locally stored data is shown; no account session is active.</string>
     <string name="app_version_format">Version %1$s</string>
 
@@ -238,7 +238,7 @@
     <string name="account_action_password_rules">Use 8–16 characters and choose a password different from your current one. One successful change is allowed in a rolling 24-hour period. Repeated failed attempts may temporarily restrict security actions.</string>
     <string name="account_action_seed_rules">Use 10–50 characters. Your current account password is required. One successful change is allowed in a rolling 24-hour period. All existing device sessions are revoked after a successful change.</string>
     <string name="account_action_contact_rules">Messages are sent to OneX Support from your registered email. Contact requests are limited to 3 per rolling 24-hour period. Do not include passwords, recovery phrases or private keys.</string>
-    <string name="account_action_delete_rules">Account deletion is permitted only when the server confirms that financial balances, deposits, refunds, withdrawals, settlements and seller obligations are resolved. Deletion requests are limited to 2 per rolling 24-hour period. Outstanding operations will prevent deletion. This action is permanent when accepted.</string>
+    <string name="account_action_delete_rules">Account deletion is permitted only after OneX confirms that financial balances, deposits, refunds, withdrawals, settlements and seller obligations are resolved. Deletion requests are limited to 2 per rolling 24-hour period. Outstanding operations prevent deletion. This action is permanent when accepted.</string>
     <string name="account_action_current_password">Current account password</string>
     <string name="account_action_new_password">New password (8–16 characters)</string>
     <string name="account_action_confirm_password">Confirm new password</string>
@@ -296,8 +296,7 @@
     <string name="balance_pending">0</string>
     <string name="balance_xtu_badge">XTU</string>
     <string name="balance_root_badge">Root</string>
-    <string name="home_figures_title">My space</string>
-    <string name="home_action_recharge">Top up</string>
+<string name="home_action_recharge">Top up</string>
     <string name="home_action_transfer">Transfer</string>
     <string name="home_action_sell">Sell</string>
     <string name="home_action_withdraw">Withdraw</string>
@@ -317,13 +316,16 @@
     <string name="balance_action_heading_transfer">Send XTU to another OneX account</string>
     <string name="balance_action_heading_sell">Activate your priority seller campaign</string>
     <string name="balance_action_heading_withdraw">Withdraw XTU to your registered wallet</string>
-    <string name="balance_action_rules_deposit">Choose the asset and request the current deposit instructions. Send only on the network and to the address displayed by OneX. Use your registered BSC wallet when depositing XTU. OneX detects and credits eligible transfers automatically after the required blockchain checks; requesting instructions does not itself make a deposit.</string>
-    <string name="balance_action_rules_transfer">A P2P transfer sends at least 1 XTU to another active OneX account. Enter the recipient username carefully. The server applies the current P2P accounting and fee rules; your own account cannot be the recipient.</string>
-    <string name="balance_action_rules_sell" formatted="false">This action explicitly activates the priority seller campaign; it is not a sale or a disbursement request. The server requires your individual price threshold to have been reached and at least 20 XTU of eligible principal. Before activation, choose one reservation percentage: 50%, 60%, 70%, 80%, 90% or 100% (50% by default). The selected share of your initial-asset principal is reserved for 7 days. This choice changes only the seller-campaign reserve; it does not change your individual remuneration, cycle, interest, individual price or progression. Activation is limited to once per individual price cycle, and the endpoint accepts at most three activation requests per account per day. Pending disbursements or XTU withdrawals, an active seller campaign, an effective global campaign or a missing registered BSC wallet can prevent activation. The server makes the final eligibility decision.</string>
-    <string name="balance_action_rules_withdraw">Minimum gross withdrawal: 1 XTU. The destination is the BSC wallet registered to your OneX account; it cannot be changed here. The server estimates BNB network gas and deducts its XTU equivalent from the amount. The request remains pending until the on-chain transfer is confirmed. Withdrawals depend on the server and administrator availability controls.</string>
-    <string name="balance_action_asset_label">Deposit asset</string>
+    <string name="balance_action_rules_deposit">Choose BSC-USD to add XTU assets, or return eligible XTU for possible XTU-Free qualification. Check the current limits, asset, network and receiving address shown below before sending; blockchain transfers may be irreversible. For other rules, consult the FAQ first.</string>
+    <string name="balance_action_rules_transfer">Minimum: 1 XTU; maximum: your transferable XTU balance after active reservations and OneX limits. The amount is deducted from your available balance when accepted; any applicable P2P fees follow current OneX rules. Send only to another active OneX account and verify the username carefully because completed transfers may not be reversible. Consult the FAQ for other rules.</string>
+    <string name="balance_action_rules_sell" formatted="false">Minimum eligible principal: 20 XTU, and your individual price threshold must be reached. Choose 50%–100% in 10-point steps. The selected share of your initial-asset principal is reserved for 7 days and is unavailable for transfers during that period. This does not change your individual remuneration or price cycle. Consult the FAQ for the other eligibility and request limits.</string>
+    <string name="balance_action_rules_withdraw">Minimum gross withdrawal: 1 XTU; maximum: your currently withdrawable XTU balance. The destination is your registered BSC wallet and cannot be changed here. Estimated BNB network fees are deducted from the requested amount, so the net amount may be lower. The request remains pending until the blockchain transfer is confirmed. Consult the FAQ for other availability rules.</string>
+    <string name="balance_action_asset_label">Deposit method</string>
     <string name="balance_action_recipient">Recipient OneX username</string>
     <string name="balance_action_amount">Amount (XTU)</string>
+    <string name="balance_action_deposit_mode_xtu_free">XTU-Free</string>
+    <string name="balance_action_deposit_modes_hint">BSC-USD credits XTU assets. Eligible XTU returns may qualify XTU-Free, which is used only for OneX disbursements—not to purchase XTU assets.</string>
+    <string name="balance_action_faq_hint">Questions about eligibility, fees or processing? Consult the FAQ before proceeding.</string>
     <string name="balance_action_current_password">Current account password (8–16 characters)</string>
     <string name="balance_action_submit">Continue</string>
     <string name="balance_action_get_instructions">Get deposit instructions</string>
@@ -355,9 +357,9 @@
     <string name="balance_action_registered_sender_wallet">Required sending wallet</string>
     <string name="balance_action_deposit_fee" formatted="false">OneX deposit fee (%)</string>
     <string name="balance_action_expiry_days">Pending dossier expiry (days)</string>
-    <string name="balance_action_deposit_instructions_footer">Send only the selected asset on the displayed network. For XTU deposits, send from the registered wallet shown above. Do not send private keys or recovery phrases to anyone. The transfer will appear as pending until the server detects and validates it on-chain.</string>
+    <string name="balance_action_deposit_instructions_footer">Send only the selected asset on the displayed network and to the current OneX address. For XTU returns, use the registered wallet shown above. Never share private keys or recovery phrases. The transfer remains pending until OneX validates it.</string>
     <string name="balance_action_transfer_sent_title">Transfer request accepted</string>
-    <string name="balance_action_transfer_sent_message">The OneX server accepted the transfer request. The recipient balance and final record are controlled by the server.</string>
+    <string name="balance_action_transfer_sent_message">OneX accepted the transfer request. The recipient balance and final transaction record will update after OneX completes processing.</string>
     <string name="balance_action_sale_queued_title">OneX disbursement request queued</string>
     <string name="balance_action_reference">Reference</string>
     <string name="balance_action_amount_label">Amount</string>
@@ -379,7 +381,7 @@
     <string name="balance_action_sale_insufficient_free_balance">Your spendable XTU balance is %1$s. Enter an amount no greater than that value.</string>
     <string name="balance_action_sale_not_open">Disbursement requests to OneX are not currently open for your account.</string>
     <string name="balance_action_sale_minimum">The current minimum OneX disbursement request is %1$s XTU.</string>
-    <string name="balance_action_amount_rejected">The server rejected this amount. Check the minimum, available balance and account restrictions.</string>
+    <string name="balance_action_amount_rejected">OneX rejected this amount. Check the minimum, available balance and account restrictions.</string>
     <string name="balance_action_insufficient_balance">Your spendable balance is insufficient for this request.</string>
     <string name="balance_action_pending_operation">Another withdrawal or disbursement is already pending. Wait until it is resolved.</string>
     <string name="balance_action_transfer_unavailable">OneX transfers are currently unavailable.</string>
@@ -389,7 +391,7 @@
     <string name="balance_action_sale_mode_global">Global disbursement</string>
     <string name="balance_action_sale_mode_individual">Individual disbursement</string>
     <string name="balance_action_sale_bonus">Estimated campaign bonus (BSC-USD)</string>
-    <string name="balance_action_sending">A financial request is being processed. Please wait for the server response before leaving this screen.</string>
+    <string name="balance_action_sending">OneX is processing this financial request. Wait for the confirmation before leaving this screen.</string>
 <string name="balance_action_wrong_password">The current password is incorrect. Check it and try again.</string>
     <string name="balance_action_status_not_found">OneX could not find this request reference. Check the reference or contact support.</string>
     <string name="balance_action_disbursement_temporarily_unavailable">OneX cannot accept disbursement requests at the moment. Please try again later.</string>
@@ -408,32 +410,32 @@
 
     <string name="balance_action_confirm_title">Confirm financial action</string>
     <string name="balance_action_confirm_transfer">You are about to transfer %1$s XTU to OneX account %2$s. Confirm only if the recipient username and amount are correct.</string>
-    <string name="balance_action_confirm_sale">You are about to activate the priority seller campaign. The server will verify eligibility and reserve the percentage you selected from your initial-asset principal for 7 days. This is not a sale or a payout request.</string>
+    <string name="balance_action_confirm_sale">You are about to activate the priority seller campaign. OneX will check eligibility and reserve your selected share of initial-asset principal for 7 days. This is a seller campaign, not a sale or a disbursement.</string>
     <string name="balance_action_confirm_withdrawal">You are about to request a gross withdrawal of %1$s XTU to the BSC wallet registered to your OneX account. Estimated network gas will be deducted. The destination cannot be changed here.</string>
     <string name="balance_action_confirm_button">Confirm</string>
 
 
     <string name="balance_action_transfer_mode_label">Transfer type</string>
     <string name="balance_action_transfer_mode_p2p">P2P transfer to another OneX account</string>
-    <string name="balance_action_transfer_mode_system">Disbursement to OneX (system sale)</string>
-    <string name="balance_action_heading_transfer_system">Request an XTU-free balance disbursement</string>
-    <string name="balance_action_rules_transfer_system">This option requests an eligible disbursement to OneX, not a P2P transfer. It uses only your available XTU-Free balance; Root / initial assets are never used. A typical route is to withdraw eligible XTU from OneX to your registered BNB Smart Chain wallet, then return those same previously externalized units by BEP-20 transfer to the official OneX XTU deposit address. The server must match the return to your externalization records, verify finalized blockchain events and qualify the attempt: at least 1 net XTU after applicable receiving fees within a maximum of five unique finalized transfers. An arbitrary XTU transfer, XTU that was not previously externalized from OneX, or simply holding XTU in a wallet does not create XTU-Free. Pending or unqualified amounts are not available. Use the Deposit screen and its current official address and instructions; never send to an address copied from an unofficial source. The server applies the current individual minimum of 20 XTU-Free or the global minimum of 1 XTU-Free during an eligible claim window, and checks account eligibility, liquidity, fees and all other rules. Acceptance means processing has started, not that the BSC-USD payout is complete.</string>
+    <string name="balance_action_transfer_mode_system">OneX disbursement</string>
+    <string name="balance_action_heading_transfer_system">Request an XTU-Free disbursement</string>
+    <string name="balance_action_rules_transfer_system">Only your available XTU-Free balance is used; Root and ordinary XTU are not deducted. Minimum: 20 XTU-Free for an individual request or 1 XTU-Free during an eligible global claim window; maximum: your available XTU-Free balance. If accepted, the amount is reserved and the BSC-USD payout remains pending until confirmed. XTU-Free cannot be used to purchase XTU assets. Consult the FAQ for qualification rules.</string>
     <string name="balance_action_submit_system_sale">Request OneX disbursement</string>
-    <string name="balance_action_confirm_system_sale">You are about to request a disbursement of %1$s XTU to OneX. The server will select the applicable individual or global mode and reserve the eligible XTU-free amount if accepted. The BSC-USD payout remains pending until blockchain processing is confirmed.</string>
-    <string name="balance_action_confirm_seller_campaign">You selected %1$d%% of your initial-asset principal. The latest server estimate is %2$s XTU reserved for 7 days. The final amount is recalculated and confirmed by OneX when you activate the campaign. This choice does not change your individual remuneration, cycle or individual price. This action is distinct from a sale or disbursement to OneX.</string>
+    <string name="balance_action_confirm_system_sale">You are about to request a disbursement of %1$s XTU to OneX. If accepted, the eligible XTU-Free amount will be reserved. The BSC-USD payout remains pending until blockchain processing is confirmed.</string>
+    <string name="balance_action_confirm_seller_campaign">You selected %1$d%% of your initial-asset principal. OneX currently estimates %2$s XTU to be reserved for 7 days. The final amount is recalculated when the campaign is activated. This choice does not change your individual remuneration or price cycle.</string>
     <string name="balance_action_confirm_seller_campaign_no_preview">You selected %1$d%% of your initial-asset principal. The current estimate is unavailable. OneX will calculate and validate the exact reserve during activation. This choice does not change your individual remuneration or price cycle.</string>
-    <string name="balance_action_seller_market_intro">The OneX Seller Market is an internal service offered and governed by OneX to facilitate exchanges within its community. Participation is voluntary and subject to eligibility and availability. Sales are anonymous between participants: the seller is not shown the buyer’s identity. This privacy applies between users; OneX may still process the account and transaction data needed to operate and protect the service.</string>
+    <string name="balance_action_seller_market_intro">Seller and buyer identities are not shown to each other: the seller cannot see who buys. OneX may still process the account and transaction data needed to operate and protect the market.</string>
     <string name="balance_action_seller_market_temporarily_suspended">New seller admissions are temporarily suspended globally. Review the availability message before submitting a request.</string>
     <string name="balance_action_seller_market_suspended_title">Seller Market Temporarily Unavailable</string>
     <string name="balance_action_seller_market_suspended_message">New seller admissions are temporarily suspended globally. Remaining time before admissions reopen: %1$d hours and %2$02d minutes. No new seller campaign or reservation request can be accepted during this period.</string>
     <string name="balance_action_seller_market_checking">Checking seller-market availability. Please try again shortly.</string>
     <string name="balance_action_seller_res_title">Seller principal commitment</string>
-    <string name="balance_action_seller_res_hint" formatted="false">Choose the share of your initial-asset principal to commit to the seven-day seller campaign. Select one of the six allowed values. The default is 50%. This choice does not change your individual remuneration or price cycle.</string>
+    <string name="balance_action_seller_res_hint" formatted="false">Choose the share of your initial-asset principal to reserve for 7 days. Default: 50%.</string>
     <string name="balance_action_seller_res_selected">Selected reservation percentage</string>
-    <string name="balance_action_seller_preview_loading">Loading reservation estimates from the server…</string>
-    <string name="balance_action_seller_preview_format">At %1$d%%, the current server estimate is %2$s initial assets (%3$s XTU at your current individual price). The final amount is recalculated when the campaign is activated.</string>
-    <string name="balance_action_seller_preview_offline">The saved choice is shown, but the server estimate is unavailable offline. OneX will verify the final amount when you activate the campaign.</string>
-    <string name="balance_action_seller_preview_unavailable">The reservation estimate is temporarily unavailable. You may still choose a percentage; the server will validate it when you submit the request.</string>
+    <string name="balance_action_seller_preview_loading">Loading the current reservation estimate from OneX…</string>
+    <string name="balance_action_seller_preview_format">At %1$d%%, OneX currently estimates %2$s initial assets (%3$s XTU at your current individual price). The final amount is confirmed when the campaign is activated.</string>
+    <string name="balance_action_seller_preview_offline">The saved choice is shown, but the current estimate is unavailable offline. OneX will confirm the final amount when you activate the campaign.</string>
+    <string name="balance_action_seller_preview_unavailable">The reservation estimate is temporarily unavailable. You may still choose a percentage; OneX will validate it when you submit the request.</string>
     <string name="balance_action_seller_campaign_activated_title">Seller campaign activated</string>
     <string name="balance_action_campaign_id">Campaign reference</string>
     <string name="balance_action_campaign_principal">Eligible principal (XTU)</string>
@@ -441,10 +443,10 @@
     <string name="balance_action_campaign_locked_root">Reserved initial assets (Root)</string>
     <string name="balance_action_campaign_locked_price">Locked individual price</string>
     <string name="balance_action_campaign_expires">Campaign expiry</string>
-    <string name="balance_action_seller_campaign_pending_note">The campaign is active. Reserved assets remain locked under the seller-campaign rules until they are consumed or released by the server.</string>
+    <string name="balance_action_seller_campaign_pending_note">The campaign is active. Reserved assets remain locked under the seller-campaign rules until they are consumed or released by OneX.</string>
     <string name="balance_action_seller_global_campaign_active">Seller campaign activation is unavailable while the global disbursement campaign is effective.</string>
     <string name="balance_action_seller_campaign_already_active">A seller campaign is already active for your account.</string>
-    <string name="balance_action_seller_price_threshold_not_reached">Your individual price threshold has not yet been reached. The server cannot activate the seller campaign.</string>
+    <string name="balance_action_seller_price_threshold_not_reached">Your individual price threshold has not yet been reached. OneX cannot activate the seller campaign yet.</string>
     <string name="balance_action_seller_balance_too_low">Your eligible principal is below the minimum of 20 XTU required for the seller campaign.</string>
     <string name="balance_action_seller_campaign_cycle_used">The seller campaign has already been used in this individual price cycle.</string>
     <string name="balance_action_seller_res_invalid" formatted="false">The selected reservation percentage is invalid. Choose one of 50%, 60%, 70%, 80%, 90% or 100% and retry.</string>
@@ -455,7 +457,7 @@
     <string name="balance_action_free_balance_not_loaded">The latest XTU-free balance is not available yet. It will be checked again by OneX before the request is submitted.</string>
     <string name="balance_action_free_balance_loading">Refreshing the latest available XTU-free balance…</string>
     <string name="balance_action_free_balance_refresh_unavailable">The latest XTU-free balance could not be refreshed. OneX will verify it again before processing your request.</string>
-    <string name="balance_action_recipient_system_hint">OneX destination (fixed in disbursement mode)</string>
+    <string name="balance_action_recipient_system_hint">OneX destination</string>
 
     <!-- Transaction history -->
     <string name="home_recent_transactions">Recent transactions</string>
@@ -482,7 +484,7 @@
     <string name="pending_xtu_reason_minimum_generic">The cumulative amount received has not yet reached the required minimum.</string>
     <string name="pending_xtu_reason_minimum">The cumulative amount received has not reached the required minimum of %2$s XTU. Complete it by sending at least %1$s more XTU through the official in-app deposit instructions.</string>
     <string name="pending_xtu_reason_capacity">Your account currently has insufficient eligible balance capacity for the remaining credit. Do not send more XTU; wait for capacity to become available.</string>
-    <string name="pending_xtu_reason_cooldown">The OneX system-funded purchase limit has already been used for this seven-day period. The existing deposit remains pending under the server rules.</string>
+    <string name="pending_xtu_reason_cooldown">The OneX system-funded purchase limit has already been used during this seven-day period. The existing deposit remains pending under OneX rules.</string>
     <string name="pending_xtu_reason_suspended">XTU deposit processing is temporarily suspended by OneX. Do not send another transfer; wait for the service to resume.</string>
     <string name="pending_xtu_reason_service">The XTU deposit service is temporarily unavailable. Your recorded amount remains pending; do not resend the transfer.</string>
     <string name="pending_xtu_reason_deactivated">The account is currently deactivated. Deposit processing is paused; contact OneX support before sending any further funds.</string>
@@ -587,23 +589,13 @@
     <string name="balance_action_deposit_address_unavailable">Deposits are currently unavailable for this asset.</string>
     <string name="balance_action_deposit_address_offline">Deposit availability could not be refreshed. Connect to the Internet and try again.</string>
     <string name="balance_action_deposit_address_copy">Copy address</string>
-    <string name="balance_action_deposit_address_missing">The server has not provided an active receiving address. Do not send funds.</string>
+    <string name="balance_action_deposit_address_missing">OneX has not provided an active receiving address. Do not send funds.</string>
     <string name="balance_action_deposit_contract_format">Token contract: %1$s</string>
     <string name="balance_action_deposit_network_format">Network: %1$s · Chain ID: %2$s</string>
     <string name="balance_action_deposit_sender_wallet_format">Registered sender wallet: %1$s</string>
-    <string name="balance_action_deposit_rules_title">Important deposit rules</string>
-    <string name="balance_action_deposit_rules_bsc_usd">BSC-USD deposits
-• Send only Binance-Peg BSC-USD (BEP-20) on BNB Smart Chain Mainnet (Chain ID 56). This is not Tether-issued USDT.
-• OneX minimum deposit threshold: %1$s BSC-USD. Maximum automatic credit tranche: %2$s BSC-USD. These are OneX operating limits, not statutory limits. The tranche limit is not a statement of the wallet’s maximum receiving capacity. Ask OneX support before sending an amount outside these displayed limits; do not split transfers to work around them.
-• Any resulting XTU credit is calculated by the server using the current account valuation and applicable fees. The final amount is confirmed only after blockchain verification and server posting.
-• Never send another token, use another network, or rely on an address saved from an unofficial source.
-• Check the token contract and the complete receiving address shown above immediately before confirming the transfer. Blockchain transfers may be irreversible.</string>
-    <string name="balance_action_deposit_rules_xtu">XTU return deposits for XTU-Free
-• OneX deposit dossier minimum: %1$s XTU. Maximum automatic credit tranche: %2$s XTU. These are OneX operating limits, not statutory limits.
-• To qualify an XTU-Free balance, at least %3$s XTU net must be credited after applicable receiving fees. The deposit threshold and the XTU-Free qualification threshold are separate rules.
-• Send only official XTU (BEP-20) on BNB Smart Chain Mainnet (Chain ID 56) to the active OneX XTU receiving address.
-• XTU-Free is not a token that you send. It is an internal balance that may be qualified when previously externalized OneX XTU is returned from your registered BSC wallet. Arbitrary XTU deposits or XTU not previously externalized by OneX do not qualify.
-• XTU-Free is subject to server verification and is intended for eligible OneX disbursement requests; a deposit does not guarantee a disbursement.</string>
+    <string name="balance_action_deposit_rules_title">Deposit limits and important checks</string>
+    <string name="balance_action_deposit_rules_bsc_usd">BSC-USD (Binance-Peg, BEP-20) on BNB Smart Chain Mainnet only; this is not Tether-issued USDT. Minimum deposit: %1$s BSC-USD. Maximum automatic credit tranche: %2$s BSC-USD. OneX calculates any XTU credit using your current account valuation after applicable fees; credit appears only after validation. Verify the token contract, network and full receiving address before sending. Blockchain transfers may be irreversible. Consult the FAQ for other rules.</string>
+    <string name="balance_action_deposit_rules_xtu">Return only official XTU (BEP-20) on BNB Smart Chain Mainnet from your registered wallet. Minimum XTU return: %1$s XTU; maximum automatic credit tranche: %2$s XTU. At least %3$s net XTU is required for XTU-Free qualification after applicable fees. XTU-Free is an internal balance for eligible OneX disbursements only; it cannot be used to purchase XTU assets. Only eligible XTU previously withdrawn from OneX can qualify. Consult the FAQ before sending if unsure.</string>
     <string name="balance_action_deposit_address_warning">Important: verify the complete OneX receiving address, asset, network and token contract before sending. Sending to an incorrect address or on the wrong network may result in permanent loss.</string>
     <string name="balance_action_deposit_unavailable_reason_scanner">The deposit scanner is initializing or catching up with the blockchain. Do not send funds until the service is shown as available.</string>
     <string name="balance_action_disbursement_status_checking">Checking disbursement availability…</string>
@@ -611,13 +603,13 @@
     <string name="balance_action_disbursement_status_unavailable">Not available</string>
     <string name="balance_action_deposit_reserve_value">%1$s XTU</string>
     <string name="balance_action_deposit_refresh_requested">Deposit information refresh requested.</string>
-    <string name="balance_action_deposit_rules_unavailable">Current deposit rules are unavailable. Refresh the information before sending funds.</string>
+    <string name="balance_action_deposit_rules_unavailable">Current deposit limits are unavailable. Refresh the information before sending funds.</string>
 
     <!-- Offline FAQ -->
     <string name="home_faq_open">Open Frequently Asked Questions</string>
     <string name="faq_title">Frequently Asked Questions</string>
     <string name="faq_subtitle">Clear answers about your OneX account and how the platform works.</string>
-    <string name="faq_offline_note">This help guide is stored on your device and is available offline. Your live account information still requires a server connection.</string>
+    <string name="faq_offline_note">This help guide is stored on your device and is available offline. Live account information requires a connection to OneX.</string>
     <string name="faq_load_error">The help content could not be opened. Please try again.</string>
     <string name="faq_empty">There are no questions available in this language.</string>
     <string name="faq_expand_accessibility">Expand answer: %1$s</string>

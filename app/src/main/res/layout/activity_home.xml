@@ -56,23 +56,10 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- The screen title follows the logo and tagline and scales to the remaining width. -->
-        <TextView
-            android:id="@+id/tvHomeTitle"
+        <Space
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:gravity="center_vertical|start"
-            android:maxLines="1"
-            android:text="@string/home_figures_title"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:autoSizeMaxTextSize="16sp"
-            app:autoSizeMinTextSize="11sp"
-            app:autoSizeStepGranularity="0.5sp"
-            app:autoSizeTextType="uniform" />
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
         <ImageButton
             android:id="@+id/btnHomeFaq"

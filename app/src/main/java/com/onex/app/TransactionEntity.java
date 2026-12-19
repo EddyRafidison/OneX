@@ -5,7 +5,7 @@ import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.Index;
 
-/** Exact server transaction values; decimal amounts and unsigned IDs are stored as strings. */
+/** Exact OneX transaction values; decimal amounts and unsigned IDs are stored as strings. */
 @Entity(
         tableName = "onex_transactions",
         primaryKeys = {"username", "transaction_id"},

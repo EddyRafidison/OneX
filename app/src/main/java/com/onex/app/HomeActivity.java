@@ -1219,7 +1219,7 @@ public final class HomeActivity extends AppCompatActivity {
 
             // Keep the latest spendable XTU-free amount in memory only. It can be passed to
             // the action screen for immediate display without persisting financial data or
-            // making a network request on screen entry. The server revalidates it at submission.
+            // making a network request on screen entry. The OneX revalidates it at submission.
             JSONObject freeBalance = response.optJSONObject("xtu_free");
             if (freeBalance != null) {
                 String available = freeBalance.optString("available", "").trim();
@@ -1232,7 +1232,7 @@ public final class HomeActivity extends AppCompatActivity {
                     || !latestBalanceInitialAsset.equals(previousInitialAsset));
             hasReceivedAccountBalances = true;
             // A credited deposit or a finalized external operation can land later than the
-            // initiating request. Synchronize history only when the server reports a balance
+            // initiating request. Synchronize history only when OneX reports a balance
             // change, not on every periodic /app/user-last-stock poll.
             if (balanceChanged) syncTransactionHistory();
         }
@@ -1356,7 +1356,7 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     /**
-     * Reads the server's pending XTU recharge summary. The server remains authoritative; this
+     * Reads OneX's pending XTU recharge summary. OneX remains authoritative; this
      * method only renders the pending information and never starts or repeats a deposit.
      */
     private void updatePendingXtuWarning(JSONObject response, boolean notifyWhenChanged) {
@@ -1370,7 +1370,7 @@ public final class HomeActivity extends AppCompatActivity {
         String total = summary.optString("total_pending_amount", "0");
         try {
             hasPending = hasPending || new BigDecimal(total).compareTo(BigDecimal.ZERO) > 0;
-        } catch (NumberFormatException ignored) { /* Server's boolean remains authoritative. */ }
+        } catch (NumberFormatException ignored) { /* OneX's boolean remains authoritative. */ }
 
         if (!hasPending) {
             pendingXtuWarningButton.setVisibility(View.GONE);
@@ -1434,7 +1434,7 @@ public final class HomeActivity extends AppCompatActivity {
                         String[] reasonParts = single.split(";");
                         String primaryCode = reasonParts.length == 0 ? "" : reasonParts[0].trim();
                         reasonMessage = localizedPendingReason(primaryCode);
-                        // Ask for an additional transfer only when the primary server reason
+                        // Ask for an additional transfer only when the primary OneX reason
                         // is the unmet minimum. A secondary minimum code must not override a
                         // scanner, account, reserve or service hold.
                         if ("minimum_not_reached".equals(primaryCode)) {
@@ -1442,7 +1442,7 @@ public final class HomeActivity extends AppCompatActivity {
                         }
                     }
                 } else {
-                    // The first reason is the primary blocking reason emitted by the server.
+                    // The first reason is the primary blocking reason emitted by OneX.
                     String primaryCode = codes.optString(0, "").trim();
                     reasonMessage = localizedPendingReason(primaryCode);
                     if (reasonMessage.equals(getString(R.string.pending_xtu_reason_generic))) {

@@ -200,7 +200,7 @@ public final class OneXDeviceAuth {
             try {
                 if (keyStore.getCertificate(keyAlias) != null && keyStore.getKey(keyAlias, null) != null) return;
             } catch (Exception ignored) {
-                // Regenerate an invalidated or unreadable local key; the server will require seed authorization.
+                // Regenerate an invalidated or unreadable local key; the OneX will require seed authorization.
             }
             keyStore.deleteEntry(keyAlias);
         }
