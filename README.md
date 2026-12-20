@@ -16,6 +16,7 @@ The application is built with **Java and Android XML layouts**. Its interface is
 - [API configuration](#api-configuration)
 - [Permissions and security](#permissions-and-security)
 - [Notifications and synchronization](#notifications-and-synchronization)
+- [Financial fee disclosure](#financial-fee-disclosure)
 - [Message feedback and diagnostics](#message-feedback-and-diagnostics)
 - [Localization](#localization)
 - [Build and verification notes](#build-and-verification-notes)
@@ -233,6 +234,24 @@ L’application est développée en **Java**, avec des interfaces Android XML et
 - Affichage et lecture de QR codes OneX par caméra ou depuis une image.
 - Accès aux Conditions générales, à la Politique de confidentialité et à la FAQ hors ligne, également accessible depuis les formulaires d’opérations financières.
 
+
+### Déclaration des frais financiers
+
+Il n’existe pas de route autonome `/app/tfees` dans cette version du système OneX. Le taux général `tfees` est fourni dans le champ `fees` de la route authentifiée `POST /app/user-last-stock`. Avant toute opération financière, l’application Android récupère ce barème depuis cette photographie du compte et utilise également les champs `fees`, `xtu_deposit_fee_percent`, `xtu_blockchain_transfer_fee_percent`, `xtu_deposit_gas_fee_deducted` et `xtu_global_disbursement_active` de la photographie du compte. Aucun pourcentage n’est codé en dur. Le champ `fees` représente le taux général `tfees`. Le champ `xtu_deposit_fee_percent` est déjà calculé par OneX selon l’état actuel de la campagne ; Android ne doit pas le recalculer. Les taux sont brièvement mis en cache pour l’affichage, actualisés lorsqu’ils deviennent anciens et inclus dans la boîte de confirmation finale. Si le barème en direct ne peut pas être vérifié, l’opération financière est bloquée plutôt que poursuivie sans déclaration des frais.
+
+L’écran d’action explique, pour chaque mode, le porteur des frais et leur application :
+
+- **Recharge BSC-USD :** le taux `fees` en vigueur est déduit du montant brut avant le calcul du crédit net du compte.
+- **Retour XTU :** le taux `xtu_deposit_fee_percent` fourni par OneX s’applique aux retours admissibles ; les frais de transfert du contrat XTU proviennent de la photographie du compte ; le gas BNB de consolidation est déduit séparément en équivalent XTU lorsque le serveur l’indique.
+- **Transfert P2P :** le destinataire supporte le taux `fees`/`tfees`, déduit avant le crédit net en actifs initiaux. Le débit brut XTU demandé à l’expéditeur reste inchangé.
+- **Décaissement OneX :** aucun `tfees` ordinaire n’est appliqué ; le gas BNB est déduit séparément du paiement en BSC-USD, et non du montant XTU-Free demandé.
+- **Campagne vendeur :** aucun `tfees` ordinaire n’est appliqué à l’activation ni aux paiements vendeurs ; le gas BNB est déduit séparément du paiement.
+- **Retrait personnel XTU :** aucun `tfees` ordinaire n’est appliqué ; les frais de transfert du contrat proviennent de la photographie du compte et le gas BNB estimé est converti en XTU puis déduit du montant brut demandé.
+
+L’application lit ces taux dans `/app/user-last-stock`, et non dans un champ d’affichage de la réponse d’instructions `/app/deposit`. Le serveur expose actuellement une ancienne valeur `blockchain_transfer_fee_percent` dans la configuration des instructions de dépôt, différente de `xtu_blockchain_transfer_fee_percent` dans la photographie du compte. Android utilise volontairement le champ de la photographie du compte, cohérent avec le contrat XTU actuel et les Conditions générales (0 % de frais de transfert contractuel). La réponse serveur devra être harmonisée dans une prochaine mise à jour backend pour supprimer cette incohérence historique.
+
+Les coûts de gas BNB varient. L’application explique où ils sont déduits, mais l’API actuelle de retrait/décaissement ne fournit pas de route de cotation en lecture seule permettant de calculer leur montant exact avant l’envoi de la demande. Le montant exact estimé est donc affiché par OneX lorsque la réponse de l’opération le fournit ; l’application n’invente aucun montant de gas avant la demande.
+
 ### Messages et diagnostics
 
 OneX distingue les confirmations positives du système, les messages ordinaires et les incidents :
@@ -286,3 +305,21 @@ The persistent “DEBUG PREVIEW” banners have been removed from Home and actio
 
 The four financial action screens and account-action screens continue to monitor network availability throughout their visible lifecycle. The offline Snackbar remains clickable over its full surface and displays a theme-aware Ripple. Home history search continues to show a no-results search message only when a username term or directional filter is actually selected.
 
+
+
+### Financial fee disclosure
+
+This OneX version does not expose a separate `/app/tfees` endpoint. The general `tfees` rate is returned as the `fees` field by the authenticated `POST /app/user-last-stock` route. Before a financial action can proceed, the Android app loads the fee schedule from this account snapshot and also uses the response fields `fees`, `xtu_deposit_fee_percent`, `xtu_blockchain_transfer_fee_percent`, `xtu_deposit_gas_fee_deducted` and `xtu_global_disbursement_active`; it does not hard-code fee percentages. The `fees` field is the current general `tfees` rate. `xtu_deposit_fee_percent` is already calculated by OneX for the current campaign state and must not be recalculated by Android. Fee information is cached briefly for display, refreshed when stale, included in the final confirmation dialog and refreshed again when necessary. If the live fee schedule cannot be verified, the financial request is blocked rather than proceeding without disclosure.
+
+The action screen explains the fee bearer and application for each mode:
+
+- **BSC-USD deposit:** the current `fees` rate is deducted from the gross deposit before the net account credit is calculated.
+- **XTU return:** the server-provided `xtu_deposit_fee_percent` applies to eligible returns; the XTU contract transfer fee comes from the snapshot; BNB consolidation gas is deducted separately in its XTU equivalent when the server indicates it is applicable.
+- **P2P transfer:** the recipient bears `fees`/`tfees`, deducted before the recipient's net initial-asset credit. The sender's requested gross XTU debit remains unchanged.
+- **OneX disbursement:** ordinary `tfees` are not charged; BNB network gas is deducted separately from the BSC-USD payout, not from the requested XTU-Free amount.
+- **Seller campaign:** no ordinary `tfees` are charged for campaign activation or seller payouts; BNB gas is deducted separately from the payout.
+- **Personal XTU withdrawal:** no ordinary `tfees` are charged; the contract transfer fee is disclosed from the account snapshot and estimated BNB gas is converted to XTU and deducted from the gross request.
+
+The app reads these rates from `/app/user-last-stock`, not from a display-only field in the `/app/deposit` instructions response. The server currently exposes a legacy `blockchain_transfer_fee_percent` value in the deposit-instructions config which differs from `xtu_blockchain_transfer_fee_percent` in the account snapshot. Android intentionally uses the account snapshot field, which agrees with the current token contract and Terms (0% contract transfer fee). The server response should be harmonized in a subsequent backend update to remove this legacy discrepancy.
+
+BNB gas costs are variable. The Android screen explains where gas is deducted, but the current withdrawal/disbursement API does not expose a separate read-only gas-quote endpoint before submission. Accordingly, exact gas is shown by OneX when its operation response supplies the estimate; the app does not invent a pre-submit gas amount.

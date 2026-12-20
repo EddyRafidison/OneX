@@ -68,6 +68,46 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         }
     }
 
+    /** Current fee rates delivered by the authenticated OneX account snapshot. */
+    public static final class FeeDisclosureState {
+        public final boolean loading;
+        public final boolean available;
+        public final boolean networkUnavailable;
+        public final String tfeesRatePercent;
+        public final String xtuDepositFeeRatePercent;
+        public final String xtuBlockchainTransferFeeRatePercent;
+        public final boolean xtuDepositGasFeeDeducted;
+        public final boolean globalDisbursementActive;
+        public final long lastUpdatedAtMs;
+
+        FeeDisclosureState(boolean loading, boolean available, boolean networkUnavailable,
+                           String tfeesRatePercent, String xtuDepositFeeRatePercent,
+                           String xtuBlockchainTransferFeeRatePercent,
+                           boolean xtuDepositGasFeeDeducted,
+                           boolean globalDisbursementActive, long lastUpdatedAtMs) {
+            this.loading = loading;
+            this.available = available;
+            this.networkUnavailable = networkUnavailable;
+            this.tfeesRatePercent = safeFeeRate(tfeesRatePercent);
+            this.xtuDepositFeeRatePercent = safeFeeRate(xtuDepositFeeRatePercent);
+            this.xtuBlockchainTransferFeeRatePercent = safeFeeRate(xtuBlockchainTransferFeeRatePercent);
+            this.xtuDepositGasFeeDeducted = xtuDepositGasFeeDeducted;
+            this.globalDisbursementActive = globalDisbursementActive;
+            this.lastUpdatedAtMs = lastUpdatedAtMs;
+        }
+
+        private static String safeFeeRate(String value) {
+            return value == null || "null".equalsIgnoreCase(value) ? "" : value.trim();
+        }
+
+        FeeDisclosureState withLoading(boolean nextLoading) {
+            return new FeeDisclosureState(nextLoading, available, networkUnavailable,
+                    tfeesRatePercent, xtuDepositFeeRatePercent,
+                    xtuBlockchainTransferFeeRatePercent, xtuDepositGasFeeDeducted,
+                    globalDisbursementActive, lastUpdatedAtMs);
+        }
+    }
+
     public static final class DepositOverviewState {
         public final boolean loading;
         public final boolean snapshotAvailable;
@@ -276,6 +316,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     private static final String PREF_DISBURSEMENT_ALLOWED = "onex_disbursement_allowed";
     private static final String PREF_SELLER_RES_PREFIX = "seller_res_";
     private static final long SELLER_PREFERENCE_CACHE_MAX_AGE_MS = 60_000L;
+    private static final long FEE_DISCLOSURE_CACHE_MAX_AGE_MS = 60_000L;
     private static final int[] SELLER_RES_OPTIONS = {50, 60, 70, 80, 90, 100};
     private static final java.util.regex.Pattern FREE_BALANCE_PATTERN =
             java.util.regex.Pattern.compile("\\d{1,30}(?:\\.\\d{1,18})?");
@@ -285,15 +326,20 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     private final MutableLiveData<ResultState> result = new MutableLiveData<>();
     private final MutableLiveData<FreeBalanceState> freeBalanceResult = new MutableLiveData<>();
     private final MutableLiveData<DepositOverviewState> depositOverviewResult = new MutableLiveData<>();
+    private final MutableLiveData<FeeDisclosureState> feeDisclosureResult = new MutableLiveData<>();
     private final MutableLiveData<DisbursementStatusState> disbursementStatusResult = new MutableLiveData<>();
     private final MutableLiveData<SellerCampaignPreferenceState> sellerCampaignPreferenceResult = new MutableLiveData<>();
     private volatile boolean running;
     private volatile boolean freeBalanceLoading;
     private volatile boolean depositOverviewLoading;
+    private volatile boolean feeDisclosureLoading;
     private volatile boolean disbursementStatusLoading;
     private volatile boolean sellerCampaignPreferenceLoading;
     private volatile boolean cleared;
     private volatile DepositOverviewState latestDepositOverview;
+    private volatile FeeDisclosureState latestFeeDisclosure;
+    private volatile long latestFeeDisclosureAtMs;
+    private volatile String latestFeeDisclosureUsername = "";
     private volatile long latestDepositOverviewAtMs;
     private volatile long latestDepositSnapshotAtMs;
     private volatile String latestDepositOverviewUsername = "";
@@ -319,6 +365,10 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         return depositOverviewResult;
     }
 
+    public LiveData<FeeDisclosureState> getFeeDisclosureResult() {
+        return feeDisclosureResult;
+    }
+
     public LiveData<DisbursementStatusState> getDisbursementStatusResult() {
         return disbursementStatusResult;
     }
@@ -330,6 +380,130 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     public boolean getCachedDisbursementAvailability() {
         return getApplication().getSharedPreferences(PREFS, Application.MODE_PRIVATE)
                 .getBoolean(PREF_DISBURSEMENT_ALLOWED, false);
+    }
+
+    /**
+     * Loads the authoritative transaction-fee rates from POST /app/user-last-stock.
+     * The API exposes the normal tfees rate as `fees` and the XTU receiving rate as
+     * `xtu_deposit_fee_percent`; the latter is already adjusted by OneX for the
+     * current global-campaign state and must not be recalculated on Android.
+     */
+    public synchronized void refreshFeeDisclosure(boolean force) {
+        if (cleared || feeDisclosureLoading) return;
+        String storedUsername = getLastUsername();
+        if (storedUsername == null || storedUsername.trim().isEmpty()) {
+            FeeDisclosureState unavailable = new FeeDisclosureState(false, false, false,
+                    "", "", "", false, false, 0L);
+            latestFeeDisclosure = unavailable;
+            latestFeeDisclosureUsername = "";
+            latestFeeDisclosureAtMs = 0L;
+            publishFeeDisclosure(unavailable);
+            return;
+        }
+        final String username = storedUsername.trim();
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (!force && username.equalsIgnoreCase(latestFeeDisclosureUsername)
+                && latestFeeDisclosure != null && latestFeeDisclosure.available
+                && now - latestFeeDisclosureAtMs < FEE_DISCLOSURE_CACHE_MAX_AGE_MS) {
+            publishFeeDisclosure(latestFeeDisclosure);
+            return;
+        }
+        feeDisclosureLoading = true;
+        FeeDisclosureState previous = latestFeeDisclosure;
+        if (previous != null && username.equalsIgnoreCase(latestFeeDisclosureUsername)) {
+            publishFeeDisclosure(previous.withLoading(true));
+        } else {
+            publishFeeDisclosure(new FeeDisclosureState(true, false, false,
+                    "", "", "", false, false, 0L));
+        }
+        executor.execute(() -> executeFeeDisclosureRefresh(username));
+    }
+
+    private void executeFeeDisclosureRefresh(String username) {
+        try {
+            OneXDeviceAuth deviceAuth = new OneXDeviceAuth(getApplication(), username);
+            String token = deviceAuth.loadSessionToken();
+            if (token == null || token.isEmpty()) {
+                FeeDisclosureState unavailable = new FeeDisclosureState(false, false, false,
+                        "", "", "", false, false, 0L);
+                latestFeeDisclosure = unavailable;
+                latestFeeDisclosureUsername = username;
+                latestFeeDisclosureAtMs = 0L;
+                publishFeeDisclosure(unavailable);
+                return;
+            }
+            JSONObject body = authenticatedBody(username, "", token)
+                    .put("session_only", true)
+                    .put("legal_language", currentLegalLanguage());
+            JSONObject snapshot = ApiClient.postProtectedWithTimeout(
+                    "/app/user-last-stock", body, deviceAuth, token, SNAPSHOT_TIMEOUT_MS);
+            if (isSnapshotFailure(snapshot, snapshot == null ? "" : snapshot.optString("msg", ""))) {
+                FeeDisclosureState unavailable = new FeeDisclosureState(false, false, false,
+                        "", "", "", false, false, 0L);
+                latestFeeDisclosure = unavailable;
+                latestFeeDisclosureUsername = username;
+                latestFeeDisclosureAtMs = 0L;
+                publishFeeDisclosure(unavailable);
+                return;
+            }
+
+            String tfees = normalizePercent(snapshot, "fees");
+            String xtuDepositFee = normalizePercent(snapshot, "xtu_deposit_fee_percent");
+            String xtuBlockchainTransferFee = normalizePercent(
+                    snapshot, "xtu_blockchain_transfer_fee_percent");
+            if (tfees.isEmpty() || xtuDepositFee.isEmpty() || xtuBlockchainTransferFee.isEmpty()
+                    || !snapshot.has("xtu_deposit_gas_fee_deducted")) {
+                throw new IllegalStateException(
+                        "The OneX account snapshot did not include the complete fee disclosure (fees, XTU deposit fee, contract fee and gas flag).");
+            }
+            FeeDisclosureState state = new FeeDisclosureState(false, true, false,
+                    tfees, xtuDepositFee, xtuBlockchainTransferFee,
+                    snapshot.optBoolean("xtu_deposit_gas_fee_deducted", false),
+                    snapshot.optBoolean("xtu_global_disbursement_active", false),
+                    android.os.SystemClock.elapsedRealtime());
+            latestFeeDisclosure = state;
+            latestFeeDisclosureUsername = username;
+            latestFeeDisclosureAtMs = android.os.SystemClock.elapsedRealtime();
+            publishFeeDisclosure(state);
+        } catch (ApiClient.NetworkUnavailableException unavailable) {
+            FeeDisclosureState state = new FeeDisclosureState(false, false, true,
+                    "", "", "", false, false, 0L);
+            latestFeeDisclosure = state;
+            latestFeeDisclosureUsername = username;
+            latestFeeDisclosureAtMs = 0L;
+            publishFeeDisclosure(state);
+        } catch (Exception exception) {
+            FailureLogManager.recordRequestException(getApplication(),
+                    "/app/user-last-stock (financial fee disclosure)", exception);
+            FeeDisclosureState state = new FeeDisclosureState(false, false, false,
+                    "", "", "", false, false, 0L);
+            latestFeeDisclosure = state;
+            latestFeeDisclosureUsername = username;
+            latestFeeDisclosureAtMs = 0L;
+            publishFeeDisclosure(state);
+        } finally {
+            synchronized (this) { feeDisclosureLoading = false; }
+        }
+    }
+
+    private static String normalizePercent(JSONObject object, String key) {
+        if (object == null || !object.has(key) || object.isNull(key)) return "";
+        String raw = object.optString(key, "").trim();
+        if (!raw.matches("\\d{1,3}(?:\\.\\d{1,12})?")) return "";
+        try {
+            BigDecimal value = new BigDecimal(raw);
+            if (value.signum() < 0 || value.compareTo(new BigDecimal("100")) >= 0) return "";
+            return value.stripTrailingZeros().toPlainString();
+        } catch (NumberFormatException invalid) {
+            return "";
+        }
+    }
+
+    private void publishFeeDisclosure(FeeDisclosureState state) {
+        if (cleared) return;
+        mainHandler.post(() -> {
+            if (!cleared) feeDisclosureResult.setValue(state);
+        });
     }
 
     /** Refreshes deposit addresses and reserve only while the deposit screen is resumed. */

@@ -53,6 +53,9 @@ public final class BalanceActionFragment extends Fragment {
     private View root;
     private TextView heading;
     private TextView rules;
+    private View feeDisclosureCard;
+    private TextView feeDisclosureText;
+    private BalanceActionViewModel.FeeDisclosureState feeDisclosureState;
     private TextView depositAssetLabel;
     private TextView transferModeLabel;
     private TextView errorText;
@@ -174,6 +177,7 @@ public final class BalanceActionFragment extends Fragment {
         viewModel.getResult().observe(getViewLifecycleOwner(), this::renderResult);
         viewModel.getFreeBalanceResult().observe(getViewLifecycleOwner(), this::renderFreeBalance);
         viewModel.getDepositOverviewResult().observe(getViewLifecycleOwner(), this::renderDepositOverview);
+        viewModel.getFeeDisclosureResult().observe(getViewLifecycleOwner(), this::renderFeeDisclosure);
         viewModel.getDisbursementStatusResult().observe(
                 getViewLifecycleOwner(), this::renderDisbursementStatus);
         viewModel.getSellerCampaignPreferenceResult().observe(
@@ -187,6 +191,8 @@ public final class BalanceActionFragment extends Fragment {
     private void bindViews(View view) {
         heading = view.findViewById(R.id.tvBalanceActionHeading);
         rules = view.findViewById(R.id.tvBalanceActionRules);
+        feeDisclosureCard = view.findViewById(R.id.cardBalanceActionFees);
+        feeDisclosureText = view.findViewById(R.id.tvBalanceActionFees);
         depositAssetLabel = view.findViewById(R.id.tvDepositAssetLabel);
         transferModeLabel = view.findViewById(R.id.tvBalanceActionTransferModeLabel);
         errorText = view.findViewById(R.id.tvBalanceActionError);
@@ -247,6 +253,7 @@ public final class BalanceActionFragment extends Fragment {
                     ? null : viewModel.getDepositOverviewResult().getValue();
             renderDepositRules(state);
             renderDepositOverview(state);
+            renderFeeDisclosure(feeDisclosureState);
         });
         transferModeGroup.setOnCheckedChangeListener((group, checkedId) -> updateTransferModeUi());
         sellerResFirstRow.addOnButtonCheckedListener((group, checkedId, isChecked) ->
@@ -357,6 +364,7 @@ public final class BalanceActionFragment extends Fragment {
         }
         requireActivity().setTitle(titleRes);
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) updateTransferModeUi();
+        renderFeeDisclosure(viewModel.getFeeDisclosureResult().getValue());
     }
 
     private void openFaq() {
@@ -576,6 +584,7 @@ public final class BalanceActionFragment extends Fragment {
         resultCard.setVisibility(View.GONE);
         statusButton.setVisibility(View.GONE);
         latestRequestId = "";
+        renderFeeDisclosure(feeDisclosureState);
     }
 
     private void setupRecipientAutocomplete() {
@@ -680,7 +689,11 @@ public final class BalanceActionFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        if (viewModel == null || debugPreview) return;
+        if (viewModel == null || debugPreview) {
+            renderFeeDisclosure(feeDisclosureState);
+            return;
+        }
+        viewModel.refreshFeeDisclosure(false);
         if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
             viewModel.refreshDepositOverview(true);
             depositRefreshHandler.removeCallbacks(depositRefreshRunnable);
@@ -824,6 +837,68 @@ public final class BalanceActionFragment extends Fragment {
         return address != null && address.matches("(?i)^0x[0-9a-f]{40}$");
     }
 
+    private boolean isFeeDisclosureReady() {
+        if (feeDisclosureState == null || !feeDisclosureState.available || feeDisclosureState.loading
+                || feeDisclosureState.lastUpdatedAtMs <= 0L) return false;
+        long ageMs = Math.max(0L, android.os.SystemClock.elapsedRealtime()
+                - feeDisclosureState.lastUpdatedAtMs);
+        return ageMs < 60_000L;
+    }
+
+    private void renderFeeDisclosure(@Nullable BalanceActionViewModel.FeeDisclosureState state) {
+        if (!isAdded() || feeDisclosureText == null || feeDisclosureCard == null) return;
+        feeDisclosureState = state;
+        feeDisclosureCard.setVisibility(View.VISIBLE);
+        if (debugPreview) {
+            feeDisclosureText.setText(R.string.balance_action_fee_preview);
+            return;
+        }
+        if (state == null || state.loading) {
+            feeDisclosureText.setText(R.string.balance_action_fee_loading);
+            return;
+        }
+        if (!state.available) {
+            feeDisclosureText.setText(R.string.balance_action_fee_unavailable);
+            if (state.networkUnavailable && getActivity() instanceof BalanceActionActivity) {
+                ((BalanceActionActivity) requireActivity()).refreshNetworkWarning();
+            }
+            return;
+        }
+        feeDisclosureText.setText(buildFeeDisclosureMessage(state));
+    }
+
+    @Nullable
+    private String buildFeeDisclosureMessage(@Nullable BalanceActionViewModel.FeeDisclosureState state) {
+        if (state == null || !state.available) return null;
+        if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
+            boolean xtuReturn = depositAssetGroup != null
+                    && depositAssetGroup.getCheckedRadioButtonId() == R.id.rbDepositXtu;
+            if (xtuReturn) {
+                return getString(R.string.balance_action_fee_deposit_xtu,
+                        state.xtuDepositFeeRatePercent,
+                        state.xtuBlockchainTransferFeeRatePercent,
+                        state.xtuDepositGasFeeDeducted
+                                ? getString(R.string.balance_action_fee_gas_deducted)
+                                : getString(R.string.balance_action_fee_gas_not_deducted));
+            }
+            return getString(R.string.balance_action_fee_deposit_bsc_usd, state.tfeesRatePercent);
+        }
+        if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
+            if (isSystemDisbursementMode()) {
+                return getString(R.string.balance_action_fee_system_disbursement);
+            }
+            return getString(R.string.balance_action_fee_p2p, state.tfeesRatePercent);
+        }
+        if (BalanceActionActivity.ACTION_SELL.equals(action)) {
+            return getString(R.string.balance_action_fee_seller);
+        }
+        if (BalanceActionActivity.ACTION_WITHDRAW.equals(action)) {
+            return getString(R.string.balance_action_fee_withdrawal,
+                    state.xtuBlockchainTransferFeeRatePercent);
+        }
+        return "";
+    }
+
     private void renderDisbursementStatus(BalanceActionViewModel.DisbursementStatusState state) {
         if (!isAdded() || state == null || disbursementStatusText == null
                 || !BalanceActionActivity.ACTION_TRANSFER.equals(action)) return;
@@ -907,6 +982,12 @@ public final class BalanceActionFragment extends Fragment {
     private void onSubmitClicked() {
         if (viewModel == null || viewModel.isRunning()) return;
         clearFieldErrors();
+        if (!debugPreview && !isFeeDisclosureReady()) {
+            viewModel.refreshFeeDisclosure(true);
+            Snackbar.make(root, R.string.balance_action_fee_unavailable,
+                    Snackbar.LENGTH_LONG).show();
+            return;
+        }
         if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
             if (debugPreview) {
                 Snackbar.make(root, R.string.debug_preview_operation_blocked,
@@ -991,6 +1072,17 @@ public final class BalanceActionFragment extends Fragment {
         } else {
             confirmationMessage = R.string.balance_action_confirm_withdrawal;
             confirmationText = getString(confirmationMessage, amount);
+        }
+        if (!debugPreview && !isFeeDisclosureReady()) {
+            viewModel.refreshFeeDisclosure(true);
+            Snackbar.make(root, R.string.balance_action_fee_unavailable,
+                    Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        String feeDisclosure = buildFeeDisclosureMessage(feeDisclosureState);
+        if (feeDisclosure != null && !feeDisclosure.isEmpty()) {
+            confirmationText += "\n\n" + getString(R.string.balance_action_fee_confirmation_title)
+                    + "\n" + feeDisclosure;
         }
         final String requestAsset = asset;
         final String requestPassword = password;
@@ -1233,13 +1325,15 @@ public final class BalanceActionFragment extends Fragment {
             appendLine(details, getString(R.string.balance_action_registered_sender_wallet),
                     config.optString("registered_sender_wallet", snapshot.optString("xtu_sender_wallet", "")));
             appendLine(details, getString(R.string.balance_action_deposit_fee),
-                    config.optString("onex_deposit_fee_percent", ""));
-            appendLine(details, getString(R.string.balance_action_expiry_days),
-                    config.optString("pending_expiration_days", ""));
+                    feeDisclosureState == null ? "" : feeDisclosureState.xtuDepositFeeRatePercent);
+            appendLine(details, getString(R.string.balance_action_blockchain_transfer_fee),
+                    feeDisclosureState == null ? "" : feeDisclosureState.xtuBlockchainTransferFeeRatePercent);
         } else {
-            appendLine(details, getString(R.string.balance_action_expiry_days),
-                    config.optString("pending_expiration_days", ""));
+            appendLine(details, getString(R.string.balance_action_deposit_fee),
+                    feeDisclosureState == null ? "" : feeDisclosureState.tfeesRatePercent);
         }
+        appendLine(details, getString(R.string.balance_action_expiry_days),
+                config.optString("pending_expiration_days", ""));
         details.append("\n").append(getString(R.string.balance_action_deposit_instructions_footer));
         resultText.setText(details.toString());
         copyAddressButton.setVisibility(address.isEmpty() ? View.GONE : View.VISIBLE);
