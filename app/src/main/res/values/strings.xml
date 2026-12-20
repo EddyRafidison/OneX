@@ -151,9 +151,6 @@
     <string name="country_iso_code">ISO code</string>
     <string name="country_list_unavailable">The country list could not be loaded. Please reinstall or update OneX.</string>
     <string name="country_pair_invalid">Choose a country name and its matching two-letter ISO code.</string>
-    <string name="debug_preview_open">Open developer preview (no sign-in)</string>
-    <string name="debug_test_failure_banner">Test diagnostic alert</string>
-    <string name="debug_preview_banner">DEBUG PREVIEW · NO LIVE ACCOUNT · ONEX ACTIONS DISABLED</string>
     <string name="debug_preview_status">Developer preview — not signed in</string>
     <string name="debug_preview_profile">Sample profile (preview only)</string>
     <string name="debug_preview_not_available">Not available in preview</string>
@@ -631,6 +628,11 @@
     <string name="failure_type_java">Java application exception</string>
     <string name="failure_copy">Copy</string>
     <string name="failure_copy_label">OneX diagnostic</string>
+    <string name="failure_copy_device_model">Device model</string>
+    <string name="failure_copy_android_version">Android version</string>
+    <string name="failure_copy_android_version_format">Android %1$s (API %2$d)</string>
+    <string name="failure_copy_android_api_format">API %1$d</string>
+    <string name="failure_copy_unknown_device">Unknown device</string>
     <string name="failure_copied">Diagnostic copied.</string>
     <string name="failure_copy_unavailable">Clipboard is unavailable.</string>
 </resources>

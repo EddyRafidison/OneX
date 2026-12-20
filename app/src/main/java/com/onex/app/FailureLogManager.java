@@ -64,7 +64,13 @@ public final class FailureLogManager {
     }
 
     public static void initialize(Context context) {
-        if (context != null) appContext = context.getApplicationContext();
+        if (context == null) return;
+        Context safe = context.getApplicationContext();
+        appContext = safe;
+        // Remove any overflow from an older installation immediately at startup.
+        synchronized (LOCK) {
+            readStoredArray(safe);
+        }
     }
 
     public static void addListener(Listener listener) {
@@ -312,13 +318,36 @@ public final class FailureLogManager {
     }
 
     private static JSONArray readStoredArray(Context context) {
-        String raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_RECORDS, "[]");
+        SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String raw = preferences.getString(KEY_RECORDS, "[]");
+        JSONArray stored;
         try {
-            return new JSONArray(raw == null ? "[]" : raw);
+            stored = new JSONArray(raw == null ? "[]" : raw);
         } catch (JSONException malformed) {
-            return new JSONArray();
+            stored = new JSONArray();
         }
+
+        if (stored.length() <= MAX_RECORDS) return stored;
+
+        // Older installations or interrupted migrations may contain more than the limit.
+        // Keep the 100 most recent valid records, newest first, and persist the cleanup.
+        List<JSONObject> validRecords = new ArrayList<>(stored.length());
+        for (int i = 0; i < stored.length(); i++) {
+            JSONObject item = stored.optJSONObject(i);
+            if (item == null) continue;
+            if (TextUtils.isEmpty(item.optString("id", ""))
+                    || TextUtils.isEmpty(item.optString("reason", ""))) continue;
+            validRecords.add(item);
+        }
+        validRecords.sort((left, right) -> Long.compare(
+                right.optLong("occurred_at", 0L), left.optLong("occurred_at", 0L)));
+
+        JSONArray trimmed = new JSONArray();
+        for (int i = 0; i < validRecords.size() && i < MAX_RECORDS; i++) {
+            trimmed.put(validRecords.get(i));
+        }
+        preferences.edit().putString(KEY_RECORDS, trimmed.toString()).apply();
+        return trimmed;
     }
 
     private static void notifyListeners(List<FailureRecord> records, FailureRecord newest) {

@@ -322,8 +322,6 @@ public final class HomeActivity extends AppCompatActivity {
         latestBalanceInitialAsset = "";
         latestFreeXtuBalance = "";
         if (pendingXtuWarningButton != null) pendingXtuWarningButton.setVisibility(View.GONE);
-        View banner = findViewById(R.id.tvHomeDebugPreviewBanner);
-        if (banner != null) banner.setVisibility(View.VISIBLE);
         if (authProgress != null) authProgress.setVisibility(View.GONE);
 
         notificationUsername = DebugPreview.PREVIEW_USERNAME;

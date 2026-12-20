@@ -71,6 +71,7 @@
             android:layout_marginTop="8dp"
             android:minWidth="96dp"
             android:text="@string/failure_copy"
-            android:textAllCaps="false" />
+            android:textAllCaps="false"
+            app:rippleColor="@color/onex_interaction_ripple" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

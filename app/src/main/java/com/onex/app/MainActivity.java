@@ -80,23 +80,16 @@ public class MainActivity extends AppCompatActivity {
         themeButton.setText(isDarkMode() ? "☀" : "☾");
 
         btnSignIn.setOnClickListener(v -> signIn());
-        MaterialButton debugPreviewButton = findViewById(R.id.btnDebugPreview);
-        MaterialButton debugFailureTestButton = findViewById(R.id.btnDebugFailureTest);
+        // Developer preview is intentionally hidden: only a long-press activates it, and
+        // the listener is not installed at all in Release builds.
         if (BuildConfig.DEBUG) {
-            debugPreviewButton.setVisibility(View.VISIBLE);
-            debugPreviewButton.setOnClickListener(v -> {
-                Intent previewIntent = new Intent(this, HomeActivity.class);
-                previewIntent.putExtra(DebugPreview.EXTRA_ENABLED, true);
-                startActivity(previewIntent);
-                finish();
+            btnSignIn.setOnLongClickListener(v -> {
+                openDebugPreview();
+                return true;
             });
-            if (debugFailureTestButton != null) {
-                debugFailureTestButton.setVisibility(View.VISIBLE);
-                debugFailureTestButton.setOnClickListener(v -> triggerDebugFailureBannerTest());
-            }
         } else {
-            debugPreviewButton.setVisibility(View.GONE);
-            if (debugFailureTestButton != null) debugFailureTestButton.setVisibility(View.GONE);
+            btnSignIn.setOnLongClickListener(null);
+            btnSignIn.setLongClickable(false);
         }
         forgot.setOnClickListener(v -> new RecoverBottomSheet().show(getSupportFragmentManager(), "recover"));
         create.setOnClickListener(v -> new RegisterBottomSheet().show(getSupportFragmentManager(), "register"));
@@ -111,15 +104,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
-    /** Deliberately raises and catches a test exception in Debug to verify the diagnostic banner. */
-    private void triggerDebugFailureBannerTest() {
+    /** Opens the unauthenticated UI preview. This entry point exists only in Debug builds. */
+    private void openDebugPreview() {
         if (!BuildConfig.DEBUG || isFinishing() || isDestroyed()) return;
+        Intent previewIntent = new Intent(this, HomeActivity.class);
+        previewIntent.putExtra(DebugPreview.EXTRA_ENABLED, true);
         try {
-            throw new IllegalStateException(
-                    "Intentional Debug exception used to verify the OneX diagnostic banner.");
-        } catch (IllegalStateException testException) {
+            startActivity(previewIntent);
+            finish();
+        } catch (RuntimeException navigationError) {
             FailureLogManager.recordJavaException(getApplicationContext(),
-                    "Debug-only diagnostic banner verification", testException);
+                    "Opening the Debug UI preview", navigationError);
         }
     }
 

@@ -1,7 +1,6 @@
 package com.onex.app;
 
 import android.os.Bundle;
-import android.view.View;
 import android.widget.ImageButton;
 import android.widget.TextView;
 
@@ -45,8 +44,6 @@ public final class BalanceActionActivity extends AppCompatActivity {
         ImageButton back = findViewById(R.id.btnActionBack);
         back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
         if (debugPreview) {
-            View previewBanner = findViewById(R.id.tvActionDebugPreviewBanner);
-            if (previewBanner != null) previewBanner.setVisibility(View.VISIBLE);
             com.google.android.material.snackbar.Snackbar.make(
                     findViewById(R.id.accountActionRoot), R.string.debug_preview_data_notice,
                     com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show();

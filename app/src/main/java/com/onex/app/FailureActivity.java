@@ -3,6 +3,7 @@ package com.onex.app;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageButton;
@@ -78,8 +79,37 @@ public final class FailureActivity extends AppCompatActivity implements FailureL
                 DateFormat.MEDIUM, DateFormat.MEDIUM).format(new Date(record.occurredAt));
         StringBuilder text = new StringBuilder()
                 .append(type).append('\n')
-                .append(date).append('\n')
-                .append(record.reason);
+                .append(date).append('\n');
+
+        // Device details are deliberately added only to the copied text for Java
+        // exceptions. They are not shown in the RecyclerView or stored in the log.
+        if (FailureLogManager.TYPE_JAVA.equals(record.type)) {
+            String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim();
+            String model = Build.MODEL == null ? "" : Build.MODEL.trim();
+            String deviceModel = model;
+            if (!manufacturer.isEmpty() && !model.isEmpty()
+                    && !model.toLowerCase(java.util.Locale.ROOT)
+                    .startsWith(manufacturer.toLowerCase(java.util.Locale.ROOT))) {
+                deviceModel = manufacturer + " " + model;
+            }
+            if (deviceModel.isEmpty()) {
+                deviceModel = getString(R.string.failure_copy_unknown_device);
+            }
+
+            String androidRelease = Build.VERSION.RELEASE == null
+                    ? "" : Build.VERSION.RELEASE.trim();
+            String androidVersion = androidRelease.isEmpty()
+                    ? getString(R.string.failure_copy_android_api_format, Build.VERSION.SDK_INT)
+                    : getString(R.string.failure_copy_android_version_format,
+                    androidRelease, Build.VERSION.SDK_INT);
+
+            text.append(getString(R.string.failure_copy_device_model))
+                    .append(": ").append(deviceModel).append('\n')
+                    .append(getString(R.string.failure_copy_android_version))
+                    .append(": ").append(androidVersion).append('\n');
+        }
+
+        text.append('\n').append(record.reason);
         if (!record.details.isEmpty()) text.append("\n\n").append(record.details);
 
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
