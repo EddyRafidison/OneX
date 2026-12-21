@@ -138,6 +138,26 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
                 ? "—" : value.trim();
     }
 
+    static String formatDate(Context context, long epochMillis) {
+        if (epochMillis <= 0L) return "—";
+        try {
+            Locale appLocale = Locale.getDefault();
+            if (context != null && context.getResources() != null) {
+                appLocale = AppLocale.primaryLocale(context);
+            }
+            DateFormat display = DateFormat.getDateTimeInstance(
+                    DateFormat.MEDIUM, DateFormat.SHORT, appLocale);
+            display.setTimeZone(TimeZone.getDefault());
+            return display.format(new Date(epochMillis));
+        } catch (RuntimeException invalidTimestamp) {
+            if (context != null) {
+                FailureLogManager.recordJavaException(context.getApplicationContext(),
+                        "Formatting an administrative announcement timestamp", invalidTimestamp);
+            }
+            return "—";
+        }
+    }
+
     static String formatDate(Context context, String utc) {
         if (utc == null || utc.trim().isEmpty()) return "—";
         try {

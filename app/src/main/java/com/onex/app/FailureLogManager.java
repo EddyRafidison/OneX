@@ -195,6 +195,12 @@ public final class FailureLogManager {
 
     static String extractServerFailureReason(String endpoint, JSONObject response, int httpStatus) {
         if (response == null) return "The OneX response was empty.";
+        // An announcement can expire or be replaced while its dialog is open. HTTP 410 is an
+        // expected stale-content outcome, not a server diagnostic that should be shown to users.
+        if ("/app/announcement/read".equals(endpoint) && httpStatus == 410
+                && "announcement_not_available".equals(response.optString("error", ""))) {
+            return null;
+        }
         if (httpStatus < 200 || httpStatus >= 300) {
             String detail = firstNonEmpty(response, "error", "client_error", "auth", "auths", "status", "msg");
             return "HTTP " + httpStatus + (detail.isEmpty() ? "" : " — " + detail);

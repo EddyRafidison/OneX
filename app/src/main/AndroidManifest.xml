@@ -22,12 +22,12 @@
         <activity
             android:name=".AccountActionActivity"
             android:exported="false"
-            android:theme="@style/Theme.OneX" />
+            android:theme="@style/Theme.OneX" android:screenOrientation="portrait" />
 
         <activity
             android:name=".BalanceActionActivity"
             android:exported="false"
-            android:theme="@style/Theme.OneX" />
+            android:theme="@style/Theme.OneX" android:screenOrientation="portrait" />
 
         <activity
             android:name=".QrScannerActivity"
@@ -38,41 +38,41 @@
         <activity
             android:name=".HistoryActivity"
             android:exported="false"
-            android:theme="@style/Theme.OneX" />
+            android:theme="@style/Theme.OneX" android:screenOrientation="portrait" />
 
         <activity
             android:name=".NotificationsActivity"
             android:exported="false"
-            android:theme="@style/Theme.OneX" />
+            android:theme="@style/Theme.OneX" android:screenOrientation="portrait" />
 
         <activity
             android:name=".FaqActivity"
             android:exported="false"
-            android:theme="@style/Theme.OneX" />
+            android:theme="@style/Theme.OneX" android:screenOrientation="portrait" />
 
         <activity
             android:name=".LegalActivity"
-            android:exported="false" />
+            android:exported="false" android:screenOrientation="portrait" />
 
         <activity
             android:name=".FailureActivity"
             android:exported="false"
-            android:theme="@style/Theme.OneX" />
+            android:theme="@style/Theme.OneX" android:screenOrientation="portrait" />
 
         <activity
             android:name=".HomeActivity"
             android:exported="false"
-            android:theme="@style/Theme.OneX" />
+            android:theme="@style/Theme.OneX" android:screenOrientation="portrait" />
 
         <activity
             android:name=".MainActivity"
             android:exported="false"
-            android:theme="@style/Theme.OneX" />
+            android:theme="@style/Theme.OneX" android:screenOrientation="portrait" />
 
         <activity
             android:name=".SplashActivity"
             android:exported="true"
-            android:theme="@style/Theme.OneX.Starting">
+            android:theme="@style/Theme.OneX.Starting" android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

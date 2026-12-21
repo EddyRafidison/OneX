@@ -12,6 +12,7 @@ import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
@@ -40,11 +41,13 @@ import android.view.inputmethod.InputMethodManager;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
+import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.text.HtmlCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.lifecycle.ViewModelProvider;
@@ -52,6 +55,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.badge.BadgeDrawable;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
@@ -116,7 +120,16 @@ public final class HomeActivity extends AppCompatActivity {
     private HorizontalScrollView balanceXtuScroll;
     private HorizontalScrollView balanceInitialAssetScroll;
     private ImageButton pendingXtuWarningButton;
-    private TextView accumulatorStateValue;
+    private TextView profitStateValue;
+    private TextView profitStartPriceValue;
+    private TextView profitCurrentPriceValue;
+    private TextView profitTargetPriceValue;
+    private androidx.appcompat.app.AlertDialog adminAnnouncementDialog;
+    private JSONObject pendingAdminAnnouncement;
+    private long pendingAdminAnnouncementReceivedElapsedRealtimeMs;
+    private String deferredAdminAnnouncementIdThisSession = "";
+    private String acknowledgedAdminAnnouncementId = "";
+    private static final String STATE_DEFERRED_ADMIN_ANNOUNCEMENT = "deferred_admin_announcement_id";
     private Snackbar pendingXtuSnackbar;
     private String pendingXtuAlertMessage = "";
     private String pendingXtuFingerprint = "";
@@ -195,8 +208,18 @@ public final class HomeActivity extends AppCompatActivity {
     private androidx.appcompat.app.AlertDialog passwordDialog;
 
     @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        outState.putString(STATE_DEFERRED_ADMIN_ANNOUNCEMENT, deferredAdminAnnouncementIdThisSession);
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            deferredAdminAnnouncementIdThisSession = savedInstanceState.getString(
+                    STATE_DEFERRED_ADMIN_ANNOUNCEMENT, "");
+        }
         debugPreview = DebugPreview.isEnabled(getIntent());
         legalDocumentLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -248,9 +271,12 @@ public final class HomeActivity extends AppCompatActivity {
         balanceXtuScroll = findViewById(R.id.scrollBalanceXtu);
         balanceInitialAssetScroll = findViewById(R.id.scrollBalanceInitialAsset);
         pendingXtuWarningButton = findViewById(R.id.btnPendingXtuWarning);
-        accumulatorStateValue = findViewById(R.id.tvAccumulatorState);
+        profitStateValue = findViewById(R.id.tvProfitState);
+        profitStartPriceValue = findViewById(R.id.tvProfitStartPrice);
+        profitCurrentPriceValue = findViewById(R.id.tvProfitCurrentPrice);
+        profitTargetPriceValue = findViewById(R.id.tvProfitTargetPrice);
         pendingXtuWarningButton.setOnClickListener(v -> showPendingXtuSnackbar());
-        renderAccumulatorState(false);
+        renderProfitDetails(false, "0", "0", "0");
         balanceVisibilityButton.setOnClickListener(v -> {
             balancesVisible = !balancesVisible;
             renderBalanceValues();
@@ -783,6 +809,7 @@ public final class HomeActivity extends AppCompatActivity {
                 initializeHomeHistoryPreview();
                 updateAccountProfile(state.response);
                 updatePendingXtuWarning(state.response, true);
+                updateAdminAnnouncement(state.response);
                 long expiresAt = state.response == null
                         ? 0L : state.response.optLong("device_session_expires_at_ms", 0L);
                 if (expiresAt > System.currentTimeMillis()) {
@@ -1223,13 +1250,22 @@ public final class HomeActivity extends AppCompatActivity {
         if (response == null || !authenticated || isFinishing() || isDestroyed()) return;
         renderBalances(response);
         updatePendingXtuWarning(response, true);
-        renderAccumulatorState(response.optBoolean("accumulator_active",
-                "watching".equalsIgnoreCase(response.optString("remuneration_status", ""))));
+        boolean profitActive = response.optBoolean("profit_active",
+                response.optBoolean("accumulator_active",
+                        "watching".equalsIgnoreCase(response.optString("remuneration_status", ""))));
+        String startPrice = response.optString("profit_start_price",
+                response.optString("base_price", "0"));
+        String currentPrice = response.optString("profit_current_price",
+                response.optString("global_unit_price", response.optString("unit_price", "0")));
+        String targetPrice = response.optString("profit_target_price",
+                response.optString("target_price", startPrice));
+        renderProfitDetails(profitActive, startPrice, currentPrice, targetPrice);
         JSONObject profile = response.optJSONObject("account_profile");
         if (profile == null) profile = response;
         updateAccountProfile(profile);
         updateNotificationMarker(response, false);
         handleLegalDocumentUpdates(response.optJSONObject("legal_document_updates"));
+        updateAdminAnnouncement(response);
     }
 
     /** Reads exact decimal strings from /app/user-last-stock without converting balances to double. */
@@ -1596,11 +1632,171 @@ public final class HomeActivity extends AppCompatActivity {
         }
     }
 
-    private void renderAccumulatorState(boolean active) {
-        if (accumulatorStateValue == null) return;
-        accumulatorStateValue.setText(active ? R.string.accumulator_on : R.string.accumulator_off);
-        accumulatorStateValue.setTextColor(ContextCompat.getColor(this,
-                active ? R.color.accumulator_on : R.color.accumulator_off));
+    private void renderProfitDetails(boolean active, String startPrice, String currentPrice,
+                                     String targetPrice) {
+        if (profitStateValue != null) {
+            profitStateValue.setText(active ? R.string.profit_on : R.string.profit_off);
+            profitStateValue.setTextColor(ContextCompat.getColor(this,
+                    active ? R.color.profit_on : R.color.profit_off));
+        }
+        if (profitStartPriceValue != null) {
+            profitStartPriceValue.setText(formatBalance(startPrice));
+        }
+        if (profitCurrentPriceValue != null) {
+            profitCurrentPriceValue.setText(formatBalance(currentPrice));
+        }
+        if (profitTargetPriceValue != null) {
+            // Keep the server's actual cycle target visible even after the target is reached.
+            // Current price is global and may continue increasing after individual remuneration stops.
+            profitTargetPriceValue.setText(formatBalance(targetPrice));
+        }
+    }
+
+    private void updateAdminAnnouncement(JSONObject response) {
+        if (response == null) return;
+        JSONObject announcement = response.optJSONObject("admin_announcement");
+        if (announcement == null) {
+            if (adminAnnouncementDialog == null || !adminAnnouncementDialog.isShowing()) {
+                pendingAdminAnnouncement = null;
+                pendingAdminAnnouncementReceivedElapsedRealtimeMs = 0L;
+            }
+            return;
+        }
+        String id = announcement.optString("announcement_id", "").trim();
+        String title = announcement.optString("title", "").trim();
+        String html = announcement.optString("html", "").trim();
+        long publishedAtMs = announcement.optLong("published_at_ms", 0L);
+        long expiresAtMs = announcement.optLong("expires_at_ms", 0L);
+        long serverNowMs = announcement.optLong("server_now_ms", 0L);
+        if (!id.matches("[1-9][0-9]{0,19}") || title.isEmpty() || html.isEmpty()
+                || publishedAtMs <= 0L || expiresAtMs <= publishedAtMs
+                || serverNowMs <= 0L || expiresAtMs <= serverNowMs) {
+            FailureLogManager.recordServerFailure(getApplicationContext(),
+                    "/app/signin or /app/user-last-stock", "The administrative announcement payload was incomplete or expired.");
+            if (adminAnnouncementDialog == null || !adminAnnouncementDialog.isShowing()) {
+                pendingAdminAnnouncement = null;
+                pendingAdminAnnouncementReceivedElapsedRealtimeMs = 0L;
+            }
+            return;
+        }
+        if (viewModel != null && viewModel.wasAdminAnnouncementAcknowledged(id)) {
+            pendingAdminAnnouncement = null;
+            pendingAdminAnnouncementReceivedElapsedRealtimeMs = 0L;
+            acknowledgedAdminAnnouncementId = id;
+            return;
+        }
+        pendingAdminAnnouncement = announcement;
+        pendingAdminAnnouncementReceivedElapsedRealtimeMs = SystemClock.elapsedRealtime();
+        maybeShowPendingAdminAnnouncement();
+    }
+
+    private boolean isPendingAdminAnnouncementValidNow() {
+        if (pendingAdminAnnouncement == null || pendingAdminAnnouncementReceivedElapsedRealtimeMs <= 0L) {
+            return false;
+        }
+        long expiresAtMs = pendingAdminAnnouncement.optLong("expires_at_ms", 0L);
+        long serverNowMs = pendingAdminAnnouncement.optLong("server_now_ms", 0L);
+        long elapsedSinceResponse = Math.max(0L,
+                SystemClock.elapsedRealtime() - pendingAdminAnnouncementReceivedElapsedRealtimeMs);
+        return expiresAtMs > 0L && serverNowMs > 0L
+                && expiresAtMs > serverNowMs + elapsedSinceResponse;
+    }
+
+    private void maybeShowPendingAdminAnnouncement() {
+        if (pendingAdminAnnouncement == null || !authenticated || viewModel == null
+                || isFinishing() || isDestroyed() || adminAnnouncementDialog != null
+                || legalUpdateDialogShowing
+                || !getLifecycle().getCurrentState().isAtLeast(
+                        androidx.lifecycle.Lifecycle.State.STARTED)) return;
+
+        if (!isPendingAdminAnnouncementValidNow()) {
+            pendingAdminAnnouncement = null;
+            pendingAdminAnnouncementReceivedElapsedRealtimeMs = 0L;
+            return;
+        }
+        String id = pendingAdminAnnouncement.optString("announcement_id", "");
+        if (id.isEmpty() || id.equals(deferredAdminAnnouncementIdThisSession)
+                || id.equals(acknowledgedAdminAnnouncementId)) return;
+
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_admin_announcement, null, false);
+        TextView titleView = dialogView.findViewById(R.id.tvAdminAnnouncementTitle);
+        TextView publishedAtView = dialogView.findViewById(R.id.tvAdminAnnouncementPublishedAt);
+        TextView bodyView = dialogView.findViewById(R.id.tvAdminAnnouncementBody);
+        MaterialButton laterButton = dialogView.findViewById(R.id.btnAdminAnnouncementLater);
+        MaterialButton acknowledgeButton = dialogView.findViewById(R.id.btnAdminAnnouncementAcknowledge);
+
+        titleView.setText(pendingAdminAnnouncement.optString("title", ""));
+        long publishedAtMs = pendingAdminAnnouncement.optLong("published_at_ms", 0L);
+        if (publishedAtMs > 0L) {
+            String formattedPublishedAt = TransactionHistoryAdapter.formatDate(this, publishedAtMs);
+            publishedAtView.setText(getString(R.string.admin_announcement_published_at, formattedPublishedAt));
+            publishedAtView.setVisibility(View.VISIBLE);
+        } else {
+            publishedAtView.setVisibility(View.GONE);
+        }
+        String safeHtml = pendingAdminAnnouncement.optString("html", "");
+        bodyView.setText(HtmlCompat.fromHtml(safeHtml, HtmlCompat.FROM_HTML_MODE_COMPACT));
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setView(dialogView)
+                .create();
+        dialog.setCancelable(false);
+        dialog.setCanceledOnTouchOutside(false);
+        adminAnnouncementDialog = dialog;
+        laterButton.setOnClickListener(view -> {
+            deferredAdminAnnouncementIdThisSession = id;
+            dialog.dismiss();
+        });
+        acknowledgeButton.setOnClickListener(view -> {
+            if (!acknowledgeButton.isEnabled() || viewModel == null) return;
+            laterButton.setEnabled(false);
+            acknowledgeButton.setEnabled(false);
+            if (!isPendingAdminAnnouncementValidNow()) {
+                pendingAdminAnnouncement = null;
+                pendingAdminAnnouncementReceivedElapsedRealtimeMs = 0L;
+                dialog.dismiss();
+                if (viewModel != null) {
+                    viewModel.refreshAccountSnapshot(AppLocale.primaryLanguage(this), true);
+                }
+                return;
+            }
+            viewModel.acknowledgeAdminAnnouncement(id, (acknowledged, networkUnavailable, noLongerAvailable) -> {
+                if (isFinishing() || isDestroyed() || adminAnnouncementDialog != dialog || !dialog.isShowing()) return;
+                if (noLongerAvailable) {
+                    pendingAdminAnnouncement = null;
+                    pendingAdminAnnouncementReceivedElapsedRealtimeMs = 0L;
+                    dialog.dismiss();
+                    if (viewModel != null) {
+                        viewModel.refreshAccountSnapshot(AppLocale.primaryLanguage(this), true);
+                    }
+                    return;
+                }
+                if (acknowledged) {
+                    acknowledgedAdminAnnouncementId = id;
+                    if (pendingAdminAnnouncement != null && id.equals(
+                            pendingAdminAnnouncement.optString("announcement_id", ""))) {
+                        pendingAdminAnnouncement = null;
+                        pendingAdminAnnouncementReceivedElapsedRealtimeMs = 0L;
+                    }
+                    dialog.dismiss();
+                } else {
+                    laterButton.setEnabled(true);
+                    acknowledgeButton.setEnabled(true);
+                    showMessage(getString(networkUnavailable
+                            ? R.string.internet_unavailable : R.string.admin_announcement_ack_failed));
+                }
+            });
+        });
+        dialog.setOnDismissListener(ignored -> {
+            if (adminAnnouncementDialog == dialog) adminAnnouncementDialog = null;
+            mainHandler.post(this::maybeShowPendingAdminAnnouncement);
+        });
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width = Math.max(dp(280), getResources().getDisplayMetrics().widthPixels - dp(32));
+            dialog.getWindow().setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     /**
@@ -1798,7 +1994,10 @@ public final class HomeActivity extends AppCompatActivity {
                     .setPositiveButton(R.string.legal_review_now, (dialog, which) ->
                             openLegalDocument(documentType, true))
                     .setNegativeButton(R.string.later, (dialog, which) -> dialog.dismiss())
-                    .setOnDismissListener(dialog -> legalUpdateDialogShowing = false)
+                    .setOnDismissListener(dialog -> {
+                        legalUpdateDialogShowing = false;
+                        mainHandler.post(this::maybeShowPendingAdminAnnouncement);
+                    })
                     .show();
             return;
         }
@@ -2225,6 +2424,10 @@ public final class HomeActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (adminAnnouncementDialog != null) {
+            adminAnnouncementDialog.dismiss();
+            adminAnnouncementDialog = null;
+        }
         if (notificationPopup != null) {
             notificationPopup.dismiss();
             notificationPopup = null;

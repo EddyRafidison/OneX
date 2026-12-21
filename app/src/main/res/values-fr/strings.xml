@@ -456,6 +456,11 @@
     <string name="balance_action_seller_global_campaign_active">L’activation d’une campagne vendeur est indisponible pendant la période effective du décaissement global.</string>
     <string name="balance_action_seller_campaign_already_active">Une campagne vendeur est déjà active sur votre compte.</string>
     <string name="balance_action_seller_price_threshold_not_reached">Votre seuil de prix individuel n’est pas encore atteint. OneX ne peut pas encore activer la campagne vendeur.</string>
+    <string name="balance_action_seller_individual_rate_below_minimum">Votre cycle de rémunération individuelle doit atteindre au moins 9 % pour rejoindre les vendeurs prioritaires.</string>
+    <string name="admin_announcement_later">Plus tard</string>
+    <string name="admin_announcement_published_at">Publié le %1$s</string>
+    <string name="admin_announcement_acknowledge">D\'accord</string>
+    <string name="admin_announcement_ack_failed">OneX n’a pas pu confirmer la lecture de cette annonce. Veuillez réessayer.</string>
     <string name="balance_action_seller_balance_too_low">Votre principal admissible est inférieur au minimum de 20 XTU requis pour la campagne vendeur.</string>
     <string name="balance_action_seller_campaign_cycle_used">La campagne vendeur a déjà été utilisée au cours de ce cycle de prix individuel.</string>
     <string name="balance_action_seller_res_invalid" formatted="false">Le pourcentage d’immobilisation choisi est invalide. Sélectionnez 50 %, 60 %, 70 %, 80 %, 90 % ou 100 %, puis réessayez.</string>
@@ -478,9 +483,8 @@
     <string name="history_from_account">De : %1$s</string>
     <string name="history_fees_xtu">Frais : %1$s XTU</string>
     <string name="home_history_empty_my_transactions">Mes transactions</string>
-    <string name="accumulator_label">Accumulateur :</string>
-    <string name="accumulator_on">ON</string>
-    <string name="accumulator_off">OFF</string>
+    <string name="profit_on">ON</string>
+    <string name="profit_off">OFF</string>
     <string name="pending_xtu_warning_desc">Voir les détails de la recharge XTU en attente</string>
     <string name="pending_xtu_alert_ok">OK</string>
     <string name="pending_xtu_alert_message">Une recharge XTU est en attente.\nMontant en attente : %1$s XTU\nMotif : %2$s</string>

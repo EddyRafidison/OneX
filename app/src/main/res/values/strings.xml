@@ -463,6 +463,11 @@
     <string name="balance_action_seller_global_campaign_active">Seller campaign activation is unavailable while the global disbursement campaign is effective.</string>
     <string name="balance_action_seller_campaign_already_active">A seller campaign is already active for your account.</string>
     <string name="balance_action_seller_price_threshold_not_reached">Your individual price threshold has not yet been reached. OneX cannot activate the seller campaign yet.</string>
+    <string name="balance_action_seller_individual_rate_below_minimum">Your individual remuneration cycle must reach at least 9% before you can join the Priority Sellers.</string>
+    <string name="admin_announcement_later">Later</string>
+    <string name="admin_announcement_published_at">Published %1$s</string>
+    <string name="admin_announcement_acknowledge">Okay</string>
+    <string name="admin_announcement_ack_failed">OneX could not confirm that you read this announcement. Please try again.</string>
     <string name="balance_action_seller_balance_too_low">Your eligible principal is below the minimum of 20 XTU required for the seller campaign.</string>
     <string name="balance_action_seller_campaign_cycle_used">The seller campaign has already been used in this individual price cycle.</string>
     <string name="balance_action_seller_res_invalid" formatted="false">The selected reservation percentage is invalid. Choose one of 50%, 60%, 70%, 80%, 90% or 100% and retry.</string>
@@ -485,9 +490,8 @@
     <string name="history_from_account">From: %1$s</string>
     <string name="history_fees_xtu">Fees: %1$s XTU</string>
     <string name="home_history_empty_my_transactions">My transactions</string>
-    <string name="accumulator_label">Accumulator:</string>
-    <string name="accumulator_on">ON</string>
-    <string name="accumulator_off">OFF</string>
+    <string name="profit_on">ON</string>
+    <string name="profit_off">OFF</string>
     <string name="pending_xtu_warning_desc">View pending XTU recharge details</string>
     <string name="pending_xtu_alert_ok">OK</string>
     <string name="pending_xtu_alert_message">An XTU recharge is pending.\nPending amount: %1$s XTU\nReason: %2$s</string>

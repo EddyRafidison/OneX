@@ -32,6 +32,7 @@ The application is built with **Java and Android XML layouts**. Its interface is
 | Main language | Java |
 | UI | Android XML layouts and Material Components |
 | Minimum Android version | Android 7.0 (API 24) |
+| Screen orientation | Portrait for every declared Activity |
 | Compile SDK | 36 |
 | Target SDK | 34 |
 | Java compatibility | Java 17 |
@@ -43,9 +44,10 @@ The application is built with **Java and Android XML layouts**. Its interface is
 - **Account access:** sign-in, account registration, account recovery, and authenticated session handling.
 - **Registration and identity information:** country selection, identity-document details and image selection, BNB Smart Chain public wallet address entry, and an explicit review of submitted details and legal consent.
 - **Account and device management:** account information, registered-device status, account security actions, and account deletion requests subject to OneX eligibility and safety checks.
-- **Financial account interface:** account balances and authenticated financial actions, including BSC-USD deposits, XTU returns for XTU-Free qualification, XTU withdrawals and Seller Market participation. HomeActivity presents P2P transfer and XTU-Free disbursement as separate choices; each opens a dedicated form, with `ONEX` locked as the disbursement recipient. A red dot marks a newly confirmed XTU-Free deposit until the user reveals the available balance in the transfer choices.
+- **Financial account interface:** account balances and authenticated financial actions, including BSC-USD deposits, XTU returns for XTU-Free qualification, XTU withdrawals and Seller Market participation. HomeActivity presents P2P transfer and XTU-Free disbursement as separate choices; each opens a dedicated form, with `ONEX` locked as the disbursement recipient. A red dot marks a newly confirmed XTU-Free deposit until the user reveals the available balance in the transfer choices. The compact four-column Home table displays `Profit` (ON/OFF), `Start price` (the recorded cycle base price), `Current price` (the live global XTU price), and `Target price` (the cycle target). The server supplies these values independently; the target remains visible after it is reached while the global current price may continue to rise.
 - **Transaction history:** account-scoped local caching, transaction details, filtering and search, with older records loaded in pages. History synchronization is designed to request at most 50 records per page.
 - **In-app notifications:** unread badge, notification preview, full notification inbox, read status, and account-scoped local caching.
+- **Administrative announcements:** a non-cancelable bilingual HTML announcement dialog returned by `/app/signin` and `/app/user-last-stock` only while the publication is active, unexpired and unread. The dialog shows the publication date using the same localized device-timezone formatter as transaction history; the validity deadline is not shown. The app checks `expires_at_ms` against the server timestamp/elapsed time before display and acknowledgement. `Later` dismisses only for the current app session and causes the notice to appear again after the next sign-in. `Okay` sends a signed read receipt, accepted only while the announcement remains active and valid. Announcement content is kept in memory only and is not written to the Android database.
 - **QR code tools:** display of the account QR code and scanning of OneX recipient QR codes using the camera or an image selected from the device.
 - **Legal information and help:** access to the Terms & Conditions, Privacy Policy and an offline English/French FAQ, including a direct FAQ link from financial action forms.
 - **Language support:** English and French resources.
@@ -174,7 +176,7 @@ Cleartext network traffic is disabled in the application manifest (`android:uses
 
 OneX uses an authenticated **in-app notification inbox** with local Room-backed caching. The application synchronizes notification state when it can contact OneX. Previously synchronized notifications can remain visible locally while offline, but new OneX platform events cannot be fetched without connectivity.
 
-The current Android project does not implement Firebase Cloud Messaging or Telegram delivery. The in-app inbox is not an instant push channel and does not promise immediate notification while the application is closed or the device is offline.
+The current Android project does not implement Firebase Cloud Messaging or Telegram delivery. The in-app inbox is not an instant push channel and does not promise immediate notification while the application is closed or the device is offline. Administrative announcements are a separate server-controlled modal: their sanitized HTML is rendered with Android's HTML text parser, and read confirmation is recorded only after a successful signed server response.
 
 ## Message feedback and diagnostics
 
@@ -220,7 +222,7 @@ No `LICENSE` file is included in this Android project archive. Add the license s
 
 OneX est l’application Android cliente de la plateforme OneX. Elle fournit une interface mobile pour l’accès sécurisé au compte, l’inscription, la récupération du compte, la gestion des informations et des appareils, les fonctionnalités financières proposées par le système OneX, l’historique des transactions et la boîte de réception des notifications intégrées.
 
-L’application est développée en **Java**, avec des interfaces Android XML et les composants Material. Elle propose des ressources en français et en anglais. La recharge BSC-USD crédite des actifs XTU ; le retour de XTU précédemment retirés peut qualifier un solde interne XTU-Free, réservé aux demandes de décaissement OneX et non à l’achat d’actifs XTU.
+L’application est développée en **Java**, avec des interfaces Android XML et les composants Material. Elle propose des ressources en français et en anglais. Toutes les activités sont verrouillées en orientation portrait dans le manifeste. La recharge BSC-USD crédite des actifs XTU ; le retour de XTU précédemment retirés peut qualifier un solde interne XTU-Free, réservé aux demandes de décaissement OneX et non à l’achat d’actifs XTU.
 
 ### Fonctionnalités principales
 
@@ -231,6 +233,8 @@ L’application est développée en **Java**, avec des interfaces Android XML et
 - Accès au Marché des vendeurs, avec vérification de l’éligibilité et de la disponibilité globale par OneX.
 - Historique des transactions avec cache local, recherche, filtres, détails et chargement paginé (jusqu’à 50 enregistrements par page).
 - Notifications intégrées, badge des éléments non lus, consultation complète et cache local.
+- Annonces administratives bilingues affichées dans un dialogue HTML non annulable uniquement si elles sont actives, valides et non lues. La date de publication est affichée en heure locale ; l'échéance reste invisible. Android vérifie les métadonnées d'expiration avant l'affichage et l'acquittement. « Plus tard » reporte l'annonce à la prochaine connexion sans confirmer sa lecture ; « D'accord » transmet un accusé de lecture signé au serveur. Le contenu n'est pas enregistré dans la base locale Android.
+- Tableau `Profit` sur HomeActivity avec quatre colonnes de largeur égale : `Profit` (ON/OFF), `Start price` (prix de base enregistré du cycle), `Current price` (prix global XTU en cours) et `Target price` (prix cible du cycle). Le serveur fournit ces valeurs séparément ; le prix cible reste affiché après son atteinte, même si le prix global continue d'augmenter.
 - Affichage et lecture de QR codes OneX par caméra ou depuis une image.
 - Accès aux Conditions générales, à la Politique de confidentialité et à la FAQ hors ligne, également accessible depuis les formulaires d’opérations financières.
 

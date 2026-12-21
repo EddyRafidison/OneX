@@ -1448,6 +1448,9 @@ public final class BalanceActionFragment extends Fragment {
             case "price_threshold_not_reached":
                 showError(R.string.balance_action_seller_price_threshold_not_reached);
                 return;
+            case "individual_remuneration_below_minimum":
+                showError(R.string.balance_action_seller_individual_rate_below_minimum);
+                return;
             case "balance_too_low":
                 showError(R.string.balance_action_seller_balance_too_low);
                 return;

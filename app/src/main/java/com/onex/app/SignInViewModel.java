@@ -16,11 +16,17 @@ import com.onex.security.OneXDeviceAuth;
 import org.json.JSONObject;
 
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Keeps the device-bound sign-in flow alive across HomeActivity configuration changes. */
 public final class SignInViewModel extends AndroidViewModel {
+    public interface AnnouncementAckCallback {
+        void onComplete(boolean acknowledged, boolean networkUnavailable, boolean noLongerAvailable);
+    }
+
     public enum Status {
         IDLE,
         REQUESTING_CHALLENGE,
@@ -57,6 +63,7 @@ public final class SignInViewModel extends AndroidViewModel {
     private final MutableLiveData<UiState> state = new MutableLiveData<>(
             new UiState(Status.IDLE, 10, null, 0));
     private final MutableLiveData<JSONObject> accountSnapshot = new MutableLiveData<>();
+    private final Set<String> acknowledgedAdminAnnouncementIds = ConcurrentHashMap.newKeySet();
 
     private volatile boolean cancelled;
     private volatile boolean seedSubmitted;
@@ -162,7 +169,9 @@ public final class SignInViewModel extends AndroidViewModel {
                     .put("device_id", deviceAuth.getDeviceId())
                     .put("device_challenge_id", challengeId)
                     .put("device_signature", signature)
-                    .put("device_model", getDeviceModel());
+                    .put("device_model", getDeviceModel())
+                    .put("app_language", "fr".equalsIgnoreCase(
+                            AppLocale.primaryLanguage(getApplication())) ? "fr" : "en");
             JSONObject response = postAuthenticationRequest("/app/signin", payload);
             if (response.optInt("msg", 0) != 1) {
                 fail(response, 0);
@@ -297,6 +306,66 @@ public final class SignInViewModel extends AndroidViewModel {
                 }
             }
         });
+    }
+
+    public boolean wasAdminAnnouncementAcknowledged(String announcementId) {
+        return announcementId != null && acknowledgedAdminAnnouncementIds.contains(announcementId);
+    }
+
+    public void acknowledgeAdminAnnouncement(String announcementId, AnnouncementAckCallback callback) {
+        final String id = announcementId == null ? "" : announcementId.trim();
+        if (callback == null || !id.matches("[1-9][0-9]{0,19}")) return;
+        final String requestUsername;
+        final String requestToken;
+        final OneXDeviceAuth requestDeviceAuth;
+        synchronized (this) {
+            if (cancelled || username.isEmpty() || sessionToken.isEmpty() || deviceAuth == null) {
+                mainHandler.post(() -> callback.onComplete(false, false, false));
+                return;
+            }
+            requestUsername = username;
+            requestToken = sessionToken;
+            requestDeviceAuth = deviceAuth;
+        }
+        try {
+            executor.execute(() -> {
+                boolean acknowledged = false;
+                boolean networkUnavailable = false;
+                boolean noLongerAvailable = false;
+                try {
+                    JSONObject payload = new JSONObject()
+                            .put("user", requestUsername)
+                            .put("tkn", requestToken)
+                            .put("announcement_id", id);
+                    JSONObject response = ApiClient.postProtected(
+                            "/app/announcement/read", payload, requestDeviceAuth, requestToken);
+                    acknowledged = response.optBoolean("acknowledged", false)
+                            && id.equals(response.optString("announcement_id", ""));
+                    noLongerAvailable = response.optInt("_http_status", 200) == 410
+                            && "announcement_not_available".equals(response.optString("error", ""));
+                    if (acknowledged) acknowledgedAdminAnnouncementIds.add(id);
+                    if (!acknowledged && !noLongerAvailable && FailureLogManager.extractServerFailureReason(
+                            "/app/announcement/read", response, response.optInt("_http_status", 200)) == null) {
+                        FailureLogManager.recordServerFailure(getApplication(),
+                                "/app/announcement/read", "OneX did not confirm the administrative announcement receipt.");
+                    }
+                } catch (ApiClient.NetworkUnavailableException error) {
+                    networkUnavailable = true;
+                } catch (Exception error) {
+                    networkUnavailable = ApiClient.isNetworkUnavailable(error);
+                    FailureLogManager.recordRequestException(getApplication(), "/app/announcement/read", error);
+                }
+                final boolean finalAcknowledged = acknowledged;
+                final boolean finalNetworkUnavailable = networkUnavailable;
+                final boolean finalNoLongerAvailable = noLongerAvailable;
+                mainHandler.post(() -> {
+                    if (!cancelled) callback.onComplete(
+                            finalAcknowledged, finalNetworkUnavailable, finalNoLongerAvailable);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            mainHandler.post(() -> callback.onComplete(false, false, false));
+        }
     }
 
     private static String getDeviceModel() {

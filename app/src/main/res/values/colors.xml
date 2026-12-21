@@ -40,8 +40,8 @@
     <color name="action_sell_end">#B54708</color>
     <color name="action_withdraw_start">#7F56D9</color>
     <color name="action_withdraw_end">#53389E</color>
-    <color name="accumulator_on">#067647</color>
-    <color name="accumulator_off">#B42318</color>
+    <color name="profit_on">#067647</color>
+    <color name="profit_off">#B42318</color>
     <color name="pending_warning">#F5B400</color>
     <color name="pending_alert_background">#FFF4CC</color>
     <color name="pending_alert_text">#5F370E</color>

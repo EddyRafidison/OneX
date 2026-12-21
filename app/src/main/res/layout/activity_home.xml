@@ -336,38 +336,134 @@
                     </LinearLayout>
 
                     <LinearLayout
-                        android:id="@+id/rowAccumulatorState"
+                        android:id="@+id/rowProfitDetails"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:gravity="center_vertical|start"
-                        android:orientation="horizontal">
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_profit_table"
+                        android:orientation="vertical"
+                        android:padding="1dp">
 
-                        <TextView
-                            android:id="@+id/tvAccumulatorLabel"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/accumulator_label"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="13sp"
-                            android:fontFamily="sans-serif-medium" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_profit_table_header"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <TextView
-                            android:id="@+id/tvAccumulatorState"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="7dp"
-                            android:background="@drawable/bg_accumulator_state"
-                            android:gravity="center"
-                            android:minWidth="42dp"
-                            android:paddingStart="9dp"
-                            android:paddingTop="3dp"
-                            android:paddingEnd="9dp"
-                            android:paddingBottom="3dp"
-                            android:text="@string/accumulator_off"
-                            android:textColor="@color/accumulator_off"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:paddingStart="2dp"
+                                android:paddingEnd="2dp"
+                                android:text="Profit"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="10sp"
+                                android:fontFamily="sans-serif-medium" />
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:paddingStart="2dp"
+                                android:paddingEnd="2dp"
+                                android:text="Start price"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="10sp"
+                                android:fontFamily="sans-serif-medium" />
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:paddingStart="2dp"
+                                android:paddingEnd="2dp"
+                                android:text="Current price"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="10sp"
+                                android:fontFamily="sans-serif-medium" />
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:paddingStart="2dp"
+                                android:paddingEnd="2dp"
+                                android:text="Target price"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="10sp"
+                                android:fontFamily="sans-serif-medium" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="62dp"
+                            android:background="@drawable/bg_profit_table_values"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvProfitState"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:padding="2dp"
+                                android:text="@string/profit_off"
+                                android:textColor="@color/profit_off"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvProfitStartPrice"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:padding="2dp"
+                                android:text="0"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textDirection="ltr"
+                                android:textSize="10sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:maxLines="2"
+                                android:ellipsize="end" />
+
+                            <TextView
+                                android:id="@+id/tvProfitCurrentPrice"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:padding="2dp"
+                                android:text="0"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textDirection="ltr"
+                                android:textSize="10sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:maxLines="2"
+                                android:ellipsize="end" />
+
+                            <TextView
+                                android:id="@+id/tvProfitTargetPrice"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:padding="2dp"
+                                android:text="0"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textDirection="ltr"
+                                android:textSize="10sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:maxLines="2"
+                                android:ellipsize="end" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- Four circular buttons: one at each end and two evenly spaced in the middle.
