@@ -14,7 +14,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /** Compact two-line notification rows shared by the full inbox. */
 public final class NotificationRowAdapter
@@ -25,7 +24,6 @@ public final class NotificationRowAdapter
 
     private final Context context;
     private final boolean french;
-    private final Locale locale;
     private final OnNotificationClickListener listener;
     private final List<NotificationEntity> items = new ArrayList<>();
 
@@ -35,7 +33,6 @@ public final class NotificationRowAdapter
         this.listener = listener;
         String language = AppLocale.primaryLanguage(context);
         french = "fr".equalsIgnoreCase(language);
-        locale = french ? Locale.FRENCH : Locale.ENGLISH;
         setHasStableIds(false);
     }
 
@@ -73,7 +70,7 @@ public final class NotificationRowAdapter
         NotificationEntity item = items.get(position);
         holder.title.setText(item.getTitle(french));
         holder.body.setText(item.getBody(french));
-        holder.time.setText(NotificationDateFormatter.formatLocal(item.createdAtUtc, locale));
+        holder.time.setText(NotificationDateFormatter.formatLocal(context, item.createdAtUtc));
         holder.unreadDot.setVisibility(item.isRead ? View.INVISIBLE : View.VISIBLE);
         holder.title.setTypeface(null, item.isRead ? android.graphics.Typeface.NORMAL
                 : android.graphics.Typeface.BOLD);

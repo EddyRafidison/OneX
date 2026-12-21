@@ -43,7 +43,7 @@ The application is built with **Java and Android XML layouts**. Its interface is
 - **Account access:** sign-in, account registration, account recovery, and authenticated session handling.
 - **Registration and identity information:** country selection, identity-document details and image selection, BNB Smart Chain public wallet address entry, and an explicit review of submitted details and legal consent.
 - **Account and device management:** account information, registered-device status, account security actions, and account deletion requests subject to OneX eligibility and safety checks.
-- **Financial account interface:** account balances and authenticated financial actions, including BSC-USD deposits, XTU returns for XTU-Free qualification, P2P transfers, XTU withdrawals, OneX disbursements and Seller Market participation.
+- **Financial account interface:** account balances and authenticated financial actions, including BSC-USD deposits, XTU returns for XTU-Free qualification, XTU withdrawals and Seller Market participation. HomeActivity presents P2P transfer and XTU-Free disbursement as separate choices; each opens a dedicated form, with `ONEX` locked as the disbursement recipient. A red dot marks a newly confirmed XTU-Free deposit until the user reveals the available balance in the transfer choices.
 - **Transaction history:** account-scoped local caching, transaction details, filtering and search, with older records loaded in pages. History synchronization is designed to request at most 50 records per page.
 - **In-app notifications:** unread badge, notification preview, full notification inbox, read status, and account-scoped local caching.
 - **QR code tools:** display of the account QR code and scanning of OneX recipient QR codes using the camera or an image selected from the device.
@@ -323,3 +323,16 @@ The action screen explains the fee bearer and application for each mode:
 The app reads these rates from `/app/user-last-stock`, not from a display-only field in the `/app/deposit` instructions response. The server currently exposes a legacy `blockchain_transfer_fee_percent` value in the deposit-instructions config which differs from `xtu_blockchain_transfer_fee_percent` in the account snapshot. Android intentionally uses the account snapshot field, which agrees with the current token contract and Terms (0% contract transfer fee). The server response should be harmonized in a subsequent backend update to remove this legacy discrepancy.
 
 BNB gas costs are variable. The Android screen explains where gas is deducted, but the current withdrawal/disbursement API does not expose a separate read-only gas-quote endpoint before submission. Accordingly, exact gas is shown by OneX when its operation response supplies the estimate; the app does not invent a pre-submit gas amount.
+
+## Correctifs de compilation et du dialogue de transfert (20 décembre 2026)
+
+La dernière correction de `HomeActivity.java` :
+
+- ajoute l'import explicite de `com.onex.security.OneXDeviceAuth` ;
+- remplace la référence à l'attribut Material `colorError` non disponible par une teinte rouge explicite pour le point d'alerte ;
+- supprime la deuxième déclaration de `dp(float)` ;
+- utilise `MaterialAlertDialogBuilder.setView(View)` sans l'ancienne surcharge dépréciée avec marges.
+
+Le dialogue P2P / Disbursement utilise maintenant un en-tête personnalisé avec un bouton de fermeture en forme de croix. Le dialogue ne se ferme pas par un toucher à l'extérieur ; la croix ferme explicitement le dialogue et la touche Retour Android conserve son comportement habituel. Les deux boutons d'opération ont une largeur utile identique, une hauteur de 56 dp et des angles de 24 dp, identiques au rayon de la fenêtre du dialogue. Les couleurs restent liées aux attributs du thème pour l'interface, hormis le point d'alerte volontairement rouge.
+
+Les fichiers XML ont été validés. Cette archive source ne contient toujours pas les fichiers Gradle racine (`gradlew`, `settings.gradle(.kts)`, `build.gradle(.kts)`) ni un Android SDK, donc une compilation complète n'a pas pu être lancée ici. Réintégrer les fichiers corrigés dans le projet AndroidIDE complet et relancer `:app:compileDebugJavaWithJavac`.

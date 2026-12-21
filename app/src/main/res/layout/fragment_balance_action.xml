@@ -25,6 +25,22 @@
             android:textSize="25sp"
             android:textStyle="bold" />
 
+        <TextView
+            android:id="@+id/tvBalanceActionDisbursementStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_disbursement_unavailable"
+            android:paddingStart="12dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="7dp"
+            android:text="@string/balance_action_disbursement_status_checking"
+            android:textColor="@color/status_pill_text"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardDepositPrivacy"
             android:layout_width="match_parent"
@@ -533,76 +549,11 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <TextView
-            android:id="@+id/tvBalanceActionTransferModeLabel"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="@string/balance_action_transfer_mode_label"
-            android:textColor="?attr/colorOnSurface"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <RadioGroup
-            android:id="@+id/groupBalanceActionTransferMode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <RadioButton
-                android:id="@+id/rbBalanceActionTransferP2p"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_text_click_ripple"
-                android:buttonTint="?attr/colorPrimary"
-                android:checked="true"
-                android:minHeight="48dp"
-                android:paddingStart="8dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="6dp"
-                android:text="@string/balance_action_transfer_mode_p2p"
-                android:textColor="?attr/colorOnSurface" />
-
-            <RadioButton
-                android:id="@+id/rbBalanceActionTransferSystem"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_text_click_ripple"
-                android:buttonTint="?attr/colorPrimary"
-                android:minHeight="48dp"
-                android:paddingStart="8dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="6dp"
-                android:text="@string/balance_action_transfer_mode_system"
-                android:textColor="?attr/colorOnSurface" />
-        </RadioGroup>
-
-        <TextView
-            android:id="@+id/tvBalanceActionDisbursementStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="46dp"
-            android:layout_marginTop="4dp"
-            android:background="@drawable/bg_disbursement_unavailable"
-            android:paddingStart="10dp"
-            android:paddingTop="5dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="5dp"
-            android:text="@string/balance_action_disbursement_status_checking"
-            android:textColor="@color/status_pill_text"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
         <LinearLayout
             android:id="@+id/layoutBalanceActionRecipientRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="14dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:visibility="gone">
@@ -640,27 +591,11 @@
                 app:tint="?attr/colorPrimary" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvBalanceActionFreeXtuBalance"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:layout_marginBottom="0dp"
-            android:background="@drawable/bg_balance_free_xtu"
-            android:paddingStart="12dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="10dp"
-            android:textColor="?attr/colorTertiary"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
         <LinearLayout
             android:id="@+id/layoutBalanceActionAmountRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="12dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:visibility="gone">
@@ -689,7 +624,7 @@
             style="@style/OneX.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="14dp"
             android:hint="@string/balance_action_current_password"
             app:endIconMode="password_toggle"
             app:startIconDrawable="@drawable/lock">
@@ -717,7 +652,7 @@
             android:id="@+id/btnBalanceActionSubmit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="16dp"
             android:minHeight="52dp"
             android:text="@string/balance_action_submit"
             android:textAllCaps="false"

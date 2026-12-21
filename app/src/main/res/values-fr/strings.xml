@@ -300,6 +300,7 @@
     <string name="home_action_withdraw">Retirer</string>
     <string name="home_action_recharge_desc">Recharger votre solde</string>
     <string name="home_action_transfer_desc">Transférer des fonds</string>
+    <string name="home_transfer_new_deposit_content_description">Options de transfert ; un nouveau dépôt XTU-Free attend d’être consulté.</string>
     <string name="home_action_sell_desc">Activer la campagne vendeur</string>
     <string name="home_action_withdraw_desc">Retirer vers votre portefeuille</string>
     <string name="home_action_coming_soon">Cette fonctionnalité sera bientôt disponible.</string>
@@ -349,6 +350,7 @@
     <string name="balance_action_password_length">Saisissez votre mot de passe actuel (8 à 16 caractères). Les mots de passe temporaires de récupération ne peuvent pas autoriser les opérations financières.</string>
     <string name="balance_action_recipient_invalid">Saisissez un nom d’utilisateur destinataire de 30 caractères maximum.</string>
     <string name="balance_action_recipient_same">Vous ne pouvez pas transférer des XTU vers votre propre compte.</string>
+    <string name="balance_action_recipient_onex_reserved">ONEX est réservé au parcours dédié de décaissement XTU-Free. Revenez au choix des opérations pour le sélectionner.</string>
     <string name="balance_action_amount_format">Utilisez un montant décimal positif avec 30 chiffres entiers maximum et 18 décimales maximum, en utilisant un point comme séparateur décimal.</string>
     <string name="balance_action_amount_positive">Le montant doit être supérieur à zéro.</string>
     <string name="balance_action_minimum_one">Le montant minimum est de 1 XTU.</string>
@@ -425,11 +427,6 @@
     <string name="balance_action_confirm_sale">Vous allez activer la campagne vendeur prioritaire. OneX vérifiera votre admissibilité et réservera pendant 7 jours la part choisie de votre principal en actifs initiaux. Il s’agit d’une campagne vendeur, et non d’une vente ou d’un décaissement.</string>
     <string name="balance_action_confirm_withdrawal">Vous allez demander le retrait brut de %1$s XTU vers le portefeuille BSC enregistré sur votre compte OneX. Les frais réseau estimés seront déduits. La destination ne peut pas être modifiée ici.</string>
     <string name="balance_action_confirm_button">Confirmer</string>
-
-
-    <string name="balance_action_transfer_mode_label">Type de transfert</string>
-    <string name="balance_action_transfer_mode_p2p">Transfert P2P vers un autre compte OneX</string>
-    <string name="balance_action_transfer_mode_system">Décaissement OneX</string>
     <string name="balance_action_heading_transfer_system">Demander un décaissement XTU-Free</string>
     <string name="balance_action_rules_transfer_system">Seul votre solde XTU-Free disponible est utilisé ; Root et les XTU ordinaires ne sont pas débités. Minimum : 20 XTU-Free pour une demande individuelle ou 1 XTU-Free pendant une fenêtre de réclamation globale admissible ; maximum : votre solde XTU-Free disponible. Si la demande est acceptée, le montant est réservé et le paiement BSC-USD reste en attente jusqu’à confirmation. XTU-Free ne permet pas d’acheter des actifs XTU. Consultez la FAQ pour les règles de qualification.</string>
     <string name="balance_action_submit_system_sale">Demander un décaissement à OneX</string>
@@ -464,11 +461,6 @@
     <string name="balance_action_seller_res_invalid" formatted="false">Le pourcentage d’immobilisation choisi est invalide. Sélectionnez 50 %, 60 %, 70 %, 80 %, 90 % ou 100 %, puis réessayez.</string>
     <string name="balance_action_seller_campaign_selection_locked">Une campagne vendeur est déjà active. Son pourcentage d’immobilisation est verrouillé et ne peut pas être modifié avant la fin de la campagne.</string>
 
-    <string name="balance_action_free_balance_format">Dernier solde XTU libre disponible : %1$s XTU</string>
-    <string name="balance_action_free_balance_cached_format">Dernier solde XTU libre connu : %1$s XTU (OneX vérifiera la valeur actuelle avant le traitement).</string>
-    <string name="balance_action_free_balance_not_loaded">Le dernier solde XTU libre n’est pas encore disponible. OneX le vérifiera à nouveau avant l’envoi de la demande.</string>
-    <string name="balance_action_free_balance_loading">Actualisation du dernier solde XTU libre disponible…</string>
-    <string name="balance_action_free_balance_refresh_unavailable">Le dernier solde XTU libre n’a pas pu être actualisé. OneX le vérifiera de nouveau avant de traiter votre demande.</string>
     <string name="balance_action_recipient_system_hint">Destination OneX</string>
 
     <!-- Transaction history -->
@@ -571,19 +563,14 @@
     <string name="notifications_open">Ouvrir les notifications</string>
     <string name="notifications_see_all">Voir tout</string>
     <string name="notifications_unread_count">Non lues : %1$d</string>
-    <string name="notifications_unread_count_offline">%1$d non lues · Hors ligne</string>
     <string name="notifications_unread_accessibility">notifications non lues</string>
     <string name="notifications_badge_content_description">%1$d notifications non lues</string>
-    <string name="notifications_empty">Vous êtes à jour. Les nouvelles informations apparaîtront ici.</string>
-    <string name="notifications_empty_offline">Aucune notification enregistrée. Connectez-vous à Internet pour actualiser.</string>
-    <string name="notifications_unavailable">Les notifications sont momentanément indisponibles. Veuillez réessayer plus tard.</string>
+    <string name="notifications_empty">Aucune notification pour le moment.</string>
+    <string name="notifications_unavailable">Les notifications sont indisponibles pour le moment.</string>
     <string name="notifications_mark_all_read">Tout marquer comme lu</string>
-    <string name="notifications_offline">Hors ligne — les notifications enregistrées restent disponibles. Connexion requise pour actualiser.</string>
-    <string name="notifications_syncing">Synchronisation des notifications…</string>
-    <string name="notifications_sync_failed">Impossible d’actualiser les notifications. Les éléments enregistrés restent disponibles.</string>
-    <string name="notifications_access_revoked">Votre session OneX n’est plus valide. Reconnectez-vous pour accéder aux notifications.</string>
-    <string name="notifications_load_older">Charger les notifications précédentes</string>
-    <string name="notifications_older_failed">Impossible de charger les notifications précédentes. Réessayez.</string>
+    <string name="notifications_syncing">Chargement des notifications…</string>
+    <string name="notifications_access_revoked">Veuillez vous reconnecter pour voir vos notifications.</string>
+    <string name="notifications_older_failed">Les anciennes notifications sont indisponibles.</string>
     <string name="notifications_generic_title">Information OneX</string>
     <string name="notifications_generic_body">Ouvrez OneX pour consulter cette information.</string>
     <!-- End in-app notifications -->
@@ -611,7 +598,7 @@
     <string name="balance_action_deposit_address_warning">Important : vérifiez l’adresse complète de réception OneX, l’actif, le réseau et le contrat du jeton avant tout envoi. Une adresse incorrecte ou un mauvais réseau peut entraîner une perte définitive.</string>
     <string name="balance_action_deposit_unavailable_reason_scanner">Le scanner des dépôts est en cours d’initialisation ou de synchronisation avec la blockchain. N’envoyez aucun fonds tant que le service n’est pas indiqué comme disponible.</string>
     <string name="balance_action_disbursement_status_checking">Vérification de la disponibilité des décaissements…</string>
-    <string name="balance_action_disbursement_status_enabled">Activé</string>
+    <string name="balance_action_disbursement_status_enabled">Actif</string>
     <string name="balance_action_disbursement_status_unavailable">Non disponible</string>
     <string name="balance_action_deposit_reserve_value">%1$s XTU</string>
     <string name="balance_action_deposit_refresh_requested">Actualisation des informations de dépôt demandée.</string>
@@ -649,4 +636,11 @@
     <string name="failure_copy_unknown_device">Appareil inconnu</string>
     <string name="failure_copied">Diagnostic copié.</string>
     <string name="failure_copy_unavailable">Le presse-papiers est indisponible.</string>
+    <string name="home_transfer_choice_title">Choisir une opération</string>
+    <string name="home_transfer_p2p_button">Transfert P2P vers un autre compte OneX</string>
+    <string name="home_transfer_disbursement_button">Vendre XTU-Free à OneX</string>
+    <string name="home_transfer_free_balance_masked">Solde XTU-Free disponible : •••••••• XTU</string>
+    <string name="home_transfer_free_balance_visible">Solde XTU-Free disponible : %1$s XTU</string>
+    <string name="home_transfer_free_balance_unavailable">Solde XTU-Free disponible : non disponible pour le moment</string>
+    <string name="balance_action_title_disbursement">Décaissement XTU-Free</string>
 </resources>

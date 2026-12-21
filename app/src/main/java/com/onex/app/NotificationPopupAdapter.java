@@ -13,7 +13,6 @@ import androidx.annotation.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /** ListPopupWindow adapter: header, at most five compact notifications, and a See all footer. */
 final class NotificationPopupAdapter extends BaseAdapter {
@@ -29,10 +28,8 @@ final class NotificationPopupAdapter extends BaseAdapter {
     private final Context context;
     private final Listener listener;
     private final boolean french;
-    private final Locale locale;
     private final List<NotificationEntity> items = new ArrayList<>();
     private int unreadCount;
-    private boolean offline;
     private boolean unavailable = true;
 
     NotificationPopupAdapter(Context context, Listener listener) {
@@ -40,17 +37,15 @@ final class NotificationPopupAdapter extends BaseAdapter {
         this.listener = listener;
         String language = AppLocale.primaryLanguage(context);
         french = "fr".equalsIgnoreCase(language);
-        locale = french ? Locale.FRENCH : Locale.ENGLISH;
     }
 
     void update(List<NotificationEntity> notifications, int unread,
-                boolean isOffline, boolean isUnavailable) {
+                boolean isUnavailable) {
         items.clear();
         if (notifications != null) {
             for (int i = 0; i < notifications.size() && i < 5; i++) items.add(notifications.get(i));
         }
         unreadCount = Math.max(0, unread);
-        offline = isOffline;
         unavailable = isUnavailable;
         notifyDataSetChanged();
     }
@@ -101,9 +96,7 @@ final class NotificationPopupAdapter extends BaseAdapter {
             TextView title = view.findViewById(R.id.tvNotificationPopupHeader);
             TextView count = view.findViewById(R.id.tvNotificationPopupUnreadCount);
             title.setText(R.string.notifications_title);
-            count.setText(context.getString(offline
-                    ? R.string.notifications_unread_count_offline
-                    : R.string.notifications_unread_count, unreadCount));
+            count.setText(context.getString(R.string.notifications_unread_count, unreadCount));
             return view;
         }
         if (type == TYPE_EMPTY) {
@@ -112,8 +105,7 @@ final class NotificationPopupAdapter extends BaseAdapter {
                     .inflate(R.layout.item_notification_popup_empty, parent, false);
             TextView empty = view.findViewById(R.id.tvNotificationPopupEmpty);
             int messageRes = unavailable ? R.string.notifications_unavailable
-                    : (offline ? R.string.notifications_empty_offline
-                    : R.string.notifications_empty);
+                    : R.string.notifications_empty;
             empty.setText(messageRes);
             return view;
         }
@@ -133,7 +125,7 @@ final class NotificationPopupAdapter extends BaseAdapter {
         NotificationRowAdapter.ViewHolder holder = new NotificationRowAdapter.ViewHolder(view);
         holder.title.setText(item.getTitle(french));
         holder.body.setText(item.getBody(french));
-        holder.time.setText(NotificationDateFormatter.formatLocal(item.createdAtUtc, locale));
+        holder.time.setText(NotificationDateFormatter.formatLocal(context, item.createdAtUtc));
         holder.unreadDot.setVisibility(item.isRead ? View.INVISIBLE : View.VISIBLE);
         holder.title.setTypeface(null, item.isRead ? android.graphics.Typeface.NORMAL
                 : android.graphics.Typeface.BOLD);

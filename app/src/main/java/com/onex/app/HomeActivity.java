@@ -20,6 +20,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.View;
+import android.view.LayoutInflater;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -64,6 +65,8 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
+import com.onex.security.OneXDeviceAuth;
+
 import org.json.JSONObject;
 import org.json.JSONArray;
 
@@ -91,6 +94,14 @@ public final class HomeActivity extends AppCompatActivity {
     private ImageButton accountInfoButton;
     private ImageButton notificationButton;
     private BadgeDrawable notificationBadge;
+    private BadgeDrawable xtuFreeDepositBadge;
+    private TextView transferDialogBalanceText;
+    private ImageButton transferDialogVisibilityButton;
+    private androidx.appcompat.app.AlertDialog transferOptionsDialog;
+    private boolean transferDialogBalanceVisible;
+    private String latestXtuFreeDepositCreditId = "0";
+    private String acknowledgedXtuFreeDepositCreditId = "0";
+    private String xtuFreeDepositAckInProgressId = "";
     private ListPopupWindow notificationPopup;
     private NotificationPopupAdapter notificationPopupAdapter;
     private String notificationUsername = "";
@@ -252,6 +263,7 @@ public final class HomeActivity extends AppCompatActivity {
         balanceXtuScroll.addOnLayoutChangeListener(balanceWidthListener);
         balanceInitialAssetScroll.addOnLayoutChangeListener(balanceWidthListener);
         bindBalanceActions();
+        initializeXtuFreeDepositBadge();
         renderBalanceValues();
         drawerSessionStatus = findViewById(R.id.tvDrawerSessionStatus);
         drawerQrUsername = findViewById(R.id.tvDrawerQrUsername);
@@ -976,8 +988,7 @@ public final class HomeActivity extends AppCompatActivity {
         if (notificationUsername == null || notificationUsername.isEmpty()) {
             updateNotificationBadge(0);
             if (notificationPopupAdapter != null) {
-                notificationPopupAdapter.update(java.util.Collections.emptyList(), 0,
-                        false, true);
+                notificationPopupAdapter.update(java.util.Collections.emptyList(), 0, true);
             }
             return;
         }
@@ -988,13 +999,15 @@ public final class HomeActivity extends AppCompatActivity {
                             || !account.equals(notificationUsername)) return;
                     updateNotificationBadge(unreadCount);
                     if (notificationPopupAdapter != null) {
-                        boolean offline = notificationSyncOffline
+                        boolean noConnection = notificationSyncOffline
                                 || !ApiClient.hasValidatedInternet(getApplicationContext());
                         boolean accessUnavailable = (!authenticated && !debugPreview)
                                 || (state != null && state.accessRevoked);
+                        // Show the temporary-unavailable message only when no saved item can
+                        // be displayed. Cached notifications remain useful without a banner.
                         boolean unavailable = accessUnavailable
-                                || (!offline && (state == null || notificationSyncUnavailable));
-                        notificationPopupAdapter.update(items, unreadCount, offline, unavailable);
+                                || (items.isEmpty() && (noConnection || notificationSyncUnavailable));
+                        notificationPopupAdapter.update(items, unreadCount, unavailable);
                     }
                 });
     }
@@ -1082,12 +1095,12 @@ public final class HomeActivity extends AppCompatActivity {
                     notificationPopupAdapter.dispatchClick(position));
             notificationPopup.setModal(true);
             notificationPopup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
-            notificationPopup.setDropDownGravity(Gravity.END);
+            notificationPopup.setDropDownGravity(Gravity.START);
+            notificationPopup.setHorizontalOffset(0);
             notificationPopup.setVerticalOffset(dp(7));
-            int maxWidth = dp(440);
-            int availableWidth = Math.max(dp(1),
-                    getResources().getDisplayMetrics().widthPixels - dp(24));
-            notificationPopup.setWidth(Math.min(maxWidth, availableWidth));
+            // MATCH_PARENT makes the notification surface use the full app window width,
+            // instead of a narrow card constrained to the former 440dp maximum.
+            notificationPopup.setWidth(ViewGroup.LayoutParams.MATCH_PARENT);
             notificationPopup.setHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
             GradientDrawable popupBackground = new GradientDrawable();
             popupBackground.setColor(MaterialColors.getColor(root,
@@ -1194,8 +1207,6 @@ public final class HomeActivity extends AppCompatActivity {
         if (!canBrowseFeatures()) return;
         Intent intent = new Intent(this, BalanceActionActivity.class);
         intent.putExtra(BalanceActionActivity.EXTRA_ACTION, action);
-        intent.putExtra(BalanceActionActivity.EXTRA_LAST_FREE_XTU_BALANCE,
-                debugPreview ? "" : latestFreeXtuBalance);
         DebugPreview.propagate(getIntent(), intent);
         startActivity(intent);
     }
@@ -1246,6 +1257,7 @@ public final class HomeActivity extends AppCompatActivity {
                 if (available.matches("\\d{1,30}(?:\\.\\d{1,18})?")) {
                     latestFreeXtuBalance = available;
                 }
+                updateXtuFreeDepositBadge(freeBalance);
             }
             boolean balanceChanged = hasReceivedAccountBalances
                     && (!latestBalanceXtu.equals(previousXtu)
@@ -1332,7 +1344,8 @@ public final class HomeActivity extends AppCompatActivity {
         if (actionId == R.id.btnRecharge) {
             action = BalanceActionActivity.ACTION_DEPOSIT;
         } else if (actionId == R.id.btnTransfer) {
-            action = BalanceActionActivity.ACTION_TRANSFER;
+            showTransferOptionsDialog();
+            return;
         } else if (actionId == R.id.btnSellDirect) {
             action = BalanceActionActivity.ACTION_SELL;
         } else if (actionId == R.id.btnWithdrawToWallet) {
@@ -1342,10 +1355,223 @@ public final class HomeActivity extends AppCompatActivity {
         }
         Intent intent = new Intent(this, BalanceActionActivity.class);
         intent.putExtra(BalanceActionActivity.EXTRA_ACTION, action);
-        intent.putExtra(BalanceActionActivity.EXTRA_LAST_FREE_XTU_BALANCE,
-                debugPreview ? "" : latestFreeXtuBalance);
         DebugPreview.propagate(getIntent(), intent);
         startActivity(intent);
+    }
+
+    private void initializeXtuFreeDepositBadge() {
+        ImageButton transferButton = findViewById(R.id.btnTransfer);
+        if (transferButton == null) return;
+        xtuFreeDepositBadge = BadgeDrawable.create(this);
+        xtuFreeDepositBadge.setBackgroundColor(Color.rgb(211, 47, 47));
+        xtuFreeDepositBadge.setBadgeGravity(BadgeDrawable.TOP_END);
+        xtuFreeDepositBadge.setHorizontalOffset(dp(5));
+        xtuFreeDepositBadge.setVerticalOffset(dp(3));
+        xtuFreeDepositBadge.setVisible(false);
+        transferButton.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                                   oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (xtuFreeDepositBadge != null) {
+                xtuFreeDepositBadge.updateBadgeCoordinates(transferButton);
+            }
+        });
+        transferButton.post(() -> {
+            if (isFinishing() || isDestroyed() || xtuFreeDepositBadge == null) return;
+            xtuFreeDepositBadge.updateBadgeCoordinates(transferButton);
+            transferButton.getOverlay().add(xtuFreeDepositBadge);
+        });
+    }
+
+    private void updateXtuFreeDepositBadge(JSONObject freeBalance) {
+        if (freeBalance == null || !authenticated || debugPreview || xtuFreeDepositBadge == null) return;
+        String latestId = freeBalance.optString("latest_deposit_credit_id", "0").trim();
+        if (!latestId.matches("\\d{1,20}")) latestId = "0";
+        latestXtuFreeDepositCreditId = latestId;
+        acknowledgedXtuFreeDepositCreditId = freeBalance.optString(
+                "seen_deposit_credit_id", acknowledgedXtuFreeDepositCreditId).trim();
+        if (!acknowledgedXtuFreeDepositCreditId.matches("\\d{1,20}")) {
+            acknowledgedXtuFreeDepositCreditId = "0";
+        }
+        boolean unseen = freeBalance.optBoolean("has_unseen_deposit", false)
+                && compareNumericIds(latestId, acknowledgedXtuFreeDepositCreditId) > 0;
+        xtuFreeDepositBadge.setVisible(unseen);
+        ImageButton transferButton = findViewById(R.id.btnTransfer);
+        if (transferButton != null) {
+            transferButton.setContentDescription(getString(unseen
+                    ? R.string.home_transfer_new_deposit_content_description
+                    : R.string.home_action_transfer_desc));
+        }
+        updateTransferDialogBalanceText();
+        // If the balance was revealed before this fresh snapshot arrived, acknowledge the
+        // now-known latest confirmed deposit as part of that same user consultation.
+        if (transferDialogBalanceVisible) acknowledgeLatestXtuFreeDeposit();
+    }
+
+    private void acknowledgeLatestXtuFreeDeposit() {
+        if (!transferDialogBalanceVisible || latestFreeXtuBalance == null
+                || !latestFreeXtuBalance.matches("\\d{1,30}(?:\\.\\d{1,18})?")
+                || latestXtuFreeDepositCreditId == null
+                || !latestXtuFreeDepositCreditId.matches("\\d{1,20}")
+                || "0".equals(latestXtuFreeDepositCreditId)
+                || !authenticated || debugPreview || viewModel == null) return;
+        String username = viewModel.getUsername();
+        if (username == null || username.trim().isEmpty()) return;
+        final String requestedCreditId = latestXtuFreeDepositCreditId;
+        if (requestedCreditId.equals(xtuFreeDepositAckInProgressId)
+                || compareNumericIds(requestedCreditId, acknowledgedXtuFreeDepositCreditId) <= 0) return;
+        xtuFreeDepositAckInProgressId = requestedCreditId;
+        ioExecutor.execute(() -> {
+            JSONObject response = null;
+            Exception requestError = null;
+            try {
+                OneXDeviceAuth deviceAuth = new OneXDeviceAuth(getApplication(), username);
+                String token = deviceAuth.loadSessionToken();
+                if (token == null || token.isEmpty()) {
+                    throw new IllegalStateException("The signed OneX session is unavailable.");
+                }
+                JSONObject payload = new JSONObject()
+                        .put("user", username)
+                        .put("pswd", "")
+                        .put("tkn", token)
+                        .put("session_only", true)
+                        .put("latest_deposit_credit_id", requestedCreditId);
+                response = ApiClient.postProtectedWithTimeout("/app/xtu-free-deposit-seen",
+                        payload, deviceAuth, token, 15_000);
+                if (response == null || !"ok".equalsIgnoreCase(response.optString("status", ""))) {
+                    throw new IllegalStateException(response == null
+                            ? "Empty XTU-Free deposit acknowledgement response."
+                            : response.optString("xtu_free_deposit", "XTU-Free deposit acknowledgement failed."));
+                }
+            } catch (Exception error) {
+                requestError = error;
+            }
+            final JSONObject finalResponse = response;
+            final Exception finalError = requestError;
+            runOnUiThread(() -> {
+                if (requestedCreditId.equals(xtuFreeDepositAckInProgressId)) {
+                    xtuFreeDepositAckInProgressId = "";
+                }
+                if (isFinishing() || isDestroyed()) return;
+                if (finalError != null) {
+                    FailureLogManager.recordRequestException(getApplicationContext(),
+                            "/app/xtu-free-deposit-seen", finalError);
+                    return;
+                }
+                acknowledgedXtuFreeDepositCreditId = finalResponse.optString(
+                        "seen_credit_id", requestedCreditId).trim();
+                if (!acknowledgedXtuFreeDepositCreditId.matches("\\d{1,20}")) {
+                    acknowledgedXtuFreeDepositCreditId = requestedCreditId;
+                }
+                String latestId = finalResponse.optString(
+                        "latest_deposit_credit_id", latestXtuFreeDepositCreditId).trim();
+                if (latestId.matches("\\d{1,20}")) latestXtuFreeDepositCreditId = latestId;
+                boolean stillUnseen = finalResponse.optBoolean("has_unseen_deposit", false)
+                        && compareNumericIds(latestXtuFreeDepositCreditId,
+                        acknowledgedXtuFreeDepositCreditId) > 0;
+                if (xtuFreeDepositBadge != null) xtuFreeDepositBadge.setVisible(stillUnseen);
+                ImageButton transferButton = findViewById(R.id.btnTransfer);
+                if (transferButton != null) {
+                    transferButton.setContentDescription(getString(stillUnseen
+                            ? R.string.home_transfer_new_deposit_content_description
+                            : R.string.home_action_transfer_desc));
+                }
+            });
+        });
+    }
+
+    private int compareNumericIds(String left, String right) {
+        String a = left == null || !left.matches("\\d{1,20}") ? "0" : left;
+        String b = right == null || !right.matches("\\d{1,20}") ? "0" : right;
+        if (a.length() != b.length()) return Integer.compare(a.length(), b.length());
+        return a.compareTo(b);
+    }
+
+    private void showTransferOptionsDialog() {
+        if (!canBrowseFeatures() || navigationHandled || isFinishing() || isDestroyed()) return;
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_transfer_options, null, false);
+        transferDialogBalanceText = dialogView.findViewById(R.id.tvTransferDialogFreeBalance);
+        transferDialogVisibilityButton = dialogView.findViewById(R.id.btnTransferDialogToggleBalance);
+        com.google.android.material.button.MaterialButton p2pButton =
+                dialogView.findViewById(R.id.btnTransferDialogP2p);
+        com.google.android.material.button.MaterialButton disbursementButton =
+                dialogView.findViewById(R.id.btnTransferDialogDisbursement);
+        transferDialogBalanceVisible = false;
+        updateTransferDialogBalanceText();
+        transferDialogVisibilityButton.setImageResource(R.drawable.ic_visibility_off);
+        transferDialogVisibilityButton.setContentDescription(getString(R.string.balance_show));
+        transferDialogVisibilityButton.setOnClickListener(view -> {
+            transferDialogBalanceVisible = !transferDialogBalanceVisible;
+            transferDialogVisibilityButton.setImageResource(transferDialogBalanceVisible
+                    ? R.drawable.ic_visibility : R.drawable.ic_visibility_off);
+            transferDialogVisibilityButton.setContentDescription(getString(
+                    transferDialogBalanceVisible ? R.string.balance_hide : R.string.balance_show));
+            updateTransferDialogBalanceText();
+            if (transferDialogBalanceVisible) acknowledgeLatestXtuFreeDeposit();
+        });
+
+        ImageButton closeButton = dialogView.findViewById(R.id.btnTransferDialogClose);
+
+        transferOptionsDialog = new MaterialAlertDialogBuilder(this)
+                .setView(dialogView)
+                .create();
+        transferOptionsDialog.setCancelable(true);
+        transferOptionsDialog.setCanceledOnTouchOutside(false);
+        closeButton.setOnClickListener(view -> transferOptionsDialog.dismiss());
+        p2pButton.setOnClickListener(view -> {
+            if (transferOptionsDialog != null) transferOptionsDialog.dismiss();
+            openTransferPage(BalanceActionActivity.TRANSFER_MODE_P2P);
+        });
+        disbursementButton.setOnClickListener(view -> {
+            if (transferOptionsDialog != null) transferOptionsDialog.dismiss();
+            openTransferPage(BalanceActionActivity.TRANSFER_MODE_SYSTEM_DISBURSEMENT);
+        });
+        transferOptionsDialog.setOnDismissListener(dialog -> {
+            transferDialogBalanceText = null;
+            transferDialogVisibilityButton = null;
+            transferDialogBalanceVisible = false;
+        });
+        transferOptionsDialog.setOnShowListener(dialog -> {
+            android.view.Window window = transferOptionsDialog.getWindow();
+            if (window != null) {
+                GradientDrawable background = new GradientDrawable();
+                background.setColor(MaterialColors.getColor(this,
+                        com.google.android.material.R.attr.colorSurface, Color.WHITE));
+                background.setCornerRadius(dp(24));
+                background.setStroke(dp(1), MaterialColors.getColor(this,
+                        com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY));
+                window.setBackgroundDrawable(background);
+                int width = Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(440));
+                window.setLayout(Math.max(dp(280), width), WindowManager.LayoutParams.WRAP_CONTENT);
+            }
+        });
+        transferOptionsDialog.show();
+        requestAccountSnapshot(true);
+    }
+
+    private void updateTransferDialogBalanceText() {
+        if (transferDialogBalanceText == null) return;
+        if (!transferDialogBalanceVisible) {
+            transferDialogBalanceText.setText(R.string.home_transfer_free_balance_masked);
+            return;
+        }
+        if (latestFreeXtuBalance == null || !latestFreeXtuBalance.matches("\\d{1,30}(?:\\.\\d{1,18})?")) {
+            transferDialogBalanceText.setText(R.string.home_transfer_free_balance_unavailable);
+        } else {
+            transferDialogBalanceText.setText(getString(R.string.home_transfer_free_balance_visible,
+                    formatBalance(latestFreeXtuBalance)));
+        }
+    }
+
+    private void openTransferPage(String mode) {
+        if (!canBrowseFeatures() || navigationHandled) return;
+        Intent intent = new Intent(this, BalanceActionActivity.class);
+        intent.putExtra(BalanceActionActivity.EXTRA_ACTION, BalanceActionActivity.ACTION_TRANSFER);
+        intent.putExtra(BalanceActionActivity.EXTRA_TRANSFER_MODE, mode);
+        DebugPreview.propagate(getIntent(), intent);
+        startActivity(intent);
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private String formatBalance(String rawValue) {
@@ -1550,10 +1776,6 @@ public final class HomeActivity extends AppCompatActivity {
         });
         pendingXtuSnackbar = snackbar;
         snackbar.show();
-    }
-
-    private int dp(float value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void handleLegalDocumentUpdates(JSONObject updates) {

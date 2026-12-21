@@ -57,7 +57,6 @@ public final class BalanceActionFragment extends Fragment {
     private TextView feeDisclosureText;
     private BalanceActionViewModel.FeeDisclosureState feeDisclosureState;
     private TextView depositAssetLabel;
-    private TextView transferModeLabel;
     private TextView errorText;
     private TextInputLayout recipientLayout;
     private View recipientRow;
@@ -73,14 +72,12 @@ public final class BalanceActionFragment extends Fragment {
     private TextInputEditText amountInput;
     private TextInputEditText passwordInput;
     private RadioGroup depositAssetGroup;
-    private RadioGroup transferModeGroup;
     private MaterialButton submitButton;
     private MaterialButton copyAddressButton;
     private MaterialButton statusButton;
     private View resultCard;
     private TextView resultTitle;
     private TextView resultText;
-    private TextView freeXtuBalanceText;
     private TextView faqHint;
     private View depositPrivacyCard;
     private View depositReserveCard;
@@ -115,8 +112,6 @@ public final class BalanceActionFragment extends Fragment {
         }
     };
     private KeyListener recipientEditableKeyListener;
-    private String p2pRecipientDraft = "";
-    private boolean recipientLockedForSystemMode;
     private String latestRequestId = "";
     private String latestCopyAddress = "";
     private String latestOperationMode = BalanceActionActivity.TRANSFER_MODE_P2P;
@@ -175,7 +170,6 @@ public final class BalanceActionFragment extends Fragment {
                     }
                 });
         viewModel.getResult().observe(getViewLifecycleOwner(), this::renderResult);
-        viewModel.getFreeBalanceResult().observe(getViewLifecycleOwner(), this::renderFreeBalance);
         viewModel.getDepositOverviewResult().observe(getViewLifecycleOwner(), this::renderDepositOverview);
         viewModel.getFeeDisclosureResult().observe(getViewLifecycleOwner(), this::renderFeeDisclosure);
         viewModel.getDisbursementStatusResult().observe(
@@ -194,7 +188,6 @@ public final class BalanceActionFragment extends Fragment {
         feeDisclosureCard = view.findViewById(R.id.cardBalanceActionFees);
         feeDisclosureText = view.findViewById(R.id.tvBalanceActionFees);
         depositAssetLabel = view.findViewById(R.id.tvDepositAssetLabel);
-        transferModeLabel = view.findViewById(R.id.tvBalanceActionTransferModeLabel);
         errorText = view.findViewById(R.id.tvBalanceActionError);
         recipientLayout = view.findViewById(R.id.tilBalanceActionRecipient);
         recipientRow = view.findViewById(R.id.layoutBalanceActionRecipientRow);
@@ -205,7 +198,6 @@ public final class BalanceActionFragment extends Fragment {
         scanRecipientButton = view.findViewById(R.id.btnBalanceActionScanRecipient);
         recipientEditableKeyListener = recipientInput.getKeyListener();
         amountInput = view.findViewById(R.id.etBalanceActionAmount);
-        freeXtuBalanceText = view.findViewById(R.id.tvBalanceActionFreeXtuBalance);
         faqHint = view.findViewById(R.id.tvBalanceActionFaqHint);
         faqHint.setOnClickListener(v -> openFaq());
         depositPrivacyCard = view.findViewById(R.id.cardDepositPrivacy);
@@ -229,7 +221,6 @@ public final class BalanceActionFragment extends Fragment {
         sellerMarketInfo = view.findViewById(R.id.tvSellerMarketInfo);
         passwordInput = view.findViewById(R.id.etBalanceActionPassword);
         depositAssetGroup = view.findViewById(R.id.groupDepositAsset);
-        transferModeGroup = view.findViewById(R.id.groupBalanceActionTransferMode);
         submitButton = view.findViewById(R.id.btnBalanceActionSubmit);
         copyAddressButton = view.findViewById(R.id.btnBalanceActionCopyAddress);
         statusButton = view.findViewById(R.id.btnBalanceActionStatus);
@@ -255,7 +246,6 @@ public final class BalanceActionFragment extends Fragment {
             renderDepositOverview(state);
             renderFeeDisclosure(feeDisclosureState);
         });
-        transferModeGroup.setOnCheckedChangeListener((group, checkedId) -> updateTransferModeUi());
         sellerResFirstRow.addOnButtonCheckedListener((group, checkedId, isChecked) ->
                 onSellerResButtonChecked(group, checkedId, isChecked));
         sellerResSecondRow.addOnButtonCheckedListener((group, checkedId, isChecked) ->
@@ -294,15 +284,17 @@ public final class BalanceActionFragment extends Fragment {
                 renderDepositOverview(viewModel.getDepositOverviewResult().getValue());
                 break;
             case BalanceActionActivity.ACTION_TRANSFER:
-                titleRes = R.string.balance_action_title_transfer;
-                rulesRes = R.string.balance_action_rules_transfer;
-                submitRes = R.string.balance_action_submit_transfer;
-                transferModeLabel.setVisibility(View.VISIBLE);
-                transferModeGroup.setVisibility(View.VISIBLE);
-                transferModeGroup.check(R.id.rbBalanceActionTransferP2p);
+                boolean systemMode = isSystemDisbursementMode();
+                titleRes = systemMode ? R.string.balance_action_title_disbursement
+                        : R.string.balance_action_title_transfer;
+                rulesRes = systemMode ? R.string.balance_action_rules_transfer_system
+                        : R.string.balance_action_rules_transfer;
+                submitRes = systemMode ? R.string.balance_action_submit_system_sale
+                        : R.string.balance_action_submit_transfer;
                 amountRow.setVisibility(View.VISIBLE);
                 amountLayout.setVisibility(View.VISIBLE);
-                heading.setText(R.string.balance_action_heading_transfer);
+                heading.setText(systemMode ? R.string.balance_action_heading_transfer_system
+                        : R.string.balance_action_heading_transfer);
                 break;
             case BalanceActionActivity.ACTION_SELL:
                 titleRes = R.string.balance_action_title_sell;
@@ -339,14 +331,13 @@ public final class BalanceActionFragment extends Fragment {
             passwordLayout.setVisibility(View.VISIBLE);
         }
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
-            transferModeLabel.setVisibility(View.VISIBLE);
-            transferModeGroup.setVisibility(View.VISIBLE);
-            disbursementStatusText.setVisibility(View.VISIBLE);
-            renderDisbursementStatus(new BalanceActionViewModel.DisbursementStatusState(
-                    !debugPreview, !debugPreview && viewModel.getCachedDisbursementAvailability(), false));
+            boolean systemMode = isSystemDisbursementMode();
+            disbursementStatusText.setVisibility(systemMode ? View.VISIBLE : View.GONE);
+            if (systemMode) {
+                renderDisbursementStatus(new BalanceActionViewModel.DisbursementStatusState(
+                        !debugPreview, !debugPreview && viewModel.getCachedDisbursementAvailability(), false));
+            }
         } else {
-            transferModeLabel.setVisibility(View.GONE);
-            transferModeGroup.setVisibility(View.GONE);
             disbursementStatusText.setVisibility(View.GONE);
         }
         rules.setText(rulesRes);
@@ -508,9 +499,10 @@ public final class BalanceActionFragment extends Fragment {
     }
 
     private String getSelectedTransferMode() {
-        return transferModeGroup.getCheckedRadioButtonId() == R.id.rbBalanceActionTransferSystem
-                ? BalanceActionActivity.TRANSFER_MODE_SYSTEM_DISBURSEMENT
-                : BalanceActionActivity.TRANSFER_MODE_P2P;
+        if (!(requireActivity() instanceof BalanceActionActivity)) {
+            return BalanceActionActivity.TRANSFER_MODE_P2P;
+        }
+        return ((BalanceActionActivity) requireActivity()).getTransferMode();
     }
 
     private boolean isSystemDisbursementMode() {
@@ -518,18 +510,13 @@ public final class BalanceActionFragment extends Fragment {
     }
 
     private void updateTransferModeUi() {
-        if (transferModeGroup == null || recipientLayout == null || amountLayout == null) return;
+        if (recipientLayout == null || amountLayout == null || !isAdded()) return;
         boolean systemMode = isSystemDisbursementMode();
 
-        // Keep the destination visible in both modes. System disbursement always targets ONEX;
-        // P2P restores the user's previous editable recipient draft.
         if (systemMode) {
             recipientInput.dismissDropDown();
             recipientInput.setAdapter(null);
             scanRecipientButton.setVisibility(View.GONE);
-            if (!recipientLockedForSystemMode) {
-                p2pRecipientDraft = valueOf(recipientInput);
-            }
             if (recipientInput.getKeyListener() != null) {
                 recipientEditableKeyListener = recipientInput.getKeyListener();
                 recipientInput.setKeyListener(null);
@@ -551,12 +538,7 @@ public final class BalanceActionFragment extends Fragment {
             recipientInput.setClickable(true);
             recipientInput.setLongClickable(true);
             recipientInput.setCursorVisible(true);
-            if (recipientLockedForSystemMode) {
-                recipientInput.setText(p2pRecipientDraft);
-                if (recipientInput.length() > 0) recipientInput.setSelection(recipientInput.length());
-            }
         }
-        recipientLockedForSystemMode = systemMode;
         recipientLayout.setError(null);
         amountLayout.setError(null);
         recipientRow.setVisibility(View.VISIBLE);
@@ -565,13 +547,7 @@ public final class BalanceActionFragment extends Fragment {
                 ? R.string.balance_action_recipient_system_hint
                 : R.string.balance_action_recipient);
         amountLayout.setVisibility(View.VISIBLE);
-        if (freeXtuBalanceText != null) {
-            freeXtuBalanceText.setVisibility(systemMode ? View.VISIBLE : View.GONE);
-            if (systemMode) {
-                renderCachedFreeXtuBalance();
-                if (viewModel != null && !debugPreview) viewModel.refreshFreeXtuBalance();
-            }
-        }
+        disbursementStatusText.setVisibility(systemMode ? View.VISIBLE : View.GONE);
         heading.setText(systemMode
                 ? R.string.balance_action_heading_transfer_system
                 : R.string.balance_action_heading_transfer);
@@ -581,6 +557,11 @@ public final class BalanceActionFragment extends Fragment {
         submitButton.setText(systemMode
                 ? R.string.balance_action_submit_system_sale
                 : R.string.balance_action_submit_transfer);
+        submitButton.setEnabled(!systemMode);
+        if (systemMode) {
+            renderDisbursementStatus(new BalanceActionViewModel.DisbursementStatusState(
+                    !debugPreview, !debugPreview && viewModel.getCachedDisbursementAvailability(), false));
+        }
         resultCard.setVisibility(View.GONE);
         statusButton.setVisibility(View.GONE);
         latestRequestId = "";
@@ -698,7 +679,8 @@ public final class BalanceActionFragment extends Fragment {
             viewModel.refreshDepositOverview(true);
             depositRefreshHandler.removeCallbacks(depositRefreshRunnable);
             depositRefreshHandler.postDelayed(depositRefreshRunnable, 60_000L);
-        } else if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
+        } else if (BalanceActionActivity.ACTION_TRANSFER.equals(action)
+                && isSystemDisbursementMode()) {
             viewModel.refreshDisbursementAvailability();
         }
     }
@@ -901,66 +883,20 @@ public final class BalanceActionFragment extends Fragment {
 
     private void renderDisbursementStatus(BalanceActionViewModel.DisbursementStatusState state) {
         if (!isAdded() || state == null || disbursementStatusText == null
-                || !BalanceActionActivity.ACTION_TRANSFER.equals(action)) return;
+                || !BalanceActionActivity.ACTION_TRANSFER.equals(action) || !isSystemDisbursementMode()) return;
+        boolean allowed = !state.loading && !state.networkUnavailable && state.available;
         if (state.loading) {
             disbursementStatusText.setText(R.string.balance_action_disbursement_status_checking);
             disbursementStatusText.setBackgroundResource(R.drawable.bg_disbursement_unavailable);
-        } else if (state.available) {
+        } else if (allowed) {
             disbursementStatusText.setText(R.string.balance_action_disbursement_status_enabled);
             disbursementStatusText.setBackgroundResource(R.drawable.bg_disbursement_enabled);
         } else {
             disbursementStatusText.setText(R.string.balance_action_disbursement_status_unavailable);
             disbursementStatusText.setBackgroundResource(R.drawable.bg_disbursement_unavailable);
         }
-    }
-
-    private boolean renderCachedFreeXtuBalance() {
-        if (freeXtuBalanceText == null || viewModel == null || !isAdded()) return false;
-        if (debugPreview) {
-            freeXtuBalanceText.setText(R.string.debug_preview_not_available);
-            return false;
-        }
-        String cached = viewModel.getLatestFreeXtuBalance();
-        if (cached == null || cached.isEmpty()) {
-            cached = requireActivity() instanceof BalanceActionActivity
-                    ? ((BalanceActionActivity) requireActivity()).getLastAvailableXtuFreeBalance() : "";
-        }
-        if (cached == null || !cached.matches("\\d{1,30}(?:\\.\\d{1,18})?")) {
-            freeXtuBalanceText.setText(R.string.balance_action_free_balance_not_loaded);
-            return false;
-        }
-        freeXtuBalanceText.setText(getString(
-                R.string.balance_action_free_balance_cached_format, formatXtuAmount(cached)));
-        return true;
-    }
-
-    private void renderFreeBalance(BalanceActionViewModel.FreeBalanceState state) {
-        if (!isAdded() || state == null || !isSystemDisbursementMode()
-                || freeXtuBalanceText == null || freeXtuBalanceText.getVisibility() != View.VISIBLE) {
-            return;
-        }
-        if (state.loading) {
-            if (state.available == null || state.available.isEmpty()) {
-                if (!renderCachedFreeXtuBalance()) {
-                    freeXtuBalanceText.setText(R.string.balance_action_free_balance_loading);
-                }
-            }
-            return;
-        }
-        if (state.success && state.available.matches("\\d{1,30}(?:\\.\\d{1,18})?")) {
-            freeXtuBalanceText.setText(getString(
-                    R.string.balance_action_free_balance_format, formatXtuAmount(state.available)));
-            return;
-        }
-        if (state.networkUnavailable && requireActivity() instanceof BalanceActionActivity) {
-            ((BalanceActionActivity) requireActivity()).refreshNetworkWarning();
-        }
-        if (state.available != null && state.available.matches("\\d{1,30}(?:\\.\\d{1,18})?")) {
-            freeXtuBalanceText.setText(getString(
-                    R.string.balance_action_free_balance_cached_format, formatXtuAmount(state.available)));
-        } else if (!renderCachedFreeXtuBalance()) {
-            freeXtuBalanceText.setText(R.string.balance_action_free_balance_refresh_unavailable);
-        }
+        if (submitButton != null && (state.loading || !allowed)) submitButton.setEnabled(false);
+        else if (submitButton != null && !viewModel.isRunning()) submitButton.setEnabled(true);
     }
 
     private String formatXtuAmount(String rawAmount) {
@@ -1027,6 +963,11 @@ public final class BalanceActionFragment extends Fragment {
                 }
                 String ownUsername = (debugPreview ? DebugPreview.PREVIEW_USERNAME
                         : viewModel.getLastUsername()).trim().toUpperCase(Locale.ROOT);
+                if (recipient.equals("ONEX")) {
+                    recipientLayout.setError(getString(R.string.balance_action_recipient_onex_reserved));
+                    recipientInput.requestFocus();
+                    return;
+                }
                 if (recipient.equals(ownUsername)) {
                     recipientLayout.setError(getString(R.string.balance_action_recipient_same));
                     recipientInput.requestFocus();
@@ -1200,7 +1141,11 @@ public final class BalanceActionFragment extends Fragment {
 
     private void renderResult(BalanceActionViewModel.ResultState state) {
         if (!isAdded() || state == null || !action.equals(state.action)) return;
-        submitButton.setEnabled(!state.loading);
+        submitButton.setEnabled(!state.loading && (!isSystemDisbursementMode()
+                || (viewModel != null && viewModel.getDisbursementStatusResult().getValue() != null
+                && viewModel.getDisbursementStatusResult().getValue().available
+                && !viewModel.getDisbursementStatusResult().getValue().loading
+                && !viewModel.getDisbursementStatusResult().getValue().networkUnavailable)));
         boolean sellerCampaignLocked = BalanceActionActivity.ACTION_SELL.equals(action)
                 && (state.success || (state.response != null
                 && "seller_status_active".equals(state.response.optString("reason", "")))
@@ -1214,13 +1159,6 @@ public final class BalanceActionFragment extends Fragment {
         amountInput.setEnabled(!state.loading);
         passwordInput.setEnabled(!state.loading);
         if (recipientInput != null) recipientInput.setEnabled(!state.loading);
-        if (transferModeGroup != null) {
-            transferModeGroup.setEnabled(!state.loading);
-            for (int index = 0; index < transferModeGroup.getChildCount(); index++) {
-                View child = transferModeGroup.getChildAt(index);
-                child.setEnabled(!state.loading);
-            }
-        }
         if (state.loading) {
             errorText.setVisibility(View.GONE);
             return;
@@ -1442,10 +1380,10 @@ public final class BalanceActionFragment extends Fragment {
             showError(R.string.balance_action_server_error);
             return;
         }
-        String endpoint = BalanceActionActivity.ACTION_DEPOSIT.equals(action) ? "/app/deposit-address"
-                : BalanceActionActivity.ACTION_TRANSFER.equals(action) ? "/app/transfer-xtu"
+        String endpoint = BalanceActionActivity.ACTION_DEPOSIT.equals(action) ? "/app/deposit"
+                : BalanceActionActivity.ACTION_TRANSFER.equals(action) ? "/app/xtu-transfer"
                 : BalanceActionActivity.ACTION_SELL.equals(action) ? "/app/join-system-sellers"
-                : "/app/withdraw-xtu";
+                : "/app/xtu2wallet";
         if (FailureLogManager.extractServerFailureReason(endpoint, response,
                 response.optInt("_http_status", 200)) == null) {
             FailureLogManager.recordServerFailure(requireContext().getApplicationContext(), endpoint,
@@ -1461,10 +1399,6 @@ public final class BalanceActionFragment extends Fragment {
                 return;
             case "sale_insufficient_free_balance":
                 String currentAvailable = response.optString("available", "0");
-                if (freeXtuBalanceText != null && isSystemDisbursementMode()) {
-                    freeXtuBalanceText.setText(getString(
-                            R.string.balance_action_free_balance_format, formatXtuAmount(currentAvailable)));
-                }
                 showError(getString(R.string.balance_action_sale_insufficient_free_balance,
                         currentAvailable));
                 return;

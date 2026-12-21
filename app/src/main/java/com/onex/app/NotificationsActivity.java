@@ -32,6 +32,7 @@ public final class NotificationsActivity extends AppCompatActivity {
     private RecyclerView recycler;
     private View emptyState;
     private TextView syncStatus;
+    private TextView emptyMessage;
     private TextView markAllRead;
     private LinearProgressIndicator progress;
     private NotificationRowAdapter adapter;
@@ -42,6 +43,7 @@ public final class NotificationsActivity extends AppCompatActivity {
     private boolean loadingOlder;
     private int loadedCount;
     private boolean debugPreview;
+    private boolean notificationsUnavailable;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -51,6 +53,7 @@ public final class NotificationsActivity extends AppCompatActivity {
         root = findViewById(R.id.notificationsRoot);
         recycler = findViewById(R.id.rvNotifications);
         emptyState = findViewById(R.id.notificationsEmptyState);
+        emptyMessage = findViewById(R.id.tvNotificationsEmptyMessage);
         syncStatus = findViewById(R.id.tvNotificationsSyncStatus);
         markAllRead = findViewById(R.id.btnNotificationsMarkAllRead);
         progress = findViewById(R.id.notificationsProgress);
@@ -131,12 +134,11 @@ public final class NotificationsActivity extends AppCompatActivity {
 
     private void refreshInbox(boolean force) {
         if (debugPreview || isFinishing() || isDestroyed() || username.isEmpty()) return;
-        if (!ApiClient.hasValidatedInternet(this)) {
-            syncStatus.setText(R.string.notifications_offline);
-            syncStatus.setVisibility(View.VISIBLE);
-        } else {
+        if (ApiClient.hasValidatedInternet(this)) {
             syncStatus.setText(R.string.notifications_syncing);
             syncStatus.setVisibility(View.VISIBLE);
+        } else {
+            syncStatus.setVisibility(View.GONE);
         }
         NotificationRepository.syncIfChanged(getApplicationContext(), username,
                 revision, unreadCount, force, result -> {
@@ -145,14 +147,15 @@ public final class NotificationsActivity extends AppCompatActivity {
                         syncStatus.setText(R.string.notifications_access_revoked);
                         syncStatus.setVisibility(View.VISIBLE);
                     } else if (result != null && result.networkUnavailable) {
-                        syncStatus.setText(R.string.notifications_offline);
-                        syncStatus.setVisibility(View.VISIBLE);
-                        if (networkStatusMonitor != null) networkStatusMonitor.refresh();
+                        notificationsUnavailable = true;
+                        // Keep already saved notifications visible without an offline banner.
+                        syncStatus.setVisibility(View.GONE);
                     } else if (result != null && result.success) {
+                        notificationsUnavailable = false;
                         syncStatus.setVisibility(View.GONE);
                     } else {
-                        syncStatus.setText(R.string.notifications_sync_failed);
-                        syncStatus.setVisibility(View.VISIBLE);
+                        notificationsUnavailable = true;
+                        syncStatus.setVisibility(View.GONE);
                     }
                     loadFirstLocalPage();
                 });
@@ -205,12 +208,9 @@ public final class NotificationsActivity extends AppCompatActivity {
                                     });
                         } else {
                             loadingOlder = false;
-                            if (result != null && result.networkUnavailable) {
-                                syncStatus.setText(R.string.notifications_offline);
-                                syncStatus.setVisibility(View.VISIBLE);
-                            } else {
-                                syncStatus.setText(R.string.notifications_sync_failed);
-                                syncStatus.setVisibility(View.VISIBLE);
+                            syncStatus.setText(R.string.notifications_older_failed);
+                            syncStatus.setVisibility(View.VISIBLE);
+                            if (result == null || !result.networkUnavailable) {
                                 FailureLogManager.recordServerFailure(getApplicationContext(),
                                         "/app/notifications", getString(R.string.notifications_older_failed));
                             }
@@ -328,6 +328,10 @@ public final class NotificationsActivity extends AppCompatActivity {
     private void renderEmptyState(boolean empty) {
         emptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
         recycler.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (emptyMessage != null) {
+            emptyMessage.setText(notificationsUnavailable
+                    ? R.string.notifications_unavailable : R.string.notifications_empty);
+        }
     }
 
     private static String normalizeUsername(String value) {

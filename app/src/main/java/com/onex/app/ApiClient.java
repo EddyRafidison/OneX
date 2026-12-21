@@ -130,7 +130,8 @@ public final class ApiClient {
     }
 
     public static JSONObject postProtected(String path, JSONObject body, OneXDeviceAuth deviceAuth, String token) throws Exception {
-        byte[] exactBody = body.toString().getBytes(StandardCharsets.UTF_8);
+        JSONObject localizedBody = withApplicationLanguage(body);
+        byte[] exactBody = localizedBody.toString().getBytes(StandardCharsets.UTF_8);
         Map<String, String> signedHeaders = deviceAuth.createRequestHeaders("POST", path, exactBody, token);
         return postBytes(path, exactBody, signedHeaders);
     }
@@ -142,9 +143,20 @@ public final class ApiClient {
         if (totalTimeoutMs < 1000 || totalTimeoutMs > 120_000) {
             throw new IllegalArgumentException("The OneX request timeout must be between 1 and 120 seconds.");
         }
-        byte[] exactBody = body.toString().getBytes(StandardCharsets.UTF_8);
+        JSONObject localizedBody = withApplicationLanguage(body);
+        byte[] exactBody = localizedBody.toString().getBytes(StandardCharsets.UTF_8);
         Map<String, String> signedHeaders = deviceAuth.createRequestHeaders("POST", path, exactBody, token);
         return postBytes(path, exactBody, signedHeaders, totalTimeoutMs);
+    }
+
+
+    /** Adds the active OneX language to every signed API route before request signing. */
+    private static JSONObject withApplicationLanguage(JSONObject body) throws org.json.JSONException {
+        JSONObject localized = body == null ? new JSONObject() : new JSONObject(body.toString());
+        Context context = applicationContext;
+        String language = context == null ? "en" : AppLocale.primaryLanguage(context);
+        localized.put("app_language", "fr".equalsIgnoreCase(language) ? "fr" : "en");
+        return localized;
     }
 
     public static JSONObject post(String path, JSONObject body, Map<String, String> headers) throws Exception {

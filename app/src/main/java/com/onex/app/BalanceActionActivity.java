@@ -10,7 +10,7 @@ import androidx.appcompat.app.AppCompatActivity;
 /** Hosts a financial action form. Network access is deliberately deferred until submission. */
 public final class BalanceActionActivity extends AppCompatActivity {
     public static final String EXTRA_ACTION = "com.onex.app.balance_action";
-    public static final String EXTRA_LAST_FREE_XTU_BALANCE = "com.onex.app.last_free_xtu_balance";
+    public static final String EXTRA_TRANSFER_MODE = "com.onex.app.transfer_mode";
     public static final String ACTION_DEPOSIT = "deposit";
     public static final String ACTION_TRANSFER = "transfer";
     /** Home action "Vendre" activates the priority seller campaign; it is not a disbursement. */
@@ -37,7 +37,8 @@ public final class BalanceActionActivity extends AppCompatActivity {
             return;
         }
 
-        int titleRes = getActionTitle(action);
+        String transferMode = getTransferMode();
+        int titleRes = getActionTitle(action, transferMode);
         TextView title = findViewById(R.id.tvActionToolbarTitle);
         title.setText(titleRes);
         setTitle(titleRes);
@@ -92,9 +93,11 @@ public final class BalanceActionActivity extends AppCompatActivity {
         return debugPreview;
     }
 
-    public String getLastAvailableXtuFreeBalance() {
-        String value = getIntent().getStringExtra(EXTRA_LAST_FREE_XTU_BALANCE);
-        return value == null ? "" : value.trim();
+
+    public String getTransferMode() {
+        String mode = getIntent().getStringExtra(EXTRA_TRANSFER_MODE);
+        return TRANSFER_MODE_SYSTEM_DISBURSEMENT.equals(mode)
+                ? TRANSFER_MODE_SYSTEM_DISBURSEMENT : TRANSFER_MODE_P2P;
     }
 
     public static boolean isSupportedAction(String action) {
@@ -102,10 +105,13 @@ public final class BalanceActionActivity extends AppCompatActivity {
                 || ACTION_SELL.equals(action) || ACTION_WITHDRAW.equals(action);
     }
 
-    private int getActionTitle(String action) {
+    private int getActionTitle(String action, String transferMode) {
         switch (action) {
             case ACTION_DEPOSIT: return R.string.balance_action_title_deposit;
-            case ACTION_TRANSFER: return R.string.balance_action_title_transfer;
+            case ACTION_TRANSFER:
+                return TRANSFER_MODE_SYSTEM_DISBURSEMENT.equals(transferMode)
+                        ? R.string.balance_action_title_disbursement
+                        : R.string.balance_action_title_transfer;
             case ACTION_SELL: return R.string.balance_action_title_sell;
             case ACTION_WITHDRAW: return R.string.balance_action_title_withdraw;
             default: return R.string.balance_action_title_deposit;

@@ -141,14 +141,8 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
     static String formatDate(Context context, String utc) {
         if (utc == null || utc.trim().isEmpty()) return "—";
         try {
-            SimpleDateFormat parser = new SimpleDateFormat(
-                    "yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
-            parser.setLenient(false);
-            parser.setTimeZone(TimeZone.getTimeZone("UTC"));
-            ParsePosition position = new ParsePosition(0);
-            Date parsed = parser.parse(utc, position);
-            if (parsed == null || position.getIndex() != utc.length()
-                    || !parser.format(parsed).equals(utc)) return utc;
+            Date parsed = parseUtcDate(utc.trim());
+            if (parsed == null) return utc;
 
             Locale appLocale = Locale.getDefault();
             if (context != null && context.getResources() != null) {
@@ -165,6 +159,23 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
             }
             return utc;
         }
+    }
+
+    private static Date parseUtcDate(String value) {
+        String[] patterns = {
+                "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+                "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        };
+        for (String pattern : patterns) {
+            SimpleDateFormat parser = new SimpleDateFormat(pattern, Locale.US);
+            parser.setLenient(false);
+            parser.setTimeZone(TimeZone.getTimeZone("UTC"));
+            ParsePosition position = new ParsePosition(0);
+            Date parsed = parser.parse(value, position);
+            if (parsed != null && position.getIndex() == value.length()
+                    && parser.format(parsed).equals(value)) return parsed;
+        }
+        return null;
     }
 
     static final class Holder extends RecyclerView.ViewHolder {

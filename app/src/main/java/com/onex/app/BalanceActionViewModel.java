@@ -51,23 +51,6 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         }
     }
 
-    public static final class FreeBalanceState {
-        public final boolean loading;
-        public final boolean success;
-        public final boolean networkUnavailable;
-        public final String available;
-        public final String errorCode;
-
-        FreeBalanceState(boolean loading, boolean success, boolean networkUnavailable,
-                         String available, String errorCode) {
-            this.loading = loading;
-            this.success = success;
-            this.networkUnavailable = networkUnavailable;
-            this.available = available == null ? "" : available;
-            this.errorCode = errorCode == null ? "" : errorCode;
-        }
-    }
-
     /** Current fee rates delivered by the authenticated OneX account snapshot. */
     public static final class FeeDisclosureState {
         public final boolean loading;
@@ -310,7 +293,6 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     private static final String PREF_LAST_USERNAME = "last_username";
     private static final int REQUEST_TIMEOUT_MS = 120_000;
     private static final int SNAPSHOT_TIMEOUT_MS = 35_000;
-    private static final long FREE_BALANCE_CACHE_MAX_AGE_MS = 15_000L;
     private static final long DEPOSIT_SNAPSHOT_REFRESH_INTERVAL_MS = 300_000L;
     private static final long DEPOSIT_RESERVE_REFRESH_INTERVAL_MS = 60_000L;
     private static final String PREF_DISBURSEMENT_ALLOWED = "onex_disbursement_allowed";
@@ -324,13 +306,11 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final MutableLiveData<ResultState> result = new MutableLiveData<>();
-    private final MutableLiveData<FreeBalanceState> freeBalanceResult = new MutableLiveData<>();
     private final MutableLiveData<DepositOverviewState> depositOverviewResult = new MutableLiveData<>();
     private final MutableLiveData<FeeDisclosureState> feeDisclosureResult = new MutableLiveData<>();
     private final MutableLiveData<DisbursementStatusState> disbursementStatusResult = new MutableLiveData<>();
     private final MutableLiveData<SellerCampaignPreferenceState> sellerCampaignPreferenceResult = new MutableLiveData<>();
     private volatile boolean running;
-    private volatile boolean freeBalanceLoading;
     private volatile boolean depositOverviewLoading;
     private volatile boolean feeDisclosureLoading;
     private volatile boolean disbursementStatusLoading;
@@ -343,8 +323,6 @@ public final class BalanceActionViewModel extends AndroidViewModel {
     private volatile long latestDepositOverviewAtMs;
     private volatile long latestDepositSnapshotAtMs;
     private volatile String latestDepositOverviewUsername = "";
-    private volatile String latestFreeXtuBalance = "";
-    private volatile long latestFreeXtuBalanceAtMs;
     private volatile long sellerCampaignPreferenceAtMs;
     private volatile String sellerCampaignPreferenceUsername = "";
     private volatile SellerCampaignPreferenceState latestSellerCampaignPreference;
@@ -355,10 +333,6 @@ public final class BalanceActionViewModel extends AndroidViewModel {
 
     public LiveData<ResultState> getResult() {
         return result;
-    }
-
-    public LiveData<FreeBalanceState> getFreeBalanceResult() {
-        return freeBalanceResult;
     }
 
     public LiveData<DepositOverviewState> getDepositOverviewResult() {
@@ -644,6 +618,10 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         }
     }
 
+    private boolean isValidFreeBalance(String value) {
+        return value != null && FREE_BALANCE_PATTERN.matcher(value.trim()).matches();
+    }
+
     private DepositOverviewState withDepositReserve(DepositOverviewState state, String reserve,
                                                     boolean available, boolean networkUnavailable) {
         DepositOverviewState base = state == null ? emptyDepositOverview(false, networkUnavailable) : state;
@@ -686,7 +664,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         String username = getLastUsername();
         boolean cached = getCachedDisbursementAvailability();
         if (username == null || username.trim().isEmpty()) {
-            publishDisbursementStatus(new DisbursementStatusState(false, cached, false));
+            publishDisbursementStatus(new DisbursementStatusState(false, false, false));
             return;
         }
         disbursementStatusLoading = true;
@@ -699,7 +677,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
             OneXDeviceAuth deviceAuth = new OneXDeviceAuth(getApplication(), username);
             String token = deviceAuth.loadSessionToken();
             if (token == null || token.isEmpty()) {
-                publishDisbursementStatus(new DisbursementStatusState(false, cached, false));
+                publishDisbursementStatus(new DisbursementStatusState(false, false, false));
                 return;
             }
             JSONObject body = authenticatedBody(username, "", token)
@@ -708,7 +686,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
             JSONObject snapshot = ApiClient.postProtectedWithTimeout(
                     "/app/user-last-stock", body, deviceAuth, token, SNAPSHOT_TIMEOUT_MS);
             if (isSnapshotFailure(snapshot, snapshot == null ? "" : snapshot.optString("msg", ""))) {
-                publishDisbursementStatus(new DisbursementStatusState(false, cached, false));
+                publishDisbursementStatus(new DisbursementStatusState(false, false, false));
                 return;
             }
             boolean available = snapshot.optBoolean("onex_disbursement_allowed", false);
@@ -720,7 +698,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         } catch (Exception exception) {
             FailureLogManager.recordRequestException(getApplication(),
                     "/app/user-last-stock (disbursement availability)", exception);
-            publishDisbursementStatus(new DisbursementStatusState(false, cached, false));
+            publishDisbursementStatus(new DisbursementStatusState(false, false, true));
         } finally {
             synchronized (this) { disbursementStatusLoading = false; }
         }
@@ -869,88 +847,6 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         if (cleared) return;
         mainHandler.post(() -> {
             if (!cleared) sellerCampaignPreferenceResult.setValue(state);
-        });
-    }
-
-    public String getLatestFreeXtuBalance() {
-        return latestFreeXtuBalance;
-    }
-
-    /**
-     * Refreshes the spendable XTU-free balance only after the user selects system disbursement.
-     * It uses the signed session-only snapshot; opening an action screen performs no network call.
-     */
-    public synchronized void refreshFreeXtuBalance() {
-        if (cleared || freeBalanceLoading || running) return;
-        long now = android.os.SystemClock.elapsedRealtime();
-        if (isValidFreeBalance(latestFreeXtuBalance)
-                && now - latestFreeXtuBalanceAtMs < FREE_BALANCE_CACHE_MAX_AGE_MS) {
-            publishFreeBalance(new FreeBalanceState(false, true, false, latestFreeXtuBalance, ""));
-            return;
-        }
-        String username = getLastUsername();
-        if (username == null || username.trim().isEmpty()) {
-            publishFreeBalance(new FreeBalanceState(false, false, false, "", "session_missing"));
-            return;
-        }
-        freeBalanceLoading = true;
-        publishFreeBalance(new FreeBalanceState(true, false, false, latestFreeXtuBalance, ""));
-        executor.execute(() -> executeFreeBalanceRefresh(username.trim()));
-    }
-
-    private void executeFreeBalanceRefresh(String username) {
-        try {
-            OneXDeviceAuth deviceAuth = new OneXDeviceAuth(getApplication(), username);
-            String token = deviceAuth.loadSessionToken();
-            if (token == null || token.isEmpty()) {
-                publishFreeBalance(new FreeBalanceState(false, false, false, "", "session_missing"));
-                return;
-            }
-            JSONObject payload = new JSONObject()
-                    .put("user", username)
-                    .put("pswd", "")
-                    .put("tkn", token)
-                    .put("session_only", true)
-                    .put("legal_language", currentLegalLanguage());
-            JSONObject snapshot = ApiClient.postProtectedWithTimeout(
-                    "/app/user-last-stock", payload, deviceAuth, token, SNAPSHOT_TIMEOUT_MS);
-            if (isSnapshotFailure(snapshot, snapshot == null ? "" : snapshot.optString("msg", ""))) {
-                publishFreeBalance(new FreeBalanceState(false, false, false, latestFreeXtuBalance,
-                        snapshot == null ? "snapshot_unavailable" :
-                                snapshot.optString("client_error", snapshot.optString("error", "snapshot_unavailable"))));
-                return;
-            }
-            JSONObject freeBalance = snapshot.optJSONObject("xtu_free");
-            String available = freeBalance == null ? "" : freeBalance.optString("available", "").trim();
-            if (!isValidFreeBalance(available)) {
-                publishFreeBalance(new FreeBalanceState(false, false, false, latestFreeXtuBalance,
-                        "snapshot_unavailable"));
-                return;
-            }
-            latestFreeXtuBalance = available;
-            latestFreeXtuBalanceAtMs = android.os.SystemClock.elapsedRealtime();
-            publishFreeBalance(new FreeBalanceState(false, true, false, available, ""));
-        } catch (ApiClient.NetworkUnavailableException unavailable) {
-            publishFreeBalance(new FreeBalanceState(false, false, true, latestFreeXtuBalance,
-                    "network_unavailable"));
-        } catch (Exception exception) {
-            FailureLogManager.recordRequestException(getApplication(),
-                    "/app/user-last-stock (XTU-Free balance)", exception);
-            publishFreeBalance(new FreeBalanceState(false, false, false, latestFreeXtuBalance,
-                    "snapshot_unavailable"));
-        } finally {
-            synchronized (this) { freeBalanceLoading = false; }
-        }
-    }
-
-    private boolean isValidFreeBalance(String value) {
-        return value != null && FREE_BALANCE_PATTERN.matcher(value.trim()).matches();
-    }
-
-    private void publishFreeBalance(FreeBalanceState state) {
-        if (cleared) return;
-        mainHandler.post(() -> {
-            if (!cleared) freeBalanceResult.setValue(state);
         });
     }
 
@@ -1128,6 +1024,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                 .put("pswd", password)
                 .put("dest", recipient)
                 .put("amount", amount)
+                .put("operation_mode", "p2p")
                 .put("tkn", token);
         return ApiClient.postProtectedWithTimeout(
                 "/app/xtu-transfer", body, deviceAuth, token, REQUEST_TIMEOUT_MS);
@@ -1163,6 +1060,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                 .put("pswd", password)
                 .put("dest", "ONEX")
                 .put("amount", amount)
+                .put("operation_mode", "system_disbursement")
                 .put("tkn", token);
         return ApiClient.postProtectedWithTimeout(
                 "/app/xtu-transfer", body, deviceAuth, token, REQUEST_TIMEOUT_MS);
@@ -1276,13 +1174,12 @@ public final class BalanceActionViewModel extends AndroidViewModel {
 
     /** Detects an unsuccessful profile snapshot without treating the legacy numeric msg as an error. */
     private String endpointForAction(String action, String operationMode) {
-        if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) return "/app/deposit-address";
+        if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) return "/app/deposit";
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
-            return BalanceActionActivity.TRANSFER_MODE_SYSTEM_DISBURSEMENT.equals(operationMode)
-                    ? "/app/disbursement" : "/app/transfer-xtu";
+            return "/app/xtu-transfer";
         }
         if (BalanceActionActivity.ACTION_SELL.equals(action)) return "/app/join-system-sellers";
-        if (BalanceActionActivity.ACTION_WITHDRAW.equals(action)) return "/app/withdraw-xtu";
+        if (BalanceActionActivity.ACTION_WITHDRAW.equals(action)) return "/app/xtu2wallet";
         return "OneX financial action";
     }
 

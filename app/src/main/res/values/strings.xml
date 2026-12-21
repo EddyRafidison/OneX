@@ -299,7 +299,15 @@
     <string name="home_action_sell">Sell</string>
     <string name="home_action_withdraw">Withdraw</string>
     <string name="home_action_recharge_desc">Top up your balance</string>
+    <string name="home_transfer_choice_title">Choose an operation</string>
+    <string name="home_transfer_p2p_button">P2P transfer to another OneX account</string>
+    <string name="home_transfer_disbursement_button">Sell XTU-Free to OneX</string>
+    <string name="home_transfer_free_balance_masked">Available XTU-Free balance: •••••••• XTU</string>
+    <string name="home_transfer_free_balance_visible">Available XTU-Free balance: %1$s XTU</string>
+    <string name="home_transfer_free_balance_unavailable">XTU-Free balance: not available yet</string>
+    <string name="balance_action_title_disbursement">XTU-Free disbursement</string>
     <string name="home_action_transfer_desc">Transfer funds</string>
+    <string name="home_transfer_new_deposit_content_description">Transfer options; a new XTU-Free deposit is waiting to be viewed.</string>
     <string name="home_action_sell_desc">Activate seller campaign</string>
     <string name="home_action_withdraw_desc">Withdraw to your wallet</string>
     <string name="home_action_coming_soon">This feature is coming soon.</string>
@@ -349,6 +357,7 @@
     <string name="balance_action_password_length">Enter your current account password (8–16 characters). Temporary recovery passwords cannot authorize financial actions.</string>
     <string name="balance_action_recipient_invalid">Enter a recipient username of no more than 30 characters.</string>
     <string name="balance_action_recipient_same">You cannot transfer XTU to your own account.</string>
+    <string name="balance_action_recipient_onex_reserved">ONEX is reserved for the dedicated XTU-Free disbursement option. Return to the operation choices to select it.</string>
     <string name="balance_action_amount_format">Use a positive decimal amount with up to 30 integer digits and 18 decimal places, using a dot as the decimal separator.</string>
     <string name="balance_action_amount_positive">The amount must be greater than zero.</string>
     <string name="balance_action_minimum_one">The minimum amount is 1 XTU.</string>
@@ -425,11 +434,6 @@
     <string name="balance_action_confirm_sale">You are about to activate the priority seller campaign. OneX will check eligibility and reserve your selected share of initial-asset principal for 7 days. This is a seller campaign, not a sale or a disbursement.</string>
     <string name="balance_action_confirm_withdrawal">You are about to request a gross withdrawal of %1$s XTU to the BSC wallet registered to your OneX account. Estimated network gas will be deducted. The destination cannot be changed here.</string>
     <string name="balance_action_confirm_button">Confirm</string>
-
-
-    <string name="balance_action_transfer_mode_label">Transfer type</string>
-    <string name="balance_action_transfer_mode_p2p">P2P transfer to another OneX account</string>
-    <string name="balance_action_transfer_mode_system">OneX disbursement</string>
     <string name="balance_action_heading_transfer_system">Request an XTU-Free disbursement</string>
     <string name="balance_action_rules_transfer_system">Only your available XTU-Free balance is used; Root and ordinary XTU are not deducted. Minimum: 20 XTU-Free for an individual request or 1 XTU-Free during an eligible global claim window; maximum: your available XTU-Free balance. If accepted, the amount is reserved and the BSC-USD payout remains pending until confirmed. XTU-Free cannot be used to purchase XTU assets. Consult the FAQ for qualification rules.</string>
     <string name="balance_action_submit_system_sale">Request OneX disbursement</string>
@@ -464,11 +468,6 @@
     <string name="balance_action_seller_res_invalid" formatted="false">The selected reservation percentage is invalid. Choose one of 50%, 60%, 70%, 80%, 90% or 100% and retry.</string>
     <string name="balance_action_seller_campaign_selection_locked">A seller campaign is already active. Its selected reservation percentage is locked and cannot be changed until the campaign ends.</string>
 
-    <string name="balance_action_free_balance_format">Latest available XTU-free balance: %1$s XTU</string>
-    <string name="balance_action_free_balance_cached_format">Last known XTU-free balance: %1$s XTU (OneX will verify the current value before processing).</string>
-    <string name="balance_action_free_balance_not_loaded">The latest XTU-free balance is not available yet. It will be checked again by OneX before the request is submitted.</string>
-    <string name="balance_action_free_balance_loading">Refreshing the latest available XTU-free balance…</string>
-    <string name="balance_action_free_balance_refresh_unavailable">The latest XTU-free balance could not be refreshed. OneX will verify it again before processing your request.</string>
     <string name="balance_action_recipient_system_hint">OneX destination</string>
 
     <!-- Transaction history -->
@@ -571,19 +570,14 @@
     <string name="notifications_open">Open notifications</string>
     <string name="notifications_see_all">See all</string>
     <string name="notifications_unread_count">Unread: %1$d</string>
-    <string name="notifications_unread_count_offline">%1$d unread · Offline</string>
     <string name="notifications_unread_accessibility">unread notifications</string>
     <string name="notifications_badge_content_description">%1$d unread notifications</string>
-    <string name="notifications_empty">You are all caught up. New updates will appear here.</string>
-    <string name="notifications_empty_offline">No saved notifications. Connect to the Internet to refresh.</string>
-    <string name="notifications_unavailable">Notifications are temporarily unavailable. Please try again later.</string>
+    <string name="notifications_empty">No notifications yet.</string>
+    <string name="notifications_unavailable">Notifications are unavailable right now.</string>
     <string name="notifications_mark_all_read">Mark all read</string>
-    <string name="notifications_offline">Offline — saved notifications remain available. Connect to refresh.</string>
-    <string name="notifications_syncing">Synchronizing notifications…</string>
-    <string name="notifications_sync_failed">Notifications could not be refreshed. Your saved items are still available.</string>
-    <string name="notifications_access_revoked">Your OneX session is no longer valid. Sign in again to access notifications.</string>
-    <string name="notifications_load_older">Load older notifications</string>
-    <string name="notifications_older_failed">Older notifications could not be loaded. Please try again.</string>
+    <string name="notifications_syncing">Loading notifications…</string>
+    <string name="notifications_access_revoked">Please sign in again to view notifications.</string>
+    <string name="notifications_older_failed">Older notifications are unavailable.</string>
     <string name="notifications_generic_title">OneX update</string>
     <string name="notifications_generic_body">Open OneX to view this update.</string>
     <!-- End in-app notifications -->
@@ -611,7 +605,7 @@
     <string name="balance_action_deposit_address_warning">Important: verify the complete OneX receiving address, asset, network and token contract before sending. Sending to an incorrect address or on the wrong network may result in permanent loss.</string>
     <string name="balance_action_deposit_unavailable_reason_scanner">The deposit scanner is initializing or catching up with the blockchain. Do not send funds until the service is shown as available.</string>
     <string name="balance_action_disbursement_status_checking">Checking disbursement availability…</string>
-    <string name="balance_action_disbursement_status_enabled">Enabled</string>
+    <string name="balance_action_disbursement_status_enabled">Active</string>
     <string name="balance_action_disbursement_status_unavailable">Not available</string>
     <string name="balance_action_deposit_reserve_value">%1$s XTU</string>
     <string name="balance_action_deposit_refresh_requested">Deposit information refresh requested.</string>
