@@ -673,8 +673,8 @@ public final class NotificationRepository {
             item.reasonCode = bounded(row.optString("reason_code", "account_event"), 64);
             item.titleEn = fallback(bounded(row.optString("title_en", ""), 191), "OneX Account Update");
             item.titleFr = fallback(bounded(row.optString("title_fr", ""), 191), "Information sur votre compte OneX");
-            item.bodyEn = fallback(bounded(row.optString("body_en", ""), 4000), "Open OneX to view this update.");
-            item.bodyFr = fallback(bounded(row.optString("body_fr", ""), 4000), "Ouvrez OneX pour consulter cette information.");
+            item.bodyEn = fallback(bounded(row.optString("body_en", ""), 4000), "A new account update has been recorded.");
+            item.bodyFr = fallback(bounded(row.optString("body_fr", ""), 4000), "Une nouvelle information concernant votre compte a été enregistrée.");
             JSONObject payload = row.optJSONObject("payload");
             item.payloadJson = payload == null ? null : payload.toString();
             String readAt = row.isNull("read_at_utc") ? null : row.optString("read_at_utc", null);

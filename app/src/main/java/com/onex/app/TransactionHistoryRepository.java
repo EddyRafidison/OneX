@@ -72,7 +72,6 @@ public final class TransactionHistoryRepository {
     // Keep one sync below the OneX's 20 requests/minute history limiter with headroom.
     private static final int MAX_INCREMENTAL_PAGES_PER_SYNC = 15;
     private static final int REQUEST_TIMEOUT_MS = 35_000;
-    private static final Pattern ID_PATTERN = Pattern.compile("\\d{1,20}");
     private static final Pattern UTC_PATTERN = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "onex-history-sync");
@@ -130,8 +129,11 @@ public final class TransactionHistoryRepository {
                     state.username = account;
                     JSONObject latestCursor = response.optJSONObject("latest_cursor");
                     if (latestCursor != null) {
-                        state.newestCursorUtc = latestCursor.optString("utc", "");
-                        state.newestCursorId = latestCursor.optString("id", "");
+                        String latestUtc = latestCursor.optString("utc", "");
+                        String latestId = latestCursor.optString("id", "");
+                        validateAfterCursor(latestUtc, latestId);
+                        state.newestCursorUtc = latestUtc;
+                        state.newestCursorId = TransactionHistoryIdPolicy.formatIncrementalCursorId(latestId);
                     } else {
                         state.newestCursorUtc = "";
                         state.newestCursorId = "";
@@ -169,7 +171,7 @@ public final class TransactionHistoryRepository {
                     String nextId = nextCursor.optString("id", "");
                     validateCursor(nextUtc, nextId);
                     state.newestCursorUtc = nextUtc;
-                    state.newestCursorId = nextId;
+                    state.newestCursorId = TransactionHistoryIdPolicy.formatTransactionId(nextId);
                     hasMore = response.optBoolean("has_more", false);
                     savePageAtomically(database, entities, state);
                     inserted += entities.size();
@@ -304,6 +306,11 @@ public final class TransactionHistoryRepository {
     private static JSONObject requestPage(Context context, String username, OneXDeviceAuth deviceAuth,
                                           String token, String mode, String afterUtc, String afterId,
                                           String beforeUtc, String beforeId) throws Exception {
+        if ("incremental".equals(mode)) {
+            validateAfterCursor(afterUtc, afterId);
+        } else if ("older".equals(mode)) {
+            validateCursor(beforeUtc, beforeId);
+        }
         JSONObject payload = new JSONObject()
                 .put("user", username)
                 .put("pswd", "")
@@ -334,13 +341,14 @@ public final class TransactionHistoryRepository {
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.optJSONObject(i);
             if (row == null) throw new IOException("Invalid history transaction row.");
-            String id = row.optString("id", "").trim();
+            String rawId = row.optString("id", "").trim();
             String recordedAtUtc = row.optString("recorded_at_utc", "").trim();
-            validateCursor(recordedAtUtc, id);
+            validateCursor(recordedAtUtc, rawId);
+            String id = TransactionHistoryIdPolicy.formatTransactionId(rawId);
             TransactionEntity entity = new TransactionEntity();
             entity.username = username;
             entity.transactionId = id;
-            entity.transactionIdSort = leftPadId(id);
+            entity.transactionIdSort = id;
             entity.sender = row.optString("sender", "");
             entity.receiver = row.optString("receiver", "");
             entity.type = row.optInt("type", 0);
@@ -373,11 +381,26 @@ public final class TransactionHistoryRepository {
         String utc = response.optString("next_before_utc", "");
         if (id.isEmpty() || utc.isEmpty()) return null;
         validateCursor(utc, id);
-        return new JSONObject().put("id", id).put("utc", utc);
+        return new JSONObject().put("id", TransactionHistoryIdPolicy.formatTransactionId(id)).put("utc", utc);
     }
 
     private static void validateCursor(String utc, String id) throws IOException {
-        if (utc == null || !UTC_PATTERN.matcher(utc).matches() || !ID_PATTERN.matcher(id == null ? "" : id).matches()) {
+        if (!TransactionHistoryIdPolicy.isValidTransactionId(id)) {
+            throw new IOException("Invalid OneX transaction history ID.");
+        }
+        validateUtcTimestamp(utc);
+    }
+
+    /** The server permits zero only as the empty-account incremental cursor sentinel. */
+    private static void validateAfterCursor(String utc, String id) throws IOException {
+        if (!TransactionHistoryIdPolicy.isValidIncrementalCursorId(id)) {
+            throw new IOException("Invalid OneX incremental history cursor ID.");
+        }
+        validateUtcTimestamp(utc);
+    }
+
+    private static void validateUtcTimestamp(String utc) throws IOException {
+        if (utc == null || !UTC_PATTERN.matcher(utc).matches()) {
             throw new IOException("Invalid UTC history cursor.");
         }
         SimpleDateFormat parser = new SimpleDateFormat(
@@ -393,12 +416,6 @@ public final class TransactionHistoryRepository {
         if (!parser.format(parsed).equals(utc)) {
             throw new IOException("Invalid UTC history timestamp.");
         }
-    }
-
-    private static String leftPadId(String id) {
-        StringBuilder padded = new StringBuilder(20);
-        for (int i = id.length(); i < 20; i++) padded.append('0');
-        return padded.append(id).toString();
     }
 
     private static String firstNonEmpty(JSONObject row, String first, String fallback) {

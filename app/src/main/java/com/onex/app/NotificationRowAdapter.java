@@ -15,7 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Compact two-line notification rows shared by the full inbox. */
+/** Full-content notification rows shared by the Home popup and full inbox. */
 public final class NotificationRowAdapter
         extends RecyclerView.Adapter<NotificationRowAdapter.ViewHolder> {
     public interface OnNotificationClickListener {
@@ -57,6 +57,17 @@ public final class NotificationRowAdapter
         return position >= 0 && position < items.size() ? items.get(position) : null;
     }
 
+    public void markRead(@NonNull String notificationId) {
+        for (int i = 0; i < items.size(); i++) {
+            NotificationEntity item = items.get(i);
+            if (notificationId.equals(item.notificationId) && !item.isRead) {
+                item.isRead = true;
+                notifyItemChanged(i);
+                return;
+            }
+        }
+    }
+
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -70,6 +81,12 @@ public final class NotificationRowAdapter
         NotificationEntity item = items.get(position);
         holder.title.setText(item.getTitle(french));
         holder.body.setText(item.getBody(french));
+        holder.title.setSingleLine(false);
+        holder.body.setSingleLine(false);
+        holder.title.setMaxLines(Integer.MAX_VALUE);
+        holder.body.setMaxLines(Integer.MAX_VALUE);
+        holder.title.setEllipsize(null);
+        holder.body.setEllipsize(null);
         holder.time.setText(NotificationDateFormatter.formatLocal(context, item.createdAtUtc));
         holder.unreadDot.setVisibility(item.isRead ? View.INVISIBLE : View.VISIBLE);
         holder.title.setTypeface(null, item.isRead ? android.graphics.Typeface.NORMAL

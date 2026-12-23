@@ -73,7 +73,10 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
                 outgoing ? R.color.history_outgoing : incoming ? R.color.history_incoming
                         : R.color.history_direction_unknown);
         holder.direction.setTextColor(directionColor);
-        holder.amount.setText(signedAmount(item.amountXtu, outgoing, incoming) + " XTU");
+        String displayAmount = item.type == 1 && outgoing
+                ? P2pTransferAmounts.grossSenderDebitXtu(item.amountXtu, item.feesXtu)
+                : safe(item.amountXtu);
+        holder.amount.setText(signedAmount(displayAmount, outgoing, incoming) + " XTU");
         holder.amount.setTextColor(directionColor);
 
         if (outgoing) {
@@ -83,7 +86,9 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
         } else {
             holder.counterparty.setText(context.getString(R.string.history_counterparty_unknown));
         }
-        holder.fees.setText(context.getString(R.string.history_fees_xtu, safe(item.feesXtu)));
+        int feeLabel = item.type == 1
+                ? R.string.history_recipient_fee_xtu : R.string.history_fees_xtu;
+        holder.fees.setText(context.getString(feeLabel, safe(item.feesXtu)));
         holder.date.setText(formatDate(context, item.recordedAtUtc));
         holder.itemView.setOnClickListener(view -> {
             if (clickListener != null) clickListener.onTransactionClick(item);

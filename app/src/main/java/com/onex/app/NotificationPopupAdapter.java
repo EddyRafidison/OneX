@@ -14,7 +14,10 @@ import androidx.annotation.NonNull;
 import java.util.ArrayList;
 import java.util.List;
 
-/** ListPopupWindow adapter: header, four compact notifications, and a conditional See all footer. */
+/**
+ * ListPopupWindow adapter with complete, variable-height notification content
+ * and a conditional See all footer.
+ */
 final class NotificationPopupAdapter extends BaseAdapter {
     interface Listener {
         void onNotificationClick(@NonNull NotificationEntity notification);
@@ -64,6 +67,7 @@ final class NotificationPopupAdapter extends BaseAdapter {
             listener.onSeeAllClick();
         }
     }
+
 
     @Override public int getCount() {
         int contentCount = items.isEmpty() ? 1 : items.size();
@@ -135,6 +139,10 @@ final class NotificationPopupAdapter extends BaseAdapter {
         NotificationRowAdapter.ViewHolder holder = new NotificationRowAdapter.ViewHolder(view);
         holder.title.setText(item.getTitle(french));
         holder.body.setText(item.getBody(french));
+        holder.title.setMaxLines(Integer.MAX_VALUE);
+        holder.body.setMaxLines(Integer.MAX_VALUE);
+        holder.title.setEllipsize(null);
+        holder.body.setEllipsize(null);
         holder.time.setText(NotificationDateFormatter.formatLocal(context, item.createdAtUtc));
         holder.unreadDot.setVisibility(item.isRead ? View.INVISIBLE : View.VISIBLE);
         holder.title.setTypeface(null, item.isRead ? android.graphics.Typeface.NORMAL

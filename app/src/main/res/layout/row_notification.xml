@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:minHeight="72dp"
-    android:gravity="center_vertical"
+    android:gravity="top"
     android:orientation="horizontal"
     android:background="?attr/selectableItemBackground"
     android:paddingStart="14dp"
@@ -14,6 +14,7 @@
     <FrameLayout
         android:layout_width="38dp"
         android:layout_height="38dp"
+        android:layout_marginTop="2dp"
         android:background="@drawable/bg_balance_xtu_badge"
         android:gravity="center">
         <ImageView
@@ -35,8 +36,7 @@
             android:id="@+id/tvNotificationTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
+            android:breakStrategy="high_quality"
             android:textColor="?attr/colorOnSurface"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -44,11 +44,11 @@
             android:id="@+id/tvNotificationBody"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:maxLines="1"
-            android:ellipsize="end"
+            android:layout_marginTop="3dp"
+            android:breakStrategy="high_quality"
+            android:lineSpacingExtra="2dp"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
         <TextView
             android:id="@+id/tvNotificationTime"
             android:layout_width="wrap_content"
@@ -63,5 +63,6 @@
         android:layout_width="8dp"
         android:layout_height="8dp"
         android:layout_marginStart="9dp"
+        android:layout_marginTop="7dp"
         android:background="@drawable/bg_notification_badge" />
 </LinearLayout>

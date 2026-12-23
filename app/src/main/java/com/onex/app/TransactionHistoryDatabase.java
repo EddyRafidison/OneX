@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 @Database(
         entities = {TransactionEntity.class, TransactionHistoryStateEntity.class,
             NotificationEntity.class, NotificationSyncStateEntity.class},
-        version = 2,
+        version = 3,
         exportSchema = false
 )
 public abstract class TransactionHistoryDatabase extends RoomDatabase {
@@ -59,6 +59,27 @@ public abstract class TransactionHistoryDatabase extends RoomDatabase {
         }
     };
 
+    /** Stores every cached activity ID and cursor in the same fixed-width 20-digit form. */
+    private static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            final String zeroes = "00000000000000000000";
+            db.execSQL("UPDATE onex_transactions SET "
+                    + "transaction_id=substr(? || transaction_id,-20,20), "
+                    + "transaction_id_sort=substr(? || transaction_id,-20,20) "
+                    + "WHERE length(transaction_id) BETWEEN 1 AND 20 "
+                    + "AND transaction_id NOT GLOB '*[^0-9]*'", new Object[]{zeroes, zeroes});
+            db.execSQL("UPDATE onex_transaction_history_state SET "
+                    + "newest_cursor_id=substr(? || newest_cursor_id,-20,20) "
+                    + "WHERE length(newest_cursor_id) BETWEEN 1 AND 20 "
+                    + "AND newest_cursor_id NOT GLOB '*[^0-9]*'", new Object[]{zeroes});
+            db.execSQL("UPDATE onex_transaction_history_state SET "
+                    + "oldest_cursor_id=substr(? || oldest_cursor_id,-20,20) "
+                    + "WHERE length(oldest_cursor_id) BETWEEN 1 AND 20 "
+                    + "AND oldest_cursor_id NOT GLOB '*[^0-9]*'", new Object[]{zeroes});
+        }
+    };
+
     public abstract TransactionHistoryDao transactionHistoryDao();
 
     public abstract NotificationDao notificationDao();
@@ -74,7 +95,7 @@ public abstract class TransactionHistoryDatabase extends RoomDatabase {
                                     context.getApplicationContext(),
                                     TransactionHistoryDatabase.class,
                                     "onex_transaction_history.db")
-                            .addMigrations(MIGRATION_1_2)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                             .build();
                     INSTANCE = instance;
                 }

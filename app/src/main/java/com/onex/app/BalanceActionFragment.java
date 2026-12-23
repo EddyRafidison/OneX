@@ -892,7 +892,12 @@ public final class BalanceActionFragment extends Fragment {
         feeDisclosureState = state;
         feeDisclosureCard.setVisibility(View.VISIBLE);
         if (debugPreview) {
-            feeDisclosureText.setText(R.string.balance_action_fee_preview);
+            String previewDisclosure = buildDebugPreviewFeeDisclosureMessage();
+            if (previewDisclosure == null || previewDisclosure.isEmpty()) {
+                feeDisclosureText.setText(R.string.balance_action_fee_preview);
+            } else {
+                feeDisclosureText.setText(previewDisclosure);
+            }
             return;
         }
         if (state == null || state.loading) {
@@ -911,6 +916,7 @@ public final class BalanceActionFragment extends Fragment {
 
     @Nullable
     private String buildFeeDisclosureMessage(@Nullable BalanceActionViewModel.FeeDisclosureState state) {
+        if (debugPreview) return buildDebugPreviewFeeDisclosureMessage();
         if (state == null || !state.available) return null;
         if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
             boolean xtuReturn = depositAssetGroup != null
@@ -939,6 +945,22 @@ public final class BalanceActionFragment extends Fragment {
                     state.xtuBlockchainTransferFeeRatePercent);
         }
         return "";
+    }
+
+
+    @Nullable
+    private String buildDebugPreviewFeeDisclosureMessage() {
+        if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) {
+            if (isSystemDisbursementMode()) {
+                return getString(R.string.balance_action_fee_system_disbursement);
+            }
+            return getString(R.string.balance_action_fee_p2p,
+                    P2pTransferAmounts.DEBUG_PREVIEW_FEE_RATE_PERCENT);
+        }
+        if (BalanceActionActivity.ACTION_SELL.equals(action)) {
+            return getString(R.string.balance_action_fee_seller);
+        }
+        return getString(R.string.balance_action_fee_preview);
     }
 
     private void renderDisbursementStatus(BalanceActionViewModel.DisbursementStatusState state) {

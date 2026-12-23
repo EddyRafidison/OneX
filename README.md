@@ -33,11 +33,11 @@ The application is built with **Java and Android XML layouts**. Its interface is
 | UI | Android XML layouts and Material Components |
 | Minimum Android version | Android 7.0 (API 24) |
 | Screen orientation | Portrait for every declared Activity |
-| Compile SDK | 36 |
+| Compile SDK | 37 |
 | Target SDK | 34 |
 | Java compatibility | Java 17 |
-| Android Gradle Plugin | 8.13.0 |
-| Gradle wrapper | 9.0.0 |
+| Android Gradle Plugin | 9.1.1 |
+| Gradle wrapper | 9.3.1 |
 
 ## Main capabilities
 
@@ -47,9 +47,9 @@ The application is built with **Java and Android XML layouts**. Its interface is
 - **Financial account interface:** account balances and authenticated financial actions, including BSC-USD deposits, XTU returns for XTU-Free qualification, XTU withdrawals and Seller Market participation. HomeActivity presents P2P transfer and XTU-Free disbursement as separate choices; each opens a dedicated form, with `ONEX` locked as the disbursement recipient. A red dot marks a newly confirmed XTU-Free deposit until the user reveals the available balance in the transfer choices. The compact four-column Home table displays `Profit` (ON/OFF), `Start price` (the saved cycle `base_price` while Profit is ON, otherwise the user's current individual `unit_price`), `Current price` (always the system's current `global_unit_price`), and `Target price` (the individual cycle target). The Start price header also shows the small `XTU/Root` ratio-format hint.
 - **Profit and Seller status indicators:** both indicators display `?` in a neutral color until a reliable state is received from OneX. Profit is `OFF` for a zero main principal, a `paused`/`capped` cycle, or a confirmed active Seller campaign; Seller has its own ON/OFF/? badge. Seller admission requires Profit to be OFF and the recorded individual remuneration rate to be at least 9%. A campaign can never coexist with Profit `watching`; the server stops and freezes any legacy/inconsistent watching cycle it detects. Unknown or failed responses never become OFF by default unless an active Seller campaign itself is explicitly confirmed.
 - **Zero main XTU balance guidance:** after a valid account balance is received, HomeActivity shows one bilingual, cancelable prompt per session when the ordinary XTU balance is exactly zero. XTU-Free is excluded. The purchase action opens the BSC-USD deposit page; the receive action opens the account drawer with the user’s OneX username and QR code; Ignore dismisses the prompt. The prompt is queued behind legal updates, administrative announcements, open dialogs, the notification popup and the account drawer to avoid overlapping windows.
-- **Transaction history:** account-scoped local caching, transaction details, filtering and search, with older records loaded in pages. Home renders up to three available recent rows in a vertical container inside its parent NestedScrollView. The full History screen uses one measured content frame: production uses a paged RecyclerView, while Debug Preview renders all in-memory sample rows in a dedicated vertical ScrollView to avoid RecyclerView/parent measurement issues. History synchronization is designed to request at most 50 records per page.
-- **In-app notifications:** unread badge, a Home popup with the four latest notifications and a conditional **See all** entry when more than four exist, full notification inbox, read status, and account-scoped local caching.
-- **Debug dashboard preview:** Debug Preview displays fictitious XTU/Root balances, Seller OFF, Profit ON with sample prices, a red Transfer dot, five sample notifications (three unread), five sample history transactions, and a drawer QR code for `EDDY-123456`. Home shows the three latest transactions; **See all** appears only when the total exceeds three. The notification popup shows the four latest items and **See all** appears only when the total exceeds four. Full history and notification screens reuse the same in-memory samples. History searches open the dedicated History screen. All preview values remain in memory only and never create account, notification, deposit, or financial records.
+- **Transaction history:** account-scoped local caching, transaction details, filtering and search, with older records loaded in pages. Home renders up to three available recent rows in a vertical container inside its parent NestedScrollView. The full History screen uses one measured content frame: production uses a paged RecyclerView, while Debug Preview renders all in-memory sample rows in a dedicated vertical ScrollView to avoid RecyclerView/parent measurement issues. History synchronization is designed to request at most 50 records per page. Transaction IDs are preserved as exactly 20-digit decimal strings with leading zeroes, matching the server's positive MySQL `BIGINT UNSIGNED` range (maximum numeric value `18446744073709551615`); they are never converted to floating-point or signed 64-bit numbers. `TransactionHistoryIdPolicy` is the shared validator and fixed-width sort-key generator used by the API parser and Debug Preview. The server serializes every history query ID with SQL `CAST(id AS CHAR)` so JavaScript cannot round a large integer before JSON serialization. The empty-history incremental cursor sentinel is twenty zeroes and is accepted only as a cursor; it is never accepted or displayed as a transaction ID.
+- **In-app notifications:** unread badge, a Home popup with the four latest notifications and a conditional **See all** entry when more than four exist, full notification inbox, read status, and account-scoped local caching. Notification titles and bodies are shown in full with dynamic row height in both surfaces; tapping a notification only marks it as read and never navigates. Legacy navigation prompts and route/action payloads are stripped.
+- **Debug dashboard preview:** Debug Preview holds fictitious XTU/Root balances in memory but keeps both balances masked when Home opens until the user taps the eye control; it also displays Seller OFF, Profit ON with sample prices, a red Transfer dot, five server-contract notification samples (three unread: Seller campaign activation, Seller sale with final BSC-USD payout confirmation, and Seller campaign cancellation; two read: incoming XTU transfer and a real individual-remuneration target transition), five sample history transactions, and a drawer QR code for `EDDY-123456`. Home shows the three latest transactions; **See all** appears only when the total exceeds three. The notification popup shows the four latest items and **See all** appears only when the total exceeds four. Full history and notification screens reuse the same in-memory samples. History searches open the dedicated History screen. All preview values remain in memory only and never create account, notification, deposit, or financial records.
 - **Administrative announcements:** a non-cancelable bilingual HTML announcement dialog returned by `/app/signin` and `/app/user-last-stock` only while the publication is active, unexpired and unread. The dialog shows the publication date using the same localized device-timezone formatter as transaction history; the validity deadline is not shown. The app checks `expires_at_ms` against the server timestamp/elapsed time before display and acknowledgement. `Later` dismisses only for the current app session and causes the notice to appear again after the next sign-in. `Okay` sends a signed read receipt, accepted only while the announcement remains active and valid. Announcement content is kept in memory only and is not written to the Android database.
 - **QR code tools:** display of the account QR code and scanning of OneX recipient QR codes using the camera or an image selected from the device.
 - **Legal information and help:** access to the Terms & Conditions, Privacy Policy and an offline English/French FAQ, including a direct FAQ link from financial action forms.
@@ -74,9 +74,9 @@ OneX remains authoritative for account status, balances, eligibility, transactio
 
 Install the following tools before building:
 
-1. Android Studio with support for Android Gradle Plugin `8.13.0`.
+1. Android Studio with support for Android Gradle Plugin `9.1.1`.
 2. JDK 17.
-3. Android SDK Platform 36.
+3. Android SDK Platform 37.
 4. Android SDK Build-Tools compatible with the installed Android Gradle Plugin.
 
 The Gradle wrapper downloads the configured Gradle distribution when it is not already cached. The first build therefore requires network access to the configured Gradle and Maven repositories.
@@ -91,6 +91,14 @@ cd OneX
 ```
 
 Allow Android Studio to complete the Gradle sync and install any missing Android SDK components it requests.
+
+## Seller lifecycle notification contract and Debug Preview parity
+
+The Debug Preview inbox contains only notification types produced by the current OneX server. Its sample set is: `seller_campaign_activated` (new active campaign), `seller_payout_confirmed` (successful Seller sale and final BSC-USD settlement), `seller_campaign_cancelled_by_user` (user cancellation), `incoming_xtu_transfer` (recipient only), and `individual_remuneration_target_reached` (confirmed Profit target stop). A completed Seller sale has one success notification, emitted only after canonical BSC-USD payout confirmation; there is no separate `seller_sale_successful` notice or payout-queued notice. The payout event key follows the server format `seller-payout:<payout-id>:confirmed`; the preview uses `seller-payout:910005:confirmed`. Categories use the server allow-list (`seller`, `transaction`, and `remuneration`), notification IDs are numeric strings, and payloads retain only safe business metadata (`reference`, `campaign_id`) after the server sanitizer; no screen route or tap action is included.
+
+The server also notifies a Seller after support-driven campaign closure and global expiry/suspension closure; those two closure-specific samples are not included in this five-item preview. Preview data never invents a notification for an outgoing ordinary P2P transfer or standard disbursement. The production inbox remains server-authoritative; preview notifications are immutable in-memory samples and are never inserted into Room or sent to the API.
+
+The current app archive uses Android Gradle Plugin `9.1.1`, Gradle Wrapper `9.3.1`, `compileSdk 37`, `targetSdk 34`, and Java 17. Preserve the project's `-Werror` compiler policy.
 
 ## Build commands
 
@@ -200,11 +208,15 @@ Existing Dialog and AlertDialog flows are preserved. Routine field validation an
 
 English resources are stored in `app/src/main/res/values/`; French translations are stored in `app/src/main/res/values-fr/`. When adding or changing user-facing text, keep both resource sets aligned, including formatted string parameters and plurals where applicable.
 
+## Latest build correction
+
+The fee-disclosure rendering in `BalanceActionFragment` uses separate `TextView.setText` calls for resource IDs and generated `CharSequence` content. This avoids a mixed-type conditional expression that cannot be resolved by Java overload selection. The `java.util.regex.Pattern` import required by the amount and identifier validators is present.
+
 ## Build and verification notes
 
 The repository includes implementation notes under `docs/`. These documents describe selected application behaviors and integration contracts; they are not substitutes for running the application against a configured backend.
 
-Build note for this supplied source snapshot: it contains the `app/` module and Gradle wrapper support files, but the uploaded archive did not include the root-level `gradlew`, `gradlew.bat`, `settings.gradle(.kts)` or root `build.gradle(.kts)` files. Restore these from the complete AndroidIDE/Android Studio project before invoking Gradle. The wrapper properties specify Gradle 9.0.0.
+Build note for this supplied source snapshot: it contains the `app/` module and Gradle wrapper support files, but the uploaded archive did not include the root-level `gradlew`, `gradlew.bat`, `settings.gradle(.kts)` or root `build.gradle(.kts)` files. Restore these from the complete AndroidIDE/Android Studio project before invoking Gradle. The wrapper properties specify Gradle 9.3.1.
 
 Before a release:
 
@@ -235,8 +247,8 @@ L’application est développée en **Java**, avec des interfaces Android XML et
 - Consultation du compte, état de l’appareil autorisé et actions de sécurité.
 - Consultation des soldes et accès aux opérations financières autorisées par OneX.
 - Accès au Marché des vendeurs, avec vérification de l’éligibilité et de la disponibilité globale par OneX.
-- Historique des transactions avec cache local, recherche, filtres, détails et chargement paginé (jusqu’à 50 enregistrements par page).
-- Notifications intégrées, badge des éléments non lus, consultation complète et cache local.
+- Historique des transactions avec cache local, recherche, filtres, détails et chargement paginé (jusqu’à 50 enregistrements par page). Les identifiants historiques sont des chaînes décimales positives exactement 20 chiffres avec zéros à gauche, correspondant au `BIGINT UNSIGNED` du serveur (maximum numérique `18446744073709551615`) ; Android les valide sans conversion numérique approximative. Le curseur initial d’un historique vide est représenté par vingt zéros et n’est jamais affiché comme identifiant de transaction.
+- Notifications intégrées, badge des éléments non lus, consultation complète et cache local. Le popup et la page complète affichent le contenu entier sans ellipse ; toucher une notification la marque uniquement comme lue, sans navigation vers une autre page.
 - Annonces administratives bilingues affichées dans un dialogue HTML non annulable uniquement si elles sont actives, valides et non lues. La date de publication est affichée en heure locale ; l'échéance reste invisible. Android vérifie les métadonnées d'expiration avant l'affichage et l'acquittement. « Plus tard » reporte l'annonce à la prochaine connexion sans confirmer sa lecture ; « D'accord » transmet un accusé de lecture signé au serveur. Le contenu n'est pas enregistré dans la base locale Android.
 - Tableau `Profit` sur HomeActivity avec quatre colonnes de largeur égale : `Profit` (ON/OFF), `Start price` (base_price enregistré au lancement du cycle lorsque Profit est ON, sinon unit_price individuel courant lorsque Profit est OFF), `Current price` (prix actuel du système en XTU) et `Target price` (prix cible du cycle). Le serveur fournit ces valeurs séparément ; le prix cible reste affiché après son atteinte, même si le prix du système continue d'augmenter.
 - Affichage et lecture de QR codes OneX par caméra ou depuis une image.
@@ -276,12 +288,12 @@ Les parcours Dialog et AlertDialog existants sont conservés. Les validations ha
 
 ### Environnement de développement
 
-- JDK 17 et Android Studio compatible avec Android Gradle Plugin 8.13.0.
-- Android SDK Platform 36.
-- Gradle Wrapper 9.0.0.
+- JDK 17 et Android Studio compatible avec Android Gradle Plugin 9.1.1.
+- Android SDK Platform 37.
+- Gradle Wrapper 9.3.1.
 - `minSdk 24` (Android 7.0), `targetSdk 34`.
 
-L’archive source reçue pour cette mise à jour contient le module `app/` et les fichiers de support du wrapper, mais pas les fichiers racine `gradlew`, `gradlew.bat`, `settings.gradle(.kts)` et `build.gradle(.kts)`. Il faut les restaurer depuis le projet AndroidIDE/Android Studio complet avant de lancer Gradle. La configuration du wrapper indique Gradle 9.0.0.
+L’archive source reçue pour cette mise à jour contient le module `app/` et les fichiers de support du wrapper, mais pas les fichiers racine `gradlew`, `gradlew.bat`, `settings.gradle(.kts)` et `build.gradle(.kts)`. Il faut les restaurer depuis le projet AndroidIDE/Android Studio complet avant de lancer Gradle. La configuration du wrapper indique Gradle 9.3.1.
 
 Compiler l’application en mode debug depuis la racine du projet complet :
 
@@ -374,3 +386,31 @@ If the Seller state has not yet been received from `/app/signin` or `/app/user-l
 The badge is only a visual/navigation indicator, not an authorization. The creation and cancellation pages and server routes remain authoritative. The `?` state is displayed until the server confirms ON or OFF; no default OFF is assumed.
 
 During an active Seller campaign, eligible BSC-USD deposits, incoming P2P XTU transfers and supported XTU deposit credits can still increase the main XTU balance under normal account, reserve and capacity rules. Profit operation grouping is held if the financial event occurred during Seller or if it is processed while Seller is active. These credits never start, reset or reactivate Profit and are not carried forward after campaign closure; a new qualifying operation processed after closure is required. Seller admission is possible only while Profit is already OFF (`paused` at target B or `capped` at the 300 XTU ceiling) and the recorded remuneration rate is at least 9%. Profit remains OFF throughout the active campaign. If OneX detects any legacy or inconsistent `watching` cycle alongside an active Seller campaign, the server stops it and freezes the current recognized individual price. XTU-Free remains separate. The server is authoritative for this hold and the state indicators. `profit_state_known` is independent from Seller state; Profit is ON only for a positive main principal with a persisted `watching` cycle, a still-watching effective price and no active Seller campaign. A confirmed zero main principal, paused/capped cycle or active Seller campaign is OFF; missing/unknown Profit state is `?` unless an active Seller campaign itself is explicitly confirmed. Seller has its own ON/OFF/? indicator. The Seller hold notice explains that new operation-driven cycles are blocked during the campaign; after closure, a fresh qualifying operation is required to start a new cycle.
+
+
+## Seller notification and Debug Preview contract — 23 December 2026
+
+The five Debug Preview notifications now mirror actual OneX server event producers. They use numeric notification IDs, valid server categories, exact reason codes, stable event-key shapes, valid UTC timestamps and safe metadata only (`reference`, `campaign_id`); they do not contain screen routes or tap actions. The preview does not invent a notification for an outgoing XTU P2P transfer or a standard disbursement. Its three unread samples represent a confirmed Seller campaign activation, a Seller sale with its BSC-USD payout finally confirmed, and a successful user-requested Seller campaign cancellation. The two read samples represent an incoming XTU P2P transfer and a confirmed individual-remuneration target transition. There is no separate notice when Seller reserve is consumed or when a payout is merely queued; the final BSC-USD confirmation is the single sale-success notification. All five remain in memory and are never inserted into Room or sent to `/app/notifications`.
+
+The displayed DEBUG Preview balances are internally consistent with the current server valuation rules: 150 Root at a current system price of 1.145 XTU/Root equals 171.75 XTU, below the 300 XTU principal valuation ceiling. Profit remains `watching`/ON with a start reference of 1.100 XTU/Root and a target of 1.199 XTU/Root (9% above the start reference); Seller remains OFF. XTU-Free remains a separate balance and is not included in the principal ceiling.
+
+Seller lifecycle notifications are committed transactionally by the server: campaign activation, seller-payout confirmation, user cancellation, global-expiry closure, and support-driven campaign closure. The Seller sale-success notice is consolidated with the final BSC-USD payout confirmation: no standalone notice is sent when reserve is consumed or when a payout is merely queued. The seller receives one success notification after on-chain settlement. It is not a notification for the sender of an ordinary outgoing P2P transfer. No standard outgoing P2P or disbursement notification is introduced.
+
+
+## Historique et notifications — format et présentation
+
+- Les identifiants d'activité historiques sont exposés, mémorisés et affichés comme des chaînes décimales exactement 20 chiffres (zéros à gauche). Le curseur initial vide est vingt zéros ; il n'est jamais un identifiant de transaction réel.
+- La migration Room 2→3 met à niveau les identifiants et curseurs déjà stockés sans convertir les BIGINT non signés en `long` ou en `double`.
+- Les notifications sont des messages informatifs dans la boîte de réception intégrée. Les toucher marque l'élément comme lu ; aucune notification n'ouvre une autre page.
+- Le popup Home et la page complète affichent le titre et le corps entiers, avec hauteur dynamique et défilement lorsque nécessaire. Aucun texte n'est tronqué par une limite de lignes ou une ellipse.
+
+## Android resource-linking fix
+
+- `app/src/main/res/layout/row_notification.xml`: corrected both `android:breakStrategy` values from the invalid `highQuality` spelling to the Android resource enum `high_quality`.
+- The notification title and body retain high-quality line breaking; this is a resource-value correction only and does not change notification behavior.
+
+## Parité des frais P2P et confidentialité des soldes en PREVIEW
+
+Le DEBUG PREVIEW utilise le taux de référence serveur `FEES=3`, soit 3 %. Les frais sont calculés sur le montant brut P2P et sont déduits uniquement du crédit net du destinataire. Le débit brut XTU demandé à l'expéditeur reste inchangé. Les opérations fictives suivent la structure de l'historique serveur : montant net crédité et frais payés par le destinataire. Dans l'historique, l'expéditeur voit son débit brut (montant net + frais), tandis que le destinataire voit son crédit net. Les libellés précisent explicitement que les frais sont à la charge du destinataire.
+
+Les soldes XTU et Root sont masqués par défaut à l'ouverture de Home, y compris en DEBUG PREVIEW. L'utilisateur doit utiliser le bouton de visibilité pour les afficher.

@@ -15,11 +15,12 @@ The preview entry control is hidden from normal UI use. The preview screens inte
 - The preview is enabled only when `BuildConfig.DEBUG` is true and the explicit preview intent flag is present.
 - It does not create, simulate, or persist an authenticated OneX account session.
 - The preview uses the fictitious local identity `EDDY-123456`; it never uses the last signed-in username.
-- Home displays fictitious XTU and Root balances, Profit ON with sample Start/Current/Target prices, Seller OFF, and a fictitious drawer profile with a QR code for `EDDY-123456`.
-- The notification toolbar badge shows `3` unread items. The popup displays at most the four latest notifications and shows **View all** only when more than four exist; the full inbox displays all five samples (three unread and two read). The Transfer button shows its red indicator dot. These are presentation-only markers.
+- Home displays internally consistent fictitious balances (150 Root and 171.75 XTU at the sample 1.145 XTU/Root system price), Profit ON with sample Start/Current/Target prices, Seller OFF, and a fictitious drawer profile with a QR code for `EDDY-123456`. The sample principal valuation remains below the 300 XTU ceiling, so the `watching` Profit state is valid.
+- The notification toolbar badge shows `3` unread items. The popup displays at most the four latest notifications and shows **View all** only when more than four exist; the full inbox displays all five samples (three unread and two read). The samples use numeric notification IDs and only server-supported event categories/reason codes: confirmed Seller sale and BSC-USD payout (`seller_payout_confirmed`, event key `seller-payout:910005:confirmed`), Seller campaign activation (`seller_campaign_activated`), user cancellation (`seller_campaign_cancelled_by_user`), incoming XTU transfer (`incoming_xtu_transfer`), and a confirmed individual remuneration target (`individual_remuneration_target_reached`). No separate `seller_sale_successful` or payout-queued notice is fabricated: the final BSC-USD confirmation is the single success notification for that sale. The Transfer button shows its red indicator dot. These are presentation-only markers.
+- Preview history transaction IDs are positive decimal strings matching the server's `activities.id` format (`BIGINT UNSIGNED`, exactly 20 digits with leading zeroes, maximum numeric value `18446744073709551615`); source values range from `920005` through `920001` before fixed-width formatting. The empty-history incremental cursor sentinel is twenty zeroes and is never used as a transaction ID.
 - Home displays up to the three latest available transactions and shows **View all** only when the total exceeds three. The short Home list uses a vertical LinearLayout rather than a nested RecyclerView, so the enclosing Home ScrollView measures and displays all three rows. The full history screen displays all five in-memory transactions using fictitious usernames. Home search and direction filters navigate to the dedicated History screen, where they filter the same in-memory dataset.
 - All balances, profile values, prices, notifications and history rows are created in memory only. They are not written to Room and are never sent to the server.
-- Refresh, mark-as-read, account changes, deposits, transfers, seller-campaign submissions, withdrawals, and status checks are not sent to the OneX in preview mode.
+- Refresh, mark-as-read, account changes, deposits, transfers, seller-campaign submissions, withdrawals, and status checks are not sent to the OneX in preview mode. No notification is fabricated for an outgoing P2P transfer or a standard disbursement; the preview mirrors only transaction types the server actually creates.
 - Form fields and client-side validation remain available for interface testing. The Contact OneX form can be opened from the FAQ, but its submission is blocked in preview mode.
 - Normal sign-in and all authenticated behavior are unchanged. Release builds cannot activate this preview: the long-press listener is not installed, and the intent guard checks `BuildConfig.DEBUG`.
 - No diagnostic test button is included. The standard failure/exception logging and bottom diagnostic banner remain available for real incidents.
@@ -51,3 +52,25 @@ The developer-only Home preview is populated with in-memory data only: XTU and R
 
 
 Profile display conventions: the fictitious preview legal name is rendered in uppercase (`EDDY RAFIDISON`), matching server-normalized registration names. The date of birth uses the server format `YYYY/MM/DD` (`1994/05/12`) in every app language.
+
+
+## Server-aligned sample state
+
+The preview balance values are deliberately consistent with the server model: principal = 150 Root, system price = 1.145 XTU/Root, and principal valuation = 171.75 XTU. This stays below the server's 300 XTU ceiling, so Profit can validly remain ON (`watching`) while Seller is confirmed OFF. The Profit target is 1.199 XTU/Root, exactly 9% above the 1.100 XTU/Root cycle reference. The separate 45 XTU-Free sample is not included in the principal ceiling.
+
+
+## Historique et notifications
+
+Les cinq identifiants de transaction du jeu de prévisualisation sont normalisés en 20 chiffres, avec zéros à gauche, exactement comme les réponses historiques du serveur. Les notifications de prévisualisation utilisent les mêmes textes complets que les lignes réelles et leur appui marque uniquement l'élément comme lu ; aucune navigation n'est déclenchée.
+
+
+## Historique et notifications
+
+Les identifiants de transaction du jeu de prévisualisation sont normalisés en exactement 20 chiffres décimaux avec des zéros à gauche, comme les identifiants renvoyés par l'API OneX. Les notifications ont un texte intégral, avec retour à la ligne et hauteur dynamique dans le popup Home comme dans la boîte de réception complète. Appuyer sur une notification la marque uniquement comme lue ; elle ne permet jamais d'ouvrir OneX ni une autre page. Les textes hérités contenant une instruction de navigation sont nettoyés avant affichage.
+
+## P2P fee and balance privacy parity
+
+- Preview P2P examples use the server reference fee rate `FEES=3` (3%). The sender's requested gross XTU amount is converted at the sender individual price; the recipient fee is calculated on that gross amount and deducted only from the recipient's net credit. The sender's gross debit is unchanged.
+- Preview history data follows the server activity shape: `amount` is the recipient's net initial-asset credit and `fees` is the recipient-paid fee. The displayed sender debit is reconstructed as net amount plus recipient fee; the recipient sees the net amount credited. P2P fee labels explicitly identify the recipient as the payer.
+- The five sample gross XTU transfers are 35.5, 80, 120, 12.75 and 5. Their respective recipient fees are 1.065, 2.4, 3.6, 0.3825 and 0.15 XTU (3% of gross).
+- Home balances (XTU and Root) remain masked when Home opens in Debug Preview, exactly like a normal session. The user must tap the eye control to reveal them. The preview re-applies this default whenever the Home preview is initialized.

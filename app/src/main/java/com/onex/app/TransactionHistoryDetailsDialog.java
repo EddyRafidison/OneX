@@ -53,7 +53,11 @@ final class TransactionHistoryDetailsDialog {
                 dp(context, 16), dp(context, 14));
 
         TextView amountLabel = new TextView(context);
-        amountLabel.setText(R.string.history_detail_amount_xtu);
+        int amountLabelRes = item.type == 1
+                ? (outgoing ? R.string.history_detail_p2p_gross_amount_xtu
+                : R.string.history_detail_p2p_net_amount_xtu)
+                : R.string.history_detail_amount_xtu;
+        amountLabel.setText(amountLabelRes);
         amountLabel.setTextColor(resolveThemeColor(context,
                 com.google.android.material.R.attr.colorOnSurfaceVariant,
                 ContextCompat.getColor(context, R.color.onex_muted_light)));
@@ -61,8 +65,11 @@ final class TransactionHistoryDetailsDialog {
         amountLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
         TextView amount = new TextView(context);
+        String detailAmount = item.type == 1 && outgoing
+                ? P2pTransferAmounts.grossSenderDebitXtu(item.amountXtu, item.feesXtu)
+                : TransactionHistoryAdapter.safe(item.amountXtu);
         amount.setText(TransactionHistoryAdapter.signedAmount(
-                item.amountXtu, outgoing, incoming) + " XTU");
+                detailAmount, outgoing, incoming) + " XTU");
         amount.setTextColor(directionColor);
         amount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25);
         amount.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
@@ -86,9 +93,18 @@ final class TransactionHistoryDetailsDialog {
         addRow(context, content, R.string.history_detail_id, item.transactionId, 0);
         addRow(context, content, R.string.history_detail_sender, item.sender, 0);
         addRow(context, content, R.string.history_detail_receiver, item.receiver, 0);
-        addRow(context, content, R.string.history_detail_amount_initial, item.amountInitialAsset, 0);
-        addRow(context, content, R.string.history_detail_fees_xtu, item.feesXtu, 0);
-        addRow(context, content, R.string.history_detail_fees_initial, item.feesInitialAsset, 0);
+        int initialAmountLabel = item.type == 1
+                ? R.string.history_detail_p2p_net_initial
+                : R.string.history_detail_amount_initial;
+        int xtuFeeLabel = item.type == 1
+                ? R.string.history_detail_p2p_recipient_fee_xtu
+                : R.string.history_detail_fees_xtu;
+        int initialFeeLabel = item.type == 1
+                ? R.string.history_detail_p2p_recipient_fee_initial
+                : R.string.history_detail_fees_initial;
+        addRow(context, content, initialAmountLabel, item.amountInitialAsset, 0);
+        addRow(context, content, xtuFeeLabel, item.feesXtu, 0);
+        addRow(context, content, initialFeeLabel, item.feesInitialAsset, 0);
         addRow(context, content, R.string.history_detail_unit_price, item.unitPrice, 0);
         addRow(context, content, R.string.history_detail_date,
                 TransactionHistoryAdapter.formatDate(context, item.recordedAtUtc), 0);

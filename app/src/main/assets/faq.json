@@ -79,7 +79,7 @@
           },
           {
             "question": "What should I know before making a P2P transfer?",
-            "answer": "The minimum P2P transfer is 1 XTU; the maximum is your transferable XTU balance after active reservations and any current OneX limits. The recipient must be another active OneX account; you cannot transfer to yourself. Verify the username and amount before confirming. Any applicable P2P fees follow the current OneX rules. A completed internal transfer may not be reversible. The amount is deducted from your available balance when accepted."
+            "answer": "The minimum P2P transfer is 1 XTU; the maximum is your transferable XTU balance after active reservations and any current OneX limits. The recipient must be another active OneX account; you cannot transfer to yourself. Verify the username and amount before confirming. At the current standard rate of 3%, the P2P fee is charged only to the recipient and is deducted from the incoming amount before the net credit is recorded. The sender’s requested gross XTU debit remains unchanged. A completed internal transfer may not be reversible. The amount is deducted from your available balance when accepted."
           },
           {
             "question": "How does an XTU withdrawal work?",
@@ -280,7 +280,7 @@
           },
           {
             "question": "Que faut-il vérifier avant un transfert P2P ?",
-            "answer": "Le transfert P2P minimum est de 1 XTU ; le maximum correspond à votre solde XTU transférable après les réserves actives et les limites OneX en vigueur. Le destinataire doit être un autre compte OneX actif ; vous ne pouvez pas vous transférer des XTU à vous-même. Vérifiez le nom d’utilisateur et le montant avant de confirmer. Les éventuels frais P2P suivent les règles OneX en vigueur. Un transfert interne terminé peut ne pas être réversible. Le montant est débité de votre solde disponible lorsque le transfert est accepté."
+            "answer": "Le transfert P2P minimum est de 1 XTU ; le maximum correspond à votre solde XTU transférable après les réserves actives et les limites OneX en vigueur. Le destinataire doit être un autre compte OneX actif ; vous ne pouvez pas vous transférer des XTU à vous-même. Vérifiez le nom d’utilisateur et le montant avant de confirmer. Au taux standard actuel de 3 %, les frais P2P sont à la charge exclusive du destinataire et sont déduits du montant reçu avant son crédit net. Le débit brut XTU demandé à l’expéditeur reste inchangé. Un transfert interne terminé peut ne pas être réversible. Le montant est débité de votre solde disponible lorsque le transfert est accepté."
           },
           {
             "question": "Comment fonctionne un retrait XTU ?",

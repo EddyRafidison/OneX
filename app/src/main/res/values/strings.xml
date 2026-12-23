@@ -518,6 +518,7 @@
     <string name="history_to_account">To: %1$s</string>
     <string name="history_from_account">From: %1$s</string>
     <string name="history_fees_xtu">Fees: %1$s XTU</string>
+    <string name="history_recipient_fee_xtu">Recipient fee: %1$s XTU</string>
     <string name="home_history_empty_my_transactions">No transactions available</string>
     <string name="profit_on">ON</string>
     <string name="profit_off">OFF</string>
@@ -575,9 +576,14 @@
     <string name="history_detail_sender">Sender</string>
     <string name="history_detail_receiver">Recipient</string>
     <string name="history_detail_amount_xtu">Amount (XTU)</string>
+    <string name="history_detail_p2p_gross_amount_xtu">Gross sender debit (XTU)</string>
+    <string name="history_detail_p2p_net_amount_xtu">Net recipient credit (XTU)</string>
     <string name="history_detail_amount_initial">Initial-asset amount</string>
+    <string name="history_detail_p2p_net_initial">Net amount credited to recipient (initial assets)</string>
     <string name="history_detail_fees_xtu">Fees (XTU)</string>
+    <string name="history_detail_p2p_recipient_fee_xtu">Fee paid by recipient (XTU)</string>
     <string name="history_detail_fees_initial">Fees (initial assets)</string>
+    <string name="history_detail_p2p_recipient_fee_initial">Fee paid by recipient (initial assets)</string>
     <string name="history_detail_unit_price">Historical unit price</string>
     <string name="history_detail_date">Local date and time</string>
     <string name="history_detail_reference">Reference</string>
@@ -615,7 +621,7 @@
     <string name="notifications_access_revoked">Please sign in again to view notifications.</string>
     <string name="notifications_older_failed">Older notifications are unavailable.</string>
     <string name="notifications_generic_title">OneX update</string>
-    <string name="notifications_generic_body">Open OneX to view this update.</string>
+    <string name="notifications_generic_body">A new account update has been recorded.</string>
     <!-- End in-app notifications -->
 
     <!-- Deposit overview and disbursement status -->

@@ -1,6 +1,5 @@
 package com.onex.app;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageButton;
@@ -13,8 +12,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
-
-import org.json.JSONObject;
 
 import java.util.List;
 import java.util.Locale;
@@ -166,6 +163,7 @@ public final class NotificationsActivity extends AppCompatActivity {
             loadedCount = samples.size();
             unreadCount = 0;
             for (NotificationEntity sample : samples) {
+                if (DebugPreview.isPreviewNotificationRead(sample.notificationId)) sample.isRead = true;
                 if (!sample.isRead) unreadCount++;
             }
             hasOlder = false;
@@ -257,89 +255,19 @@ public final class NotificationsActivity extends AppCompatActivity {
     }
 
     private void onNotificationClicked(NotificationEntity notification) {
-        if (notification == null) return;
+        if (notification == null || notification.isRead) return;
         if (debugPreview) {
-            navigateFromNotification(notification);
+            DebugPreview.markPreviewNotificationRead(notification.notificationId);
+            adapter.markRead(notification.notificationId);
+            unreadCount = Math.max(0, unreadCount - 1);
+            updateMarkAllButton();
             return;
         }
         NotificationRepository.markRead(getApplicationContext(), username,
                 notification.notificationId, saved -> {
                     if (isFinishing() || isDestroyed()) return;
                     loadFirstLocalPage();
-                    navigateFromNotification(notification);
                 });
-    }
-
-    private void navigateFromNotification(NotificationEntity notification) {
-        String screen = safeScreen(notification);
-        Intent intent = null;
-        switch (screen) {
-            case "history":
-                intent = new Intent(this, HistoryActivity.class);
-                break;
-            case "seller":
-                intent = new Intent(this, BalanceActionActivity.class)
-                        .putExtra(BalanceActionActivity.EXTRA_ACTION, BalanceActionActivity.ACTION_SELL);
-                break;
-            case "security":
-                intent = new Intent(this, AccountActionActivity.class)
-                        .putExtra(AccountActionActivity.EXTRA_ACTION, AccountActionActivity.ACTION_PASSWORD);
-                break;
-            case "legal":
-                String document = notification.reasonCode.toLowerCase(Locale.ROOT).contains("privacy")
-                        ? "privacy" : "terms";
-                intent = new Intent(this, LegalActivity.class)
-                        .putExtra(LegalActivity.EXTRA_DOCUMENT, document);
-                break;
-            case "home":
-            case "account":
-            case "notifications":
-            default:
-                finish();
-                return;
-        }
-        if (intent != null) {
-            DebugPreview.propagate(getIntent(), intent);
-            if (debugPreview && intent.getComponent() != null
-                    && HistoryActivity.class.getName().equals(intent.getComponent().getClassName())) {
-                intent.putExtra(HistoryActivity.EXTRA_USERNAME, DebugPreview.PREVIEW_USERNAME);
-            }
-            startActivity(intent);
-        }
-        finish();
-    }
-
-    private String safeScreen(NotificationEntity notification) {
-        String requested = "";
-        try {
-            JSONObject payload = notification.payloadJson == null
-                    ? null : new JSONObject(notification.payloadJson);
-            if (payload != null) requested = payload.optString("screen", "");
-        } catch (Exception error) {
-            FailureLogManager.recordJavaException(getApplicationContext(),
-                    "Reading a OneX notification navigation payload", error);
-            requested = "";
-        }
-        switch (requested) {
-            case "home":
-            case "history":
-            case "seller":
-            case "security":
-            case "legal":
-            case "account":
-            case "notifications":
-                return requested;
-            default:
-                switch (notification.category) {
-                    case "transaction":
-                    case "deposit":
-                    case "withdrawal": return "history";
-                    case "seller": return "seller";
-                    case "security": return "security";
-                    case "legal": return "legal";
-                    default: return "home";
-                }
-        }
     }
 
     private void renderEmptyState(boolean empty) {

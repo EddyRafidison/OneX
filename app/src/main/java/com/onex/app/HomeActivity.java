@@ -399,12 +399,17 @@ public final class HomeActivity extends AppCompatActivity {
 
         // All values below are fictional and held in memory for the development-only UI state.
         // Never send them to OneX or persist them into Room.
-        latestBalanceXtu = "1245.750000000000000000";
-        latestBalanceInitialAsset = "825.500000000000000000";
+        // Match the server-side valuation model: 150 Root × 1.145 XTU/Root = 171.75 XTU.
+        // This remains below the 300 XTU stock ceiling, so the sample watching Profit cycle
+        // can legitimately remain ON while Seller is OFF. The balances remain masked by default.
+        latestBalanceXtu = "171.750000000000000000";
+        latestBalanceInitialAsset = "150.000000000000000000";
         latestFreeXtuBalance = "45.000000000000000000";
         hasReceivedValidXtuBalance = true;
         hasReceivedAccountBalances = true;
-        balancesVisible = true;
+        // Follow the normal Home privacy default: balances stay masked until the user taps
+        // the visibility control, including in DEBUG PREVIEW.
+        balancesVisible = false;
         renderBalanceValues();
         notificationUsername = DebugPreview.PREVIEW_USERNAME;
         notificationSyncUnavailable = false;
@@ -650,33 +655,38 @@ public final class HomeActivity extends AppCompatActivity {
 
     static List<TransactionEntity> createDebugPreviewTransactions() {
         List<TransactionEntity> records = new java.util.ArrayList<>();
-        records.add(createDebugPreviewTransaction("ONX-20261223-084005", DebugPreview.PREVIEW_USERNAME,
-                "MIRA-204811", 1, "35.500000", "0.250000", "2026-12-23T08:40:00Z"));
-        records.add(createDebugPreviewTransaction("ONX-20261222-142004", "LINA-880214",
-                DebugPreview.PREVIEW_USERNAME, 1, "80.000000", "0.500000", "2026-12-22T14:20:00Z"));
-        records.add(createDebugPreviewTransaction("ONX-20261221-100503", "NOAH-774201",
-                DebugPreview.PREVIEW_USERNAME, 1, "120.000000", "0.600000", "2026-12-21T10:05:00Z"));
-        records.add(createDebugPreviewTransaction("ONX-20261220-165502", DebugPreview.PREVIEW_USERNAME,
-                "NORA-553190", 1, "12.750000", "0.100000", "2026-12-20T16:55:00Z"));
-        records.add(createDebugPreviewTransaction("ONX-20261219-091501", "IVAN-519330",
-                DebugPreview.PREVIEW_USERNAME, 1, "5.000000", "0.050000", "2026-12-19T09:15:00Z"));
+        records.add(createDebugPreviewTransaction("920005", DebugPreview.PREVIEW_USERNAME,
+                "MIRA-204811", 1, "35.500000", "2026-12-23T08:40:00Z"));
+        records.add(createDebugPreviewTransaction("920004", "LINA-880214",
+                DebugPreview.PREVIEW_USERNAME, 1, "80.000000", "2026-12-22T14:20:00Z"));
+        records.add(createDebugPreviewTransaction("920003", "NOAH-774201",
+                DebugPreview.PREVIEW_USERNAME, 1, "120.000000", "2026-12-21T10:05:00Z"));
+        records.add(createDebugPreviewTransaction("920002", DebugPreview.PREVIEW_USERNAME,
+                "NORA-553190", 1, "12.750000", "2026-12-20T16:55:00Z"));
+        records.add(createDebugPreviewTransaction("920001", "IVAN-519330",
+                DebugPreview.PREVIEW_USERNAME, 1, "5.000000", "2026-12-19T09:15:00Z"));
         return records;
     }
 
     private static TransactionEntity createDebugPreviewTransaction(String id, String sender,
-            String receiver, int type, String amount, String fee, String recordedAtUtc) {
+            String receiver, int type, String grossAmountXtu, String recordedAtUtc) {
         TransactionEntity item = new TransactionEntity();
         item.username = DebugPreview.PREVIEW_USERNAME;
-        item.transactionId = id;
-        item.transactionIdSort = id;
+        item.transactionId = TransactionHistoryIdPolicy.formatTransactionId(id);
+        item.transactionIdSort = item.transactionId;
         item.sender = sender;
         item.receiver = receiver;
         item.type = type;
-        item.amountXtu = amount;
-        item.feesXtu = fee;
-        item.amountInitialAsset = "0.000000000000000000";
-        item.feesInitialAsset = "0.000000000000000000";
-        item.unitPrice = "1.145000000000000000000000000000";
+        P2pTransferAmounts.Breakdown p2pAmounts = P2pTransferAmounts.fromGrossXtu(
+                grossAmountXtu, P2pTransferAmounts.DEBUG_PREVIEW_INDIVIDUAL_PRICE,
+                P2pTransferAmounts.DEBUG_PREVIEW_FEE_RATE_PERCENT);
+        // activities.amount/fees are the recipient's net credit and recipient-paid fee.
+        // History presentation reconstructs the sender's unchanged gross debit.
+        item.amountXtu = p2pAmounts.netRecipientXtu;
+        item.feesXtu = p2pAmounts.recipientFeeXtu;
+        item.amountInitialAsset = p2pAmounts.netRecipientInitialAsset;
+        item.feesInitialAsset = p2pAmounts.recipientFeeInitialAsset;
+        item.unitPrice = P2pTransferAmounts.DEBUG_PREVIEW_INDIVIDUAL_PRICE;
         item.recordedAtUtc = recordedAtUtc;
         item.recordDate = recordedAtUtc.substring(0, 10);
         item.recordTime = recordedAtUtc.substring(11, 19);
@@ -1054,11 +1064,16 @@ public final class HomeActivity extends AppCompatActivity {
 
     private void refreshNotificationPreview() {
         if (debugPreview) {
-            latestNotificationsUnreadCount = DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT;
-            updateNotificationBadge(DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT);
+            List<NotificationEntity> previewItems = createDebugPreviewNotifications();
+            int previewUnread = 0;
+            for (NotificationEntity item : previewItems) {
+                if (DebugPreview.isPreviewNotificationRead(item.notificationId)) item.isRead = true;
+                if (!item.isRead) previewUnread++;
+            }
+            latestNotificationsUnreadCount = previewUnread;
+            updateNotificationBadge(previewUnread);
             if (notificationPopupAdapter != null) {
-                notificationPopupAdapter.update(createDebugPreviewNotifications(),
-                        DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT, false);
+                notificationPopupAdapter.update(previewItems, previewUnread, false);
             }
             return;
         }
@@ -1091,50 +1106,73 @@ public final class HomeActivity extends AppCompatActivity {
 
     static List<NotificationEntity> createDebugPreviewNotifications() {
         List<NotificationEntity> notifications = new java.util.ArrayList<>();
-        notifications.add(createDebugPreviewNotification("ONX-NOT-20261223-003", "security",
-                "Protection du compte", "Votre compte est actif. Vérifiez régulièrement les informations de sécurité.",
-                "Account security", "Your account is active. Review your security information regularly.",
-                "2026-12-23T08:30:00Z"));
-        notifications.add(createDebugPreviewNotification("ONX-NOT-20261222-002", "transaction",
-                "Transfert reçu", "LINA-880214 vous a envoyé 80,000000 XTU.",
-                "Transfer received", "LINA-880214 sent you 80.000000 XTU.",
-                "2026-12-22T14:20:00Z"));
-        notifications.add(createDebugPreviewNotification("ONX-NOT-20261221-001", "remuneration",
-                "Profit est actif", "Votre cycle Profit est actif. La rémunération évolue selon le prix individuel.",
-                "Profit is active", "Your Profit cycle is active. Remuneration changes with your individual price.",
-                "2026-12-21T10:05:00Z"));
-        notifications.add(createDebugPreviewNotification("ONX-NOT-20261220-004", "deposit",
-                "Recharge confirmée", "Votre recharge de 150,000000 XTU a été créditée.",
-                "Deposit confirmed", "Your 150.000000 XTU deposit has been credited.",
-                "2026-12-20T16:55:00Z", true));
-        notifications.add(createDebugPreviewNotification("ONX-NOT-20261219-005", "withdrawal",
-                "Retrait traité", "Votre demande de retrait a été traitée avec succès.",
-                "Withdrawal processed", "Your withdrawal request has been processed successfully.",
-                "2026-12-19T09:15:00Z", true));
+        // These samples mirror notification events that the current OneX server actually writes.
+        // IDs are numeric, categories/reasons are server-supported, and the purchase event key
+        // follows the server's exact reference + seller username format.
+        notifications.add(createDebugPreviewNotification(
+                "910005", "seller", "seller_payout_confirmed",
+                "seller-payout:910005:confirmed",
+                "Vente et règlement vendeur confirmés",
+                "Votre vente vendeur est terminée et son règlement BSC-USD a été confirmé avec succès sur la blockchain.",
+                "Seller sale and payout confirmed",
+                "Your Seller sale is complete and its BSC-USD payout has been successfully confirmed on the blockchain.",
+                "{}",
+                "2026-12-23T10:20:00.000Z", false));
+        notifications.add(createDebugPreviewNotification(
+                "910004", "seller", "seller_campaign_activated",
+                "seller-campaign:703:activated",
+                "Nouvelle campagne vendeur",
+                "Votre nouvelle campagne vendeur est maintenant active.",
+                "New Seller campaign",
+                "Your new Seller campaign is now active.",
+                "{\"campaign_id\":\"703\"}",
+                "2026-12-22T14:05:00.000Z", false));
+        notifications.add(createDebugPreviewNotification(
+                "910003", "remuneration", "individual_remuneration_target_reached",
+                "price-threshold:EDDY-123456:4:paused",
+                "Objectif de rémunération atteint",
+                "Votre objectif de rémunération individuelle a été atteint. Profit est maintenant désactivé.",
+                "Individual remuneration target reached",
+                "Your individual remuneration target has been reached. Profit is now switched OFF.",
+                "{}",
+                "2026-12-22T12:00:00.000Z", false));
+        notifications.add(createDebugPreviewNotification(
+                "910002", "seller", "seller_campaign_cancelled_by_user",
+                "seller-campaign:702:user-cancelled",
+                "Campagne vendeur annulée",
+                "Votre campagne vendeur a été annulée. La réserve non consommée a été libérée conformément aux conditions de la campagne.",
+                "Seller campaign cancelled",
+                "Your Seller campaign was cancelled. The unused reserve was released according to the campaign conditions.",
+                "{\"campaign_id\":\"702\"}",
+                "2026-12-21T08:30:00.000Z", true));
+        notifications.add(createDebugPreviewNotification(
+                "910001", "transaction", "incoming_xtu_transfer",
+                "p2p:P2P-LINA-20261220-001:receiver",
+                "Transfert XTU reçu",
+                "Vous avez reçu un transfert XTU de LINA-880214.",
+                "XTU transfer received",
+                "You received an XTU transfer from LINA-880214.",
+                "{\"reference\":\"P2P-LINA-20261220-001\"}",
+                "2026-12-20T16:55:00.000Z", true));
         return notifications;
     }
 
     private static NotificationEntity createDebugPreviewNotification(String id, String category,
-            String titleFr, String bodyFr, String titleEn, String bodyEn, String createdAtUtc) {
-        return createDebugPreviewNotification(id, category, titleFr, bodyFr,
-                titleEn, bodyEn, createdAtUtc, false);
-    }
-
-    private static NotificationEntity createDebugPreviewNotification(String id, String category,
-            String titleFr, String bodyFr, String titleEn, String bodyEn, String createdAtUtc,
+            String reasonCode, String eventKey, String titleFr, String bodyFr,
+            String titleEn, String bodyEn, String payloadJson, String createdAtUtc,
             boolean isRead) {
         NotificationEntity item = new NotificationEntity();
         item.username = DebugPreview.PREVIEW_USERNAME;
         item.notificationId = id;
         item.notificationIdSort = id;
-        item.eventKey = "notification:" + id;
+        item.eventKey = eventKey;
         item.category = category;
-        item.reasonCode = category;
+        item.reasonCode = reasonCode;
         item.titleFr = titleFr;
         item.bodyFr = bodyFr;
         item.titleEn = titleEn;
         item.bodyEn = bodyEn;
-        item.payloadJson = "{\"screen\":\"home\"}";
+        item.payloadJson = payloadJson;
         item.createdAtUtc = createdAtUtc;
         item.isRead = isRead;
         item.pendingReadSync = false;
@@ -1233,14 +1271,14 @@ public final class HomeActivity extends AppCompatActivity {
                         public void onNotificationClick(NotificationEntity notification) {
                             if (notificationPopup != null) notificationPopup.dismiss();
                             if (debugPreview) {
-                                openNotificationFromHome(notification);
+                                DebugPreview.markPreviewNotificationRead(notification.notificationId);
+                                refreshNotificationPreview();
                                 return;
                             }
                             NotificationRepository.markRead(getApplicationContext(), notificationUsername,
                                     notification.notificationId, saved -> {
                                         if (isFinishing() || isDestroyed()) return;
                                         refreshNotificationPreview();
-                                        openNotificationFromHome(notification);
                                     });
                         }
 
@@ -1298,79 +1336,6 @@ public final class HomeActivity extends AppCompatActivity {
         intent.putExtra(NotificationsActivity.EXTRA_USERNAME, notificationUsername);
         intent.putExtra(NotificationsActivity.EXTRA_REVISION, latestNotificationsRevision);
         intent.putExtra(NotificationsActivity.EXTRA_UNREAD_COUNT, latestNotificationsUnreadCount);
-        startActivity(intent);
-    }
-
-    private void openNotificationFromHome(NotificationEntity notification) {
-        String screen = safeNotificationScreen(notification);
-        switch (screen) {
-            case "history":
-                openHistoryActivity();
-                break;
-            case "seller":
-                openBalanceActionFromNotification(BalanceActionActivity.ACTION_SELL);
-                break;
-            case "security":
-                openAccountAction(AccountActionActivity.ACTION_PASSWORD);
-                break;
-            case "legal":
-                openLegalDocument(notification.reasonCode.toLowerCase(Locale.ROOT).contains("privacy")
-                        ? "privacy" : "terms");
-                break;
-            case "account":
-                toggleAccountDrawer();
-                break;
-            case "notifications":
-                openNotificationsActivity();
-                break;
-            case "home":
-            default:
-                if (drawerLayout != null && drawerLayout.isDrawerVisible(GravityCompat.END)) {
-                    drawerLayout.closeDrawer(GravityCompat.END);
-                }
-                break;
-        }
-    }
-
-    private String safeNotificationScreen(NotificationEntity notification) {
-        String requested = "";
-        try {
-            JSONObject payload = notification.payloadJson == null
-                    ? null : new JSONObject(notification.payloadJson);
-            if (payload != null) requested = payload.optString("screen", "");
-        } catch (Exception payloadError) {
-            FailureLogManager.recordJavaException(getApplicationContext(),
-                    "Reading a Home notification navigation payload", payloadError);
-            requested = "";
-        }
-        switch (requested) {
-            case "home":
-            case "history":
-            case "seller":
-            case "security":
-            case "legal":
-            case "account":
-            case "notifications":
-                return requested;
-            default:
-                switch (notification.category) {
-                    case "transaction":
-                    case "deposit":
-                    case "withdrawal": return "history";
-                    case "seller": return "seller";
-                    case "security": return "security";
-                    case "legal": return "legal";
-                    case "remuneration": return "home";
-                    default: return "account";
-                }
-        }
-    }
-
-    private void openBalanceActionFromNotification(String action) {
-        if (!canBrowseFeatures()) return;
-        Intent intent = new Intent(this, BalanceActionActivity.class);
-        intent.putExtra(BalanceActionActivity.EXTRA_ACTION, action);
-        DebugPreview.propagate(getIntent(), intent);
         startActivity(intent);
     }
 
