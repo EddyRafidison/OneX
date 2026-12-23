@@ -3,7 +3,10 @@ package com.onex.app;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import android.view.ViewGroup;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -13,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -34,6 +38,8 @@ public final class HistoryActivity extends AppCompatActivity {
 
     private View root;
     private RecyclerView recyclerView;
+    private ScrollView previewScrollView;
+    private LinearLayout previewRows;
     private TextView emptyView;
     private TransactionHistoryAdapter adapter;
     private String username = "";
@@ -54,6 +60,8 @@ public final class HistoryActivity extends AppCompatActivity {
         setContentView(R.layout.activity_history);
         root = findViewById(R.id.historyRoot);
         recyclerView = findViewById(R.id.rvTransactionHistory);
+        previewScrollView = findViewById(R.id.svHistoryPreview);
+        previewRows = findViewById(R.id.layoutHistoryPreviewRows);
         emptyView = findViewById(R.id.tvHistoryEmpty);
         networkStatusMonitor = new NetworkStatusMonitor(this, root);
         networkStatusMonitor.setOnValidatedInternetListener(() -> {
@@ -69,8 +77,7 @@ public final class HistoryActivity extends AppCompatActivity {
         if (debugPreview) {
             username = DebugPreview.PREVIEW_USERNAME;
             ((TextView) findViewById(R.id.tvHistorySyncHint)).setText(
-                    R.string.debug_preview_data_notice);
-            findViewById(R.id.btnHistoryRefresh).setEnabled(false);
+                    getString(R.string.history_items_count, 5));
         }
         if (getIntent() != null) {
             searchTerm = getIntent().getStringExtra(EXTRA_SEARCH_TERM);
@@ -96,7 +103,15 @@ public final class HistoryActivity extends AppCompatActivity {
                         HistoryActivity.this, transaction, username));
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
         recyclerView.setLayoutManager(layoutManager);
+        recyclerView.setItemViewCacheSize(LOCAL_PAGE_SIZE);
         recyclerView.setAdapter(adapter);
+        if (debugPreview) {
+            recyclerView.setVisibility(View.GONE);
+            previewScrollView.setVisibility(View.VISIBLE);
+        } else {
+            recyclerView.setVisibility(View.VISIBLE);
+            previewScrollView.setVisibility(View.GONE);
+        }
         recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@androidx.annotation.NonNull RecyclerView recyclerView,
@@ -107,7 +122,10 @@ public final class HistoryActivity extends AppCompatActivity {
                 }
             }
         });
-        findViewById(R.id.btnHistoryRefresh).setOnClickListener(view -> syncLatest());
+        findViewById(R.id.btnHistoryRefresh).setOnClickListener(view -> {
+            if (debugPreview) loadLocalFirstPage();
+            else syncLatest();
+        });
         TextView syncHint = findViewById(R.id.tvHistorySyncHint);
         if (searchMode) syncHint.setText(R.string.history_search_local_hint);
         loadLocalFirstPage();
@@ -148,6 +166,31 @@ public final class HistoryActivity extends AppCompatActivity {
     }
 
     private void loadLocalFirstPage() {
+        if (debugPreview) {
+            List<TransactionEntity> samples = HomeActivity.createDebugPreviewTransactions();
+            List<TransactionEntity> filtered = new java.util.ArrayList<>();
+            String normalizedTerm = searchTerm == null ? "" : searchTerm.toLowerCase(Locale.ROOT);
+            for (TransactionEntity item : samples) {
+                if (searchDirection == 1 && !TransactionHistoryAdapter.isIncoming(item, username)) continue;
+                if (searchDirection == 2 && !TransactionHistoryAdapter.isOutgoing(item, username)) continue;
+                if (!normalizedTerm.isEmpty()) {
+                    String searchable = ((item.transactionId == null ? "" : item.transactionId) + " "
+                            + (item.sender == null ? "" : item.sender) + " "
+                            + (item.receiver == null ? "" : item.receiver) + " "
+                            + (item.amountXtu == null ? "" : item.amountXtu)).toLowerCase(Locale.ROOT);
+                    if (!searchable.contains(normalizedTerm)) continue;
+                }
+                filtered.add(item);
+            }
+            loadedCount = filtered.size();
+            totalStoredCount = filtered.size();
+            adapter.replaceAll(filtered);
+            renderDebugPreviewRows(filtered);
+            TextView syncHint = findViewById(R.id.tvHistorySyncHint);
+            syncHint.setText(getString(R.string.history_items_count, filtered.size()));
+            updateEmptyState();
+            return;
+        }
         databaseExecutor.execute(() -> {
             List<TransactionEntity> page;
             int count;
@@ -170,6 +213,36 @@ public final class HistoryActivity extends AppCompatActivity {
                 updateEmptyState();
             });
         });
+    }
+
+    /**
+     * Renders developer-only sample rows as ordinary ScrollView children. This deliberately
+     * avoids RecyclerView measurement/pagination in preview mode so every sample is visible
+     * through normal vertical scrolling and never touches Room.
+     */
+    private void renderDebugPreviewRows(List<TransactionEntity> transactions) {
+        if (previewRows == null) return;
+        previewRows.removeAllViews();
+        if (transactions == null) return;
+        for (TransactionEntity transaction : transactions) {
+            View row = TransactionHistoryAdapter.createStandaloneRow(
+                    previewRows, transaction, username,
+                    item -> TransactionHistoryDetailsDialog.show(
+                            HistoryActivity.this, item, username));
+            ViewGroup.LayoutParams existing = row.getLayoutParams();
+            if (existing instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) existing;
+                params.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                row.setLayoutParams(params);
+                previewRows.addView(row, params);
+            } else {
+                previewRows.addView(row, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+        }
+        previewRows.requestLayout();
+        if (previewScrollView != null) previewScrollView.requestLayout();
     }
 
     private void syncLatest() {
@@ -292,6 +365,14 @@ public final class HistoryActivity extends AppCompatActivity {
         boolean empty = adapter.getItemCount() == 0;
         emptyView.setText(searchMode ? R.string.history_search_no_results : R.string.history_empty);
         emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
-        recyclerView.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (debugPreview) {
+            recyclerView.setVisibility(View.GONE);
+            if (previewScrollView != null) {
+                previewScrollView.setVisibility(empty ? View.GONE : View.VISIBLE);
+            }
+        } else {
+            if (previewScrollView != null) previewScrollView.setVisibility(View.GONE);
+            recyclerView.setVisibility(empty ? View.GONE : View.VISIBLE);
+        }
     }
 }

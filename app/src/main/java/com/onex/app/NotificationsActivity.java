@@ -66,8 +66,7 @@ public final class NotificationsActivity extends AppCompatActivity {
         username = normalizeUsername(username);
         if (debugPreview) {
             username = DebugPreview.PREVIEW_USERNAME;
-            syncStatus.setText(R.string.debug_preview_data_notice);
-            syncStatus.setVisibility(View.VISIBLE);
+            syncStatus.setVisibility(View.GONE);
             markAllRead.setEnabled(false);
             markAllRead.setAlpha(0.45f);
         }
@@ -162,6 +161,19 @@ public final class NotificationsActivity extends AppCompatActivity {
     }
 
     private void loadFirstLocalPage() {
+        if (debugPreview) {
+            List<NotificationEntity> samples = HomeActivity.createDebugPreviewNotifications();
+            loadedCount = samples.size();
+            unreadCount = 0;
+            for (NotificationEntity sample : samples) {
+                if (!sample.isRead) unreadCount++;
+            }
+            hasOlder = false;
+            adapter.submitItems(samples);
+            renderEmptyState(samples.isEmpty());
+            updateMarkAllButton();
+            return;
+        }
         NotificationRepository.loadPage(getApplicationContext(), username, 50, 0,
                 (items, unread, state) -> {
                     if (isFinishing() || isDestroyed()) return;
@@ -220,6 +232,11 @@ public final class NotificationsActivity extends AppCompatActivity {
     }
 
     private void updateMarkAllButton() {
+        if (debugPreview) {
+            markAllRead.setEnabled(false);
+            markAllRead.setAlpha(0.45f);
+            return;
+        }
         boolean enabled = unreadCount > 0 && ApiClient.hasValidatedInternet(this);
         markAllRead.setEnabled(enabled);
         markAllRead.setAlpha(enabled ? 1f : 0.48f);

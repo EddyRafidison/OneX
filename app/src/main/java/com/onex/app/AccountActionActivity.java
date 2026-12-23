@@ -38,12 +38,6 @@ public final class AccountActionActivity extends AppCompatActivity {
         setTitle(getActionTitle(action)); // Preserve the action title for recent apps and screen readers
         ImageButton back = findViewById(R.id.btnActionBack);
         back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
-        if (debugPreview) {
-            com.google.android.material.snackbar.Snackbar.make(
-                    findViewById(R.id.accountActionRoot), R.string.debug_preview_data_notice,
-                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show();
-        }
-
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction()
                     .replace(R.id.actionFragmentContainer, AccountActionFragment.newInstance(action))

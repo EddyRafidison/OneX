@@ -366,11 +366,6 @@ public final class BalanceActionFragment extends Fragment {
             depositAddressValue.setVisibility(View.GONE);
             depositCopyIcon.setVisibility(View.GONE);
         }
-        if (debugPreview && sellerMarketInfo != null
-                && BalanceActionActivity.ACTION_SELL.equals(action)) {
-            sellerMarketInfo.append("\n\n");
-            sellerMarketInfo.append(getString(R.string.debug_preview_data_notice));
-        }
         requireActivity().setTitle(titleRes);
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) updateTransferModeUi();
         if (!BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {

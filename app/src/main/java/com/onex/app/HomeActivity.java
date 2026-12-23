@@ -53,8 +53,6 @@ import androidx.core.text.HtmlCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -176,25 +174,23 @@ public final class HomeActivity extends AppCompatActivity {
     private View root;
     private NetworkStatusMonitor networkStatusMonitor;
     private ApiRequestProgressManager.Subscription requestProgressSubscription;
-    private static final int HOME_HISTORY_PREVIEW_LIMIT = 5;
+    private static final int HOME_HISTORY_PREVIEW_LIMIT = 3;
     private View homeHistorySection;
     private View homeHistoryHeader;
     private View homeHistoryEmptyContainer;
-    private RecyclerView homeHistoryRecycler;
+    private LinearLayout homeHistoryRows;
     private TextView homeHistoryEmpty;
     private TextView homeHistoryTitle;
     private TextView homeHistorySeeAll;
     private EditText homeHistorySearchInput;
     private Spinner homeHistoryFilterSpinner;
     private ImageButton homeHistorySearchButton;
-    private TransactionHistoryAdapter homeHistoryAdapter;
     private String homeHistoryUsername = "";
     private String homeHistorySearchTerm = "";
     private int homeHistorySearchDirection = 0;
     private int homeHistorySearchGeneration = 0;
     private boolean homeHistorySearchActive = false;
     private boolean homeHistorySearchPending = false;
-    private boolean homeHistorySearchRunning = false;
     private final ExecutorService historyUiExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "onex-home-history-ui-db");
         thread.setDaemon(true);
@@ -401,15 +397,46 @@ public final class HomeActivity extends AppCompatActivity {
         if (pendingXtuWarningButton != null) pendingXtuWarningButton.setVisibility(View.GONE);
         if (authProgress != null) authProgress.setVisibility(View.GONE);
 
+        // All values below are fictional and held in memory for the development-only UI state.
+        // Never send them to OneX or persist them into Room.
+        latestBalanceXtu = "1245.750000000000000000";
+        latestBalanceInitialAsset = "825.500000000000000000";
+        latestFreeXtuBalance = "45.000000000000000000";
+        hasReceivedValidXtuBalance = true;
+        hasReceivedAccountBalances = true;
+        balancesVisible = true;
+        renderBalanceValues();
         notificationUsername = DebugPreview.PREVIEW_USERNAME;
         notificationSyncUnavailable = false;
         notificationSyncOffline = false;
+        latestNotificationsUnreadCount = DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT;
         notificationButton.setEnabled(true);
         notificationButton.setAlpha(1f);
-        // Visual-only markers make all three Home badges testable in Debug Preview.
-        // They do not create Room notification rows or financial/deposit records.
-        updateSellerCampaignBadge(null);
-        updateNotificationBadge(DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT);
+
+        try {
+            JSONObject previewSellerState = new JSONObject();
+            previewSellerState.put("seller_campaign_state_known", true);
+            previewSellerState.put("seller_campaign_active", false);
+            previewSellerState.put("seller_campaign_status", "inactive");
+            updateSellerCampaignBadge(previewSellerState);
+        } catch (org.json.JSONException previewError) {
+            FailureLogManager.recordJavaException(getApplicationContext(),
+                    "Preparing the fictitious Seller state", previewError);
+            updateSellerCampaignBadge(null);
+        }
+
+        // Profit is deliberately ON in this development-only state. base_price represents the
+        // individual unit_price captured when this cycle began; Current price is
+        // the current system price.
+        renderProfitDetails(Boolean.TRUE,
+                "1.100000000000000000000000000000",
+                "1.145000000000000000000000000000",
+                "1.199000000000000000000000000000");
+        if (profitSellerHoldNoticeValue != null) {
+            profitSellerHoldNoticeValue.setVisibility(View.GONE);
+        }
+
+        // This red dot is visual only; no XTU-Free deposit is fabricated.
         if (xtuFreeDepositBadge != null) {
             xtuFreeDepositBadge.setVisibility(View.VISIBLE);
             ImageButton transferButton = findViewById(R.id.btnTransfer);
@@ -418,21 +445,18 @@ public final class HomeActivity extends AppCompatActivity {
                         getString(R.string.debug_preview_transfer_badge_desc));
             }
         }
+
         drawerSessionStatus.setText(R.string.debug_preview_status);
-        drawerFullName.setText(R.string.debug_preview_profile);
-        drawerBirthdate.setText(R.string.debug_preview_not_available);
-        drawerNationality.setText(R.string.debug_preview_not_available);
-        drawerEmail.setText(R.string.debug_preview_not_available);
-        drawerBscAddress.setText(R.string.debug_preview_not_available);
+        drawerFullName.setText(R.string.debug_preview_full_name);
+        drawerBirthdate.setText(R.string.debug_preview_birthdate);
+        drawerNationality.setText(R.string.debug_preview_nationality);
+        drawerEmail.setText(R.string.debug_preview_email);
+        drawerBscAddress.setText(R.string.debug_preview_bsc_address);
         drawerDeviceCount.setText(getString(R.string.account_device_count_model,
-                0, getString(R.string.debug_preview_not_available)));
+                1, getString(R.string.debug_preview_device_model)));
         updateDrawerQrCode(DebugPreview.PREVIEW_USERNAME);
 
         homeHistoryUsername = DebugPreview.PREVIEW_USERNAME;
-        homeHistoryAdapter = new TransactionHistoryAdapter(homeHistoryUsername,
-                transaction -> TransactionHistoryDetailsDialog.show(
-                        HomeActivity.this, transaction, homeHistoryUsername));
-        homeHistoryRecycler.setAdapter(homeHistoryAdapter);
         homeHistorySearchButton.setEnabled(true);
         homeHistorySearchButton.setAlpha(1f);
         homeHistorySection.setVisibility(View.VISIBLE);
@@ -444,7 +468,7 @@ public final class HomeActivity extends AppCompatActivity {
         homeHistorySection = findViewById(R.id.sectionHomeHistory);
         homeHistoryHeader = findViewById(R.id.homeHistoryHeader);
         homeHistoryEmptyContainer = findViewById(R.id.homeHistoryEmptyContainer);
-        homeHistoryRecycler = findViewById(R.id.rvHomeTransactionHistory);
+        homeHistoryRows = findViewById(R.id.layoutHomeTransactionHistoryRows);
         homeHistoryEmpty = findViewById(R.id.tvHomeHistoryEmpty);
         homeHistoryTitle = findViewById(R.id.tvHomeHistoryTitle);
         homeHistorySeeAll = findViewById(R.id.tvHomeHistorySeeAll);
@@ -452,15 +476,14 @@ public final class HomeActivity extends AppCompatActivity {
         homeHistoryFilterSpinner = findViewById(R.id.spHomeHistoryFilter);
         homeHistorySearchButton = findViewById(R.id.btnHomeHistorySearch);
 
-        homeHistoryRecycler.setLayoutManager(new LinearLayoutManager(this));
-        // The parent home ScrollView handles vertical gestures; the preview is deliberately
-        // short (five rows) and does not create a second nested scrolling viewport.
-        homeHistoryRecycler.setNestedScrollingEnabled(false);
-        homeHistoryRecycler.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // A simple vertical container is intentional here. This section lives inside the
+        // Home ScrollView and contains at most three rows. A nested RecyclerView can be
+        // measured as a single row by some Android view hierarchies, hiding the other items.
+        // The outer ScrollView now measures all three transaction cards as normal children.
         homeHistoryHeader.setVisibility(View.GONE);
         homeHistorySeeAll.setVisibility(View.GONE);
         homeHistoryEmptyContainer.setVisibility(View.VISIBLE);
-        homeHistoryRecycler.setVisibility(View.GONE);
+        homeHistoryRows.setVisibility(View.GONE);
         homeHistorySection.setVisibility(View.VISIBLE);
 
         ArrayAdapter<CharSequence> filterAdapter = ArrayAdapter.createFromResource(
@@ -482,8 +505,6 @@ public final class HomeActivity extends AppCompatActivity {
                 new AdapterView.OnItemSelectedListener() {
                     @Override public void onItemSelected(AdapterView<?> parent, View view,
                                                          int position, long id) {
-                        String typed = homeHistorySearchInput.getText() == null ? ""
-                                : homeHistorySearchInput.getText().toString().trim();
                         updateHomeHistorySearchPendingState();
                     }
                     @Override public void onNothingSelected(AdapterView<?> parent) { }
@@ -504,7 +525,7 @@ public final class HomeActivity extends AppCompatActivity {
         String username = viewModel.getUsername();
         if (username == null || username.trim().isEmpty()) return;
         username = username.trim().toUpperCase(Locale.ROOT);
-        if (!username.equals(homeHistoryUsername) || homeHistoryAdapter == null) {
+        if (!username.equals(homeHistoryUsername)) {
             homeHistoryUsername = username;
             homeHistorySearchTerm = "";
             homeHistorySearchDirection = 0;
@@ -513,10 +534,6 @@ public final class HomeActivity extends AppCompatActivity {
             homeHistorySearchGeneration++;
             if (homeHistorySearchInput != null) homeHistorySearchInput.setText("");
             if (homeHistoryFilterSpinner != null) homeHistoryFilterSpinner.setSelection(0);
-            homeHistoryAdapter = new TransactionHistoryAdapter(username,
-                    transaction -> TransactionHistoryDetailsDialog.show(
-                            HomeActivity.this, transaction, homeHistoryUsername));
-            homeHistoryRecycler.setAdapter(homeHistoryAdapter);
         }
         homeHistorySearchButton.setEnabled(true);
         homeHistorySearchButton.setAlpha(1f);
@@ -524,133 +541,35 @@ public final class HomeActivity extends AppCompatActivity {
         loadHomeHistoryPreview();
     }
 
+    /** Opens the dedicated History screen with the currently selected local-search criteria. */
     private void applyHomeHistorySearch() {
         if (isFinishing() || isDestroyed()) return;
-        if (!canBrowseFeatures() || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()) {
+        if (!canBrowseFeatures() || homeHistoryUsername == null || homeHistoryUsername.isEmpty()) {
             showHistorySearchMessage(R.string.history_search_not_ready);
             return;
         }
-        if (homeHistorySearchRunning) return;
 
-        final String term = homeHistorySearchInput.getText() == null
+        String term = homeHistorySearchInput == null || homeHistorySearchInput.getText() == null
                 ? "" : homeHistorySearchInput.getText().toString().trim();
-        final int direction = Math.max(0,
-                Math.min(2, homeHistoryFilterSpinner.getSelectedItemPosition()));
-        final String previousTerm = homeHistorySearchTerm;
-        final int previousDirection = homeHistorySearchDirection;
-        final boolean previousSearchActive = homeHistorySearchActive;
+        int direction = homeHistoryFilterSpinner == null ? 0
+                : Math.max(0, Math.min(2, homeHistoryFilterSpinner.getSelectedItemPosition()));
 
         homeHistorySearchTerm = term;
         homeHistorySearchDirection = direction;
-        homeHistorySearchPending = false;
         homeHistorySearchActive = !term.isEmpty() || direction != 0;
-        homeHistorySearchRunning = true;
-        homeHistorySearchButton.setEnabled(false);
-        homeHistorySearchButton.setAlpha(0.55f);
-        homeHistorySeeAll.setEnabled(false);
-        homeHistorySeeAll.setAlpha(0.5f);
-
-        // Empty username + All is the explicit return to the global history preview.
-        final boolean searchMode = homeHistorySearchActive;
-        final String account = homeHistoryUsername;
-        final int generation = ++homeHistorySearchGeneration;
-        dismissHistorySearchKeyboard();
-
-        try {
-            historyUiExecutor.execute(() -> {
-                List<TransactionEntity> records = new java.util.ArrayList<>();
-                int count = 0;
-                int errorMessageRes = 0;
-                boolean javaFailure = false;
-                try {
-                    if (searchMode) {
-                        records = TransactionHistoryRepository.searchLocal(
-                                getApplicationContext(), account, term, direction,
-                                HOME_HISTORY_PREVIEW_LIMIT, 0);
-                        count = TransactionHistoryRepository.countLocalSearch(
-                                getApplicationContext(), account, term, direction);
-                    } else {
-                        records = TransactionHistoryRepository.getStoredPage(
-                                getApplicationContext(), account, HOME_HISTORY_PREVIEW_LIMIT, 0);
-                        count = TransactionHistoryDatabase.getInstance(getApplicationContext())
-                                .transactionHistoryDao().getStoredCount(account);
-                    }
-                    if (count > 0 && records.isEmpty()) {
-                        errorMessageRes = R.string.history_search_database_error;
-                    }
-                } catch (RuntimeException databaseError) {
-                    FailureLogManager.recordJavaException(getApplicationContext(),
-                            "Searching the local transaction history", databaseError);
-                    javaFailure = true;
-                }
-                final List<TransactionEntity> result = records;
-                final int resultCount = count;
-                final int failureMessage = errorMessageRes;
-                final boolean hadJavaFailure = javaFailure;
-                mainHandler.post(() -> {
-                    if (isFinishing() || isDestroyed() || !canBrowseFeatures()
-                            || generation != homeHistorySearchGeneration
-                            || !account.equals(homeHistoryUsername) || homeHistoryAdapter == null) return;
-
-                    homeHistorySearchRunning = false;
-                    homeHistorySearchButton.setEnabled(true);
-                    homeHistorySearchButton.setAlpha(1f);
-
-                    if (hadJavaFailure) {
-                        restoreHomeHistorySearchState(previousTerm, previousDirection,
-                                previousSearchActive);
-                        showHistorySearchInlineError(R.string.history_search_database_error);
-                        return;
-                    }
-                    if (failureMessage != 0) {
-                        showHistorySearchInlineError(failureMessage);
-                        return;
-                    }
-
-                    renderHomeHistoryRows(result, resultCount, searchMode);
-                    // Blank username + All means "show my recent history", not a search.
-                    // An empty local database is therefore an ordinary empty state, not a
-                    // misleading message claiming that a username/filter was searched.
-                    if (searchMode && result.isEmpty()) {
-                        showHistorySearchMessage(R.string.history_search_no_results_snackbar);
-                    }
-                });
-            });
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
-            homeHistorySearchRunning = false;
+        homeHistorySearchPending = false;
+        // Invalidate any previous local preview callback before navigating away.
+        homeHistorySearchGeneration++;
+        if (homeHistorySearchButton != null) {
             homeHistorySearchButton.setEnabled(true);
             homeHistorySearchButton.setAlpha(1f);
-            restoreHomeHistorySearchState(previousTerm, previousDirection,
-                    previousSearchActive);
-            if (!isFinishing() && !isDestroyed()) {
-                FailureLogManager.recordJavaException(getApplicationContext(),
-                        "Starting the local transaction history search", rejected);
-                showHistorySearchInlineError(R.string.history_search_cannot_start);
-            }
         }
-    }
-
-    private void restoreHomeHistorySearchState(String term, int direction, boolean active) {
-        homeHistorySearchTerm = term == null ? "" : term;
-        homeHistorySearchDirection = direction;
-        homeHistorySearchActive = active;
-        if (homeHistorySearchInput != null) {
-            String current = homeHistorySearchInput.getText() == null ? ""
-                    : homeHistorySearchInput.getText().toString();
-            if (!current.equals(homeHistorySearchTerm)) {
-                homeHistorySearchInput.setText(homeHistorySearchTerm);
-                homeHistorySearchInput.setSelection(homeHistorySearchInput.length());
-            }
-        }
-        if (homeHistoryFilterSpinner != null
-                && homeHistoryFilterSpinner.getSelectedItemPosition() != direction) {
-            homeHistoryFilterSpinner.setSelection(direction);
-        }
-        homeHistorySearchPending = false;
         if (homeHistorySeeAll != null) {
             homeHistorySeeAll.setEnabled(true);
             homeHistorySeeAll.setAlpha(1f);
         }
+        dismissHistorySearchKeyboard();
+        openHistoryActivity();
     }
 
     private void updateHomeHistorySearchPendingState() {
@@ -661,9 +580,8 @@ public final class HomeActivity extends AppCompatActivity {
         homeHistorySearchPending = !typed.equalsIgnoreCase(homeHistorySearchTerm)
                 || selectedDirection != homeHistorySearchDirection;
         if (homeHistorySearchButton != null) {
-            boolean enabled = !homeHistorySearchRunning;
-            homeHistorySearchButton.setEnabled(enabled);
-            homeHistorySearchButton.setAlpha(enabled ? 1f : 0.55f);
+            homeHistorySearchButton.setEnabled(true);
+            homeHistorySearchButton.setAlpha(1f);
         }
         if (homeHistorySeeAll != null) {
             homeHistorySeeAll.setEnabled(!homeHistorySearchPending);
@@ -681,10 +599,21 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void loadHomeHistoryPreview() {
-        if (homeHistorySearchActive || homeHistorySearchPending) {
-            return; // Keep edited filters and explicit search results stable during background sync.
+        if (debugPreview) {
+            if (!homeHistorySearchPending && homeHistoryRows != null) {
+                List<TransactionEntity> allTransactions = createDebugPreviewTransactions();
+                int previewSize = Math.min(HOME_HISTORY_PREVIEW_LIMIT, allTransactions.size());
+                List<TransactionEntity> recentTransactions = new java.util.ArrayList<>(
+                        allTransactions.subList(0, previewSize));
+                // Home shows the three latest operations; "View all" opens the complete list.
+                renderHomeHistoryRows(recentTransactions, allTransactions.size());
+            }
+            return;
         }
-        if (!canBrowseFeatures() || homeHistoryAdapter == null || homeHistoryUsername.isEmpty()
+        if (homeHistorySearchPending) {
+            return; // Keep the current preview stable while the user edits search criteria.
+        }
+        if (!canBrowseFeatures() || homeHistoryRows == null || homeHistoryUsername.isEmpty()
                 || isFinishing() || isDestroyed()) return;
         final String requestedUsername = homeHistoryUsername;
         final int generation = homeHistorySearchGeneration;
@@ -707,11 +636,11 @@ public final class HomeActivity extends AppCompatActivity {
                 final int resultCount = count;
                 mainHandler.post(() -> {
                     if (isFinishing() || isDestroyed() || !canBrowseFeatures()
-                            || homeHistorySearchActive || homeHistorySearchPending
+                            || homeHistorySearchPending
                             || generation != homeHistorySearchGeneration
                             || !requestedUsername.equals(homeHistoryUsername)
-                            || homeHistoryAdapter == null) return;
-                    renderHomeHistoryRows(result, resultCount, false);
+                            || homeHistoryRows == null) return;
+                    renderHomeHistoryRows(result, resultCount);
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
@@ -719,23 +648,77 @@ public final class HomeActivity extends AppCompatActivity {
         }
     }
 
-    private void renderHomeHistoryRows(List<TransactionEntity> records, int count,
-                                       boolean searchMode) {
-        homeHistoryAdapter.replaceAll(records);
-        boolean empty = records == null || records.isEmpty();
-        if (searchMode) {
-            homeHistoryTitle.setText(R.string.history_search_results_title);
-            homeHistoryEmpty.setText(R.string.history_search_no_results);
-        } else {
-            homeHistoryTitle.setText(R.string.home_recent_transactions);
-            homeHistoryEmpty.setText(R.string.home_history_empty_my_transactions);
+    static List<TransactionEntity> createDebugPreviewTransactions() {
+        List<TransactionEntity> records = new java.util.ArrayList<>();
+        records.add(createDebugPreviewTransaction("ONX-20261223-084005", DebugPreview.PREVIEW_USERNAME,
+                "MIRA-204811", 1, "35.500000", "0.250000", "2026-12-23T08:40:00Z"));
+        records.add(createDebugPreviewTransaction("ONX-20261222-142004", "LINA-880214",
+                DebugPreview.PREVIEW_USERNAME, 1, "80.000000", "0.500000", "2026-12-22T14:20:00Z"));
+        records.add(createDebugPreviewTransaction("ONX-20261221-100503", "NOAH-774201",
+                DebugPreview.PREVIEW_USERNAME, 1, "120.000000", "0.600000", "2026-12-21T10:05:00Z"));
+        records.add(createDebugPreviewTransaction("ONX-20261220-165502", DebugPreview.PREVIEW_USERNAME,
+                "NORA-553190", 1, "12.750000", "0.100000", "2026-12-20T16:55:00Z"));
+        records.add(createDebugPreviewTransaction("ONX-20261219-091501", "IVAN-519330",
+                DebugPreview.PREVIEW_USERNAME, 1, "5.000000", "0.050000", "2026-12-19T09:15:00Z"));
+        return records;
+    }
+
+    private static TransactionEntity createDebugPreviewTransaction(String id, String sender,
+            String receiver, int type, String amount, String fee, String recordedAtUtc) {
+        TransactionEntity item = new TransactionEntity();
+        item.username = DebugPreview.PREVIEW_USERNAME;
+        item.transactionId = id;
+        item.transactionIdSort = id;
+        item.sender = sender;
+        item.receiver = receiver;
+        item.type = type;
+        item.amountXtu = amount;
+        item.feesXtu = fee;
+        item.amountInitialAsset = "0.000000000000000000";
+        item.feesInitialAsset = "0.000000000000000000";
+        item.unitPrice = "1.145000000000000000000000000000";
+        item.recordedAtUtc = recordedAtUtc;
+        item.recordDate = recordedAtUtc.substring(0, 10);
+        item.recordTime = recordedAtUtc.substring(11, 19);
+        item.reference = "REF-" + id.replace("ONX-", "");
+        return item;
+    }
+
+    private void renderHomeHistoryRows(List<TransactionEntity> records, int count) {
+        homeHistoryRows.removeAllViews();
+        if (records != null) {
+            for (TransactionEntity transaction : records) {
+                View row = TransactionHistoryAdapter.createStandaloneRow(
+                        homeHistoryRows, transaction, homeHistoryUsername,
+                        item -> TransactionHistoryDetailsDialog.show(
+                                HomeActivity.this, item, homeHistoryUsername));
+                // Do not rely on an inherited/cached item height: every transaction card must
+                // take its full measured height inside the Home NestedScrollView.
+                ViewGroup.LayoutParams currentParams = row.getLayoutParams();
+                if (currentParams instanceof LinearLayout.LayoutParams) {
+                    LinearLayout.LayoutParams rowParams = (LinearLayout.LayoutParams) currentParams;
+                    rowParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                    rowParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    homeHistoryRows.addView(row, rowParams);
+                } else {
+                    homeHistoryRows.addView(row, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                }
+            }
         }
-        homeHistoryHeader.setVisibility(empty ? View.GONE : View.VISIBLE);
-        homeHistorySeeAll.setVisibility(count > HOME_HISTORY_PREVIEW_LIMIT ? View.VISIBLE : View.GONE);
+        boolean empty = records == null || records.isEmpty();
+        homeHistoryTitle.setText(R.string.home_recent_transactions);
+        homeHistoryEmpty.setText(R.string.home_history_empty_my_transactions);
+        // Keep the "Recent transactions" section title visible even when the account is empty.
+        homeHistoryHeader.setVisibility(View.VISIBLE);
+        boolean hasMoreHistory = count > HOME_HISTORY_PREVIEW_LIMIT;
+        homeHistorySeeAll.setVisibility(!empty && hasMoreHistory ? View.VISIBLE : View.GONE);
         homeHistorySeeAll.setEnabled(true);
         homeHistorySeeAll.setAlpha(1f);
         homeHistoryEmptyContainer.setVisibility(empty ? View.VISIBLE : View.GONE);
-        homeHistoryRecycler.setVisibility(empty ? View.GONE : View.VISIBLE);
+        homeHistoryRows.setVisibility(empty ? View.GONE : View.VISIBLE);
+        homeHistoryRows.requestLayout();
+        homeHistorySection.requestLayout();
     }
 
     private void openHistoryActivity() {
@@ -747,9 +730,12 @@ public final class HomeActivity extends AppCompatActivity {
             drawerLayout.closeDrawer(GravityCompat.END);
         }
         Intent intent = new Intent(this, HistoryActivity.class);
+        String historyAccount = debugPreview ? DebugPreview.PREVIEW_USERNAME : homeHistoryUsername;
+        if (historyAccount != null && !historyAccount.trim().isEmpty()) {
+            intent.putExtra(HistoryActivity.EXTRA_USERNAME, historyAccount.trim());
+        }
         if (debugPreview) {
             intent.putExtra(DebugPreview.EXTRA_ENABLED, true);
-            intent.putExtra(HistoryActivity.EXTRA_USERNAME, DebugPreview.PREVIEW_USERNAME);
         }
         if (homeHistorySearchActive) {
             intent.putExtra(HistoryActivity.EXTRA_SEARCH_TERM, homeHistorySearchTerm);
@@ -790,6 +776,7 @@ public final class HomeActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (networkStatusMonitor != null) networkStatusMonitor.onActivityResumed();
+        if (debugPreview) loadHomeHistoryPreview();
         if (failureReturnPending && BuildConfig.DEBUG) scheduleFailureReturn();
         if (authenticated) {
             boolean forceRefresh = refreshOnNextResume;
@@ -1066,6 +1053,15 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void refreshNotificationPreview() {
+        if (debugPreview) {
+            latestNotificationsUnreadCount = DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT;
+            updateNotificationBadge(DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT);
+            if (notificationPopupAdapter != null) {
+                notificationPopupAdapter.update(createDebugPreviewNotifications(),
+                        DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT, false);
+            }
+            return;
+        }
         if (notificationUsername == null || notificationUsername.isEmpty()) {
             updateNotificationBadge(0);
             if (notificationPopupAdapter != null) {
@@ -1091,6 +1087,58 @@ public final class HomeActivity extends AppCompatActivity {
                         notificationPopupAdapter.update(items, unreadCount, unavailable);
                     }
                 });
+    }
+
+    static List<NotificationEntity> createDebugPreviewNotifications() {
+        List<NotificationEntity> notifications = new java.util.ArrayList<>();
+        notifications.add(createDebugPreviewNotification("ONX-NOT-20261223-003", "security",
+                "Protection du compte", "Votre compte est actif. Vérifiez régulièrement les informations de sécurité.",
+                "Account security", "Your account is active. Review your security information regularly.",
+                "2026-12-23T08:30:00Z"));
+        notifications.add(createDebugPreviewNotification("ONX-NOT-20261222-002", "transaction",
+                "Transfert reçu", "LINA-880214 vous a envoyé 80,000000 XTU.",
+                "Transfer received", "LINA-880214 sent you 80.000000 XTU.",
+                "2026-12-22T14:20:00Z"));
+        notifications.add(createDebugPreviewNotification("ONX-NOT-20261221-001", "remuneration",
+                "Profit est actif", "Votre cycle Profit est actif. La rémunération évolue selon le prix individuel.",
+                "Profit is active", "Your Profit cycle is active. Remuneration changes with your individual price.",
+                "2026-12-21T10:05:00Z"));
+        notifications.add(createDebugPreviewNotification("ONX-NOT-20261220-004", "deposit",
+                "Recharge confirmée", "Votre recharge de 150,000000 XTU a été créditée.",
+                "Deposit confirmed", "Your 150.000000 XTU deposit has been credited.",
+                "2026-12-20T16:55:00Z", true));
+        notifications.add(createDebugPreviewNotification("ONX-NOT-20261219-005", "withdrawal",
+                "Retrait traité", "Votre demande de retrait a été traitée avec succès.",
+                "Withdrawal processed", "Your withdrawal request has been processed successfully.",
+                "2026-12-19T09:15:00Z", true));
+        return notifications;
+    }
+
+    private static NotificationEntity createDebugPreviewNotification(String id, String category,
+            String titleFr, String bodyFr, String titleEn, String bodyEn, String createdAtUtc) {
+        return createDebugPreviewNotification(id, category, titleFr, bodyFr,
+                titleEn, bodyEn, createdAtUtc, false);
+    }
+
+    private static NotificationEntity createDebugPreviewNotification(String id, String category,
+            String titleFr, String bodyFr, String titleEn, String bodyEn, String createdAtUtc,
+            boolean isRead) {
+        NotificationEntity item = new NotificationEntity();
+        item.username = DebugPreview.PREVIEW_USERNAME;
+        item.notificationId = id;
+        item.notificationIdSort = id;
+        item.eventKey = "notification:" + id;
+        item.category = category;
+        item.reasonCode = category;
+        item.titleFr = titleFr;
+        item.bodyFr = bodyFr;
+        item.titleEn = titleEn;
+        item.bodyEn = bodyEn;
+        item.payloadJson = "{\"screen\":\"home\"}";
+        item.createdAtUtc = createdAtUtc;
+        item.isRead = isRead;
+        item.pendingReadSync = false;
+        return item;
     }
 
     /**
@@ -1340,8 +1388,17 @@ public final class HomeActivity extends AppCompatActivity {
         updateSellerCampaignBadge(response);
         updatePendingXtuWarning(response, true);
         Boolean profitActive = readProfitActiveState(response);
-        String startPrice = readFirstNonEmptyValue(response, "profit_start_price", "base_price");
-        String currentPrice = readFirstNonEmptyValue(response, "profit_current_price", "global_unit_price", "unit_price");
+        // When Profit is ON, show the cycle's saved base_price. Otherwise, keep
+        // showing the user's current individual unit_price (including paused/capped).
+        String startPrice = readFirstNonEmptyValue(response, "profit_start_price");
+        if (startPrice == null) {
+            startPrice = Boolean.TRUE.equals(profitActive)
+                    ? readFirstNonEmptyValue(response, "base_price")
+                    : readFirstNonEmptyValue(response, "unit_price");
+        }
+        // Current price is always the current system price, never the user's individual price.
+        String currentPrice = readFirstNonEmptyValue(response,
+                "profit_current_price", "global_unit_price");
         String targetPrice = readFirstNonEmptyValue(response, "profit_target_price", "target_price");
         renderProfitDetails(profitActive, startPrice, currentPrice, targetPrice);
         Boolean sellerHold = readNullableBoolean(response, "profit_cycle_restart_blocked_by_seller");
@@ -1779,13 +1836,8 @@ public final class HomeActivity extends AppCompatActivity {
         if (balanceXtuValue == null || balanceInitialAssetValue == null
                 || balanceVisibilityButton == null) return;
         if (balancesVisible) {
-            if (debugPreview) {
-                balanceXtuValue.setText(R.string.debug_preview_not_available);
-                balanceInitialAssetValue.setText(R.string.debug_preview_not_available);
-            } else {
-                balanceXtuValue.setText(formatBalance(latestBalanceXtu));
-                balanceInitialAssetValue.setText(formatBalance(latestBalanceInitialAsset));
-            }
+            balanceXtuValue.setText(formatBalance(latestBalanceXtu));
+            balanceInitialAssetValue.setText(formatBalance(latestBalanceInitialAsset));
             balanceVisibilityButton.setImageResource(R.drawable.ic_visibility);
             balanceVisibilityButton.setContentDescription(getString(R.string.balance_hide));
         } else {
@@ -2864,17 +2916,6 @@ public final class HomeActivity extends AppCompatActivity {
 
     private void showHistorySearchMessage(int messageRes) {
         showMessage(getString(messageRes));
-    }
-
-    /** Displays local storage/search failures inline; exception details are available in the diagnostics list. */
-    private void showHistorySearchInlineError(int messageRes) {
-        if (homeHistoryEmpty == null || homeHistoryEmptyContainer == null) return;
-        homeHistoryTitle.setText(R.string.history_search_results_title);
-        homeHistoryEmpty.setText(messageRes);
-        homeHistoryEmptyContainer.setVisibility(View.VISIBLE);
-        homeHistoryHeader.setVisibility(View.GONE);
-        homeHistoryRecycler.setVisibility(View.GONE);
-        homeHistorySeeAll.setVisibility(View.GONE);
     }
 
     private void showMessage(String message) {

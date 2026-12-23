@@ -14,7 +14,7 @@ import androidx.annotation.NonNull;
 import java.util.ArrayList;
 import java.util.List;
 
-/** ListPopupWindow adapter: header, at most five compact notifications, and a See all footer. */
+/** ListPopupWindow adapter: header, four compact notifications, and a conditional See all footer. */
 final class NotificationPopupAdapter extends BaseAdapter {
     interface Listener {
         void onNotificationClick(@NonNull NotificationEntity notification);
@@ -25,11 +25,13 @@ final class NotificationPopupAdapter extends BaseAdapter {
     private static final int TYPE_NOTIFICATION = 1;
     private static final int TYPE_EMPTY = 2;
     private static final int TYPE_FOOTER = 3;
+    private static final int HOME_PREVIEW_LIMIT = 4;
     private final Context context;
     private final Listener listener;
     private final boolean french;
     private final List<NotificationEntity> items = new ArrayList<>();
     private int unreadCount;
+    private boolean showSeeAll;
     private boolean unavailable = true;
 
     NotificationPopupAdapter(Context context, Listener listener) {
@@ -42,8 +44,12 @@ final class NotificationPopupAdapter extends BaseAdapter {
     void update(List<NotificationEntity> notifications, int unread,
                 boolean isUnavailable) {
         items.clear();
+        int total = notifications == null ? 0 : notifications.size();
+        showSeeAll = total > HOME_PREVIEW_LIMIT;
         if (notifications != null) {
-            for (int i = 0; i < notifications.size() && i < 5; i++) items.add(notifications.get(i));
+            for (int i = 0; i < total && i < HOME_PREVIEW_LIMIT; i++) {
+                items.add(notifications.get(i));
+            }
         }
         unreadCount = Math.max(0, unread);
         unavailable = isUnavailable;
@@ -54,18 +60,21 @@ final class NotificationPopupAdapter extends BaseAdapter {
         Object item = getItem(position);
         if (item instanceof NotificationEntity) {
             listener.onNotificationClick((NotificationEntity) item);
-        } else if (position == getCount() - 1) {
+        } else if (getItemViewType(position) == TYPE_FOOTER) {
             listener.onSeeAllClick();
         }
     }
 
     @Override public int getCount() {
-        return 2 + (items.isEmpty() ? 1 : items.size());
+        int contentCount = items.isEmpty() ? 1 : items.size();
+        return 1 + contentCount + (showSeeAll && !items.isEmpty() ? 1 : 0);
     }
 
     @Override public Object getItem(int position) {
-        if (position == 0 || position == getCount() - 1 || items.isEmpty()) return null;
-        return items.get(position - 1);
+        if (position == 0 || items.isEmpty()
+                || (showSeeAll && position == getCount() - 1)) return null;
+        int itemIndex = position - 1;
+        return itemIndex >= 0 && itemIndex < items.size() ? items.get(itemIndex) : null;
     }
 
     @Override public long getItemId(int position) {
@@ -78,8 +87,9 @@ final class NotificationPopupAdapter extends BaseAdapter {
 
     @Override public int getItemViewType(int position) {
         if (position == 0) return TYPE_HEADER;
-        if (position == getCount() - 1) return TYPE_FOOTER;
-        return items.isEmpty() ? TYPE_EMPTY : TYPE_NOTIFICATION;
+        if (items.isEmpty()) return TYPE_EMPTY;
+        if (showSeeAll && position == getCount() - 1) return TYPE_FOOTER;
+        return TYPE_NOTIFICATION;
     }
 
     @Override public boolean isEnabled(int position) {

@@ -42,6 +42,10 @@
             "answer": "Root is the app's display label for your internal initial-asset principal; it is not a blockchain token. XTU is the public transfer and valuation unit used by OneX. XTU-Free is a separate internal balance that can be credited only after OneX verifies and qualifies eligible returns of XTU previously withdrawn from the platform. XTU-Free is for eligible OneX disbursement requests only. It cannot be used to purchase XTU assets, fund P2P transfers or seller campaigns, or increase individual remuneration."
           },
           {
+            "question": "How does XTU relate to BSC-USD?",
+            "answer": "Under OneX’s account unit convention, 1 XTU is equal to 1 BSC-USD. XTU remains OneX’s internal accounting and transfer unit; it is not itself a BSC Smart Chain token."
+          },
+          {
             "question": "Which BSC-USD token and network should I use for a deposit?",
             "answer": "Use only the Binance-Peg BSC-USD (BEP-20) token on BNB Smart Chain Mainnet (Chain ID 56), using the contract and destination displayed by OneX. It is not USDt directly issued by Tether. Sending another token, using another network or sending to an address that is not currently displayed by the app may prevent automatic credit. The current minimum deposit and maximum automatic credit tranche are displayed on the Deposit screen. Do not split transfers to bypass a tranche limit, and verify the full contract and receiving address immediately before sending."
           },
@@ -89,6 +93,10 @@
           {
             "question": "What do Profit ON and OFF mean?",
             "answer": "ON means your individual remuneration cycle is active. While Profit is ON, your individual price follows the system's current XTU price until the cycle target is reached. OFF means the cycle has stopped because the target was reached or the 300 XTU account valuation limit was reached first. The system price may continue to increase while Profit is OFF. A ? means OneX has not yet confirmed the state; it is not OFF. The app waits for a reliable server response before treating the state as ON or OFF."
+          },
+          {
+            "question": "How are Start price and Current price shown?",
+            "answer": "Start price is expressed as XTU ÷ Root: it indicates how many XTU correspond to one Root. Simple example: 1,100 XTU ÷ 1,000 Root = 1.10 XTU/Root. When Profit is ON, Start price shows this reference as recorded when the current cycle began. When Profit is OFF, it shows the latest individual value recognized by OneX, which may remain frozen after a cycle stops. Current price always shows the current system-wide OneX price."
           },
           {
             "question": "Can Profit start when my main XTU balance is zero?",
@@ -235,6 +243,10 @@
             "answer": "Root est le libellé affiché dans l’application pour désigner votre principal interne en actifs initiaux ; ce n’est pas un jeton blockchain. XTU est l’unité publique de transfert et de valorisation utilisée par OneX. XTU-Free est un solde interne distinct, crédité uniquement après vérification et qualification par OneX de retours admissibles de XTU précédemment retirés de la plateforme. XTU-Free sert uniquement aux demandes admissibles de décaissement OneX. Il ne peut pas servir à acheter des actifs XTU, financer des transferts P2P ou des campagnes vendeurs, ni augmenter la rémunération individuelle."
           },
           {
+            "question": "Quelle est l’équivalence entre XTU et BSC-USD ?",
+            "answer": "Selon la convention de compte OneX, 1 XTU est égal à 1 BSC-USD. XTU reste l’unité interne de comptabilisation et de transfert de OneX ; ce n’est pas en soi un jeton sur BNB Smart Chain."
+          },
+          {
             "question": "Quel jeton BSC-USD et quel réseau dois-je utiliser pour un dépôt ?",
             "answer": "Utilisez exclusivement le Binance-Peg BSC-USD (BEP-20) sur BNB Smart Chain Mainnet (Chain ID 56), en respectant le contrat et l’adresse de destination affichés par OneX. Il ne s’agit pas d’USDt émis directement par Tether. L’envoi d’un autre jeton, l’utilisation d’un autre réseau ou l’envoi vers une adresse qui n’est pas actuellement affichée par l’application peut empêcher le crédit automatique. Le dépôt minimum actuel et la tranche maximale de crédit automatique sont affichés dans l’écran Dépôt. Ne fractionnez pas les transferts pour contourner la limite d’une tranche et vérifiez le contrat complet ainsi que l’adresse de réception juste avant l’envoi."
           },
@@ -282,6 +294,10 @@
           {
             "question": "Que signifient Profit ON et OFF ?",
             "answer": "ON signifie que votre cycle de rémunération individuelle est actif. Lorsque Profit est ON, votre prix individuel suit le prix actuel du système en XTU jusqu’à ce que la cible du cycle soit atteinte. OFF signifie que le cycle est arrêté parce que la cible a été atteinte ou que la limite de valorisation du compte de 300 XTU a été atteinte avant. Le prix du système peut continuer à augmenter lorsque Profit est OFF. Le signe ? signifie que OneX n’a pas encore confirmé l’état ; il ne signifie pas OFF. L’application attend une réponse fiable du serveur avant d’afficher ON ou OFF."
+          },
+          {
+            "question": "Comment sont affichés le Start price et le Current price ?",
+            "answer": "Le Start price est exprimé sous la forme XTU ÷ Root : il indique combien de XTU correspondent à une unité de Root. Exemple simplifié : 1 100 XTU ÷ 1 000 Root = 1,10 XTU/Root. Lorsque Profit est ON, le Start price affiche cette référence telle qu’elle a été enregistrée au lancement du cycle en cours. Lorsque Profit est OFF, il affiche la dernière valeur individuelle reconnue par OneX, qui peut rester figée après l’arrêt du cycle. Le Current price affiche toujours le prix actuel commun du système OneX."
           },
           {
             "question": "Profit peut-il démarrer lorsque mon solde XTU principal est nul ?",

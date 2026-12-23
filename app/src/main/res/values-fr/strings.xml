@@ -151,13 +151,19 @@
     <string name="country_iso_code">Code ISO</string>
     <string name="country_list_unavailable">La liste des pays n’a pas pu être chargée. Veuillez réinstaller ou mettre à jour OneX.</string>
     <string name="country_pair_invalid">Sélectionnez un pays et son code ISO à deux lettres correspondant.</string>
-    <string name="debug_preview_status">Aperçu développeur — non connecté</string>
-    <string name="debug_preview_profile">Profil de démonstration (aperçu uniquement)</string>
-    <string name="debug_preview_not_available">Indisponible en mode aperçu</string>
-    <string name="debug_preview_operation_blocked">Aperçu uniquement : cette opération n’a pas été envoyée à OneX.</string>
-    <string name="debug_preview_notification_badge_desc">Aperçu développeur : badge de notification de test (%1$d) ; aucune notification n’est simulée.</string>
-    <string name="debug_preview_transfer_badge_desc">Aperçu développeur : indicateur visuel de transfert ; aucun dépôt n’est simulé.</string>
-    <string name="debug_preview_data_notice">Mode aperçu : seules les données enregistrées localement sont affichées ; aucune session de compte n’est active.</string>
+<string name="debug_preview_full_name">EDDY RAFIDISON</string>
+<string name="debug_preview_birthdate">1994/05/12</string>
+<string name="debug_preview_nationality">Madagascar</string>
+<string name="debug_preview_email">eddy.rafidison@onex-app.com</string>
+<string name="debug_preview_bsc_address">0x8f3a9c6d2b7e4a1f5c8d0e3b6a9f2c4d7e1b5a8c</string>
+<string name="debug_preview_device_model">vivo Y85</string>
+<string name="profit_start_price_formula">XTU/Root</string>
+    <string name="debug_preview_status">Compte actif</string>
+    <string name="debug_preview_profile">Compte OneX</string>
+    <string name="debug_preview_not_available">Ce service est momentanément indisponible.</string>
+    <string name="debug_preview_operation_blocked">Cette opération est momentanément indisponible.</string>
+    <string name="debug_preview_notification_badge_desc">3 notifications non lues.</string>
+    <string name="debug_preview_transfer_badge_desc">Un transfert nécessite votre attention.</string>
     <string name="app_version_format">Version %1$s</string>
 
     <string name="home_welcome_title">Bienvenue sur OneX</string>
@@ -330,7 +336,7 @@
     <string name="balance_action_fee_title">Frais appliqués par OneX</string>
     <string name="balance_action_fee_loading">Vérification des frais OneX en vigueur…</string>
     <string name="balance_action_fee_unavailable">Les informations sur les frais OneX ne sont pas encore disponibles. Attendez le chargement des taux en vigueur ou vérifiez votre connexion avant de continuer.</string>
-    <string name="balance_action_fee_preview">Les taux réels sont affichés après une connexion authentifiée à OneX. Le mode aperçu n’utilise aucun taux fictif.</string>
+    <string name="balance_action_fee_preview">OneX confirme les frais applicables avant l’envoi d’une opération.</string>
     <string name="balance_action_fee_confirmation_title">Informations sur les frais</string>
     <string name="balance_action_fee_deposit_bsc_usd">Recharge BSC-USD : OneX déduit %1$s%% du montant brut avant de calculer le montant net crédité sur votre compte.</string>
     <string name="balance_action_fee_deposit_xtu">Retour XTU : des frais de réception OneX de %1$s%% s’appliquent aux XTU retournés admissibles. Frais de transfert du contrat XTU : %2$s%%. %3$s</string>
@@ -496,7 +502,8 @@
     <string name="history_title">Historique des transactions</string>
     <string name="history_refresh">Synchroniser l’historique</string>
     <string name="history_sync_hint">Les nouvelles transactions sont synchronisées de manière sécurisée. Faites défiler vers le bas pour charger les transactions plus anciennes ; chaque réponse contient au maximum 50 opérations.</string>
-    <string name="history_empty">Aucune transaction n’a encore été enregistrée pour ce compte.</string>
+    <string name="history_items_count">%1$d transactions</string>
+    <string name="history_empty">Aucune transaction disponible</string>
     <string name="history_sync_failed">L’historique des transactions n’a pas pu être synchronisé. Veuillez réessayer.</string>
     <string name="history_older_load_failed">Les anciennes transactions n’ont pas pu être chargées. Veuillez réessayer.</string>
     <string name="history_transaction_number">Transaction n° %1$s</string>
@@ -504,7 +511,7 @@
     <string name="history_to_account">Vers : %1$s</string>
     <string name="history_from_account">De : %1$s</string>
     <string name="history_fees_xtu">Frais : %1$s XTU</string>
-    <string name="home_history_empty_my_transactions">Mes transactions</string>
+    <string name="home_history_empty_my_transactions">Aucune transaction disponible</string>
     <string name="profit_on">ON</string>
     <string name="profit_off">OFF</string>
     <string name="profit_unknown">?</string>

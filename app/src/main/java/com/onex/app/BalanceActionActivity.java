@@ -45,12 +45,6 @@ public final class BalanceActionActivity extends AppCompatActivity {
         setTitle(titleRes);
         ImageButton back = findViewById(R.id.btnActionBack);
         back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
-        if (debugPreview) {
-            com.google.android.material.snackbar.Snackbar.make(
-                    findViewById(R.id.accountActionRoot), R.string.debug_preview_data_notice,
-                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show();
-        }
-
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction()
                     .replace(R.id.actionFragmentContainer, BalanceActionFragment.newInstance(action))

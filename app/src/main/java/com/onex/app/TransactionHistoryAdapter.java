@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -45,7 +46,23 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
 
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
-        TransactionEntity item = items.get(position);
+        bindHolder(holder, items.get(position), username, clickListener);
+    }
+
+    /** Creates one fully bound row for the short Home preview inside its parent ScrollView. */
+    static View createStandaloneRow(@NonNull ViewGroup parent,
+                                    @NonNull TransactionEntity transaction,
+                                    @NonNull String username,
+                                    @Nullable OnTransactionClickListener clickListener) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.row_transaction_history, parent, false);
+        bindHolder(new Holder(view), transaction, username, clickListener);
+        return view;
+    }
+
+    private static void bindHolder(@NonNull Holder holder, @NonNull TransactionEntity item,
+                                   @NonNull String username,
+                                   @Nullable OnTransactionClickListener clickListener) {
         Context context = holder.itemView.getContext();
         boolean outgoing = isOutgoing(item, username);
         boolean incoming = isIncoming(item, username);
