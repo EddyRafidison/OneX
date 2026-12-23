@@ -16,7 +16,8 @@ The preview entry control and persistent preview banners are intentionally absen
 - It does not create, simulate, or persist an authenticated OneX account session.
 - The preview uses the reserved local identity `DEBUG-PREVIEW`; it does not use the last signed-in username.
 - Balances and profile fields are shown as unavailable, not as fabricated account data.
-- History and notifications can display only local Room records scoped to `DEBUG-PREVIEW`; no sample financial or notification records are fabricated.
+- Home badge rendering is deliberately forced for visual verification: Seller shows `?`, the notification badge shows a test count of `3`, and the Transfer button shows its red new-deposit dot. These are presentation-only markers; they do not create notification rows, deposit records, balances, or financial data.
+- History and the notification popup can display only local Room records scoped to `DEBUG-PREVIEW`; no sample financial or notification records are fabricated.
 - Refresh, mark-as-read, account changes, deposits, transfers, seller-campaign submissions, withdrawals, and status checks are not sent to the OneX in preview mode.
 - Form fields and client-side validation remain available for interface testing. The Contact OneX form can be opened from the FAQ, but its submission is blocked in preview mode.
 - Normal sign-in and all authenticated behavior are unchanged. Release builds cannot activate this preview: the long-press listener is not installed, and the intent guard checks `BuildConfig.DEBUG`.

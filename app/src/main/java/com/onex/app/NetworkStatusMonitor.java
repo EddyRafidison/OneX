@@ -38,6 +38,7 @@ public final class NetworkStatusMonitor {
     private boolean hasReportedNetworkState;
     private boolean lastReportedValidatedInternet;
     private Runnable validatedInternetListener;
+    private Runnable unavailableInternetListener;
 
     private final ConnectivityManager.NetworkCallback callback =
             new ConnectivityManager.NetworkCallback() {
@@ -70,6 +71,11 @@ public final class NetworkStatusMonitor {
     /** Optional callback invoked only when a previously unavailable network becomes validated. */
     public void setOnValidatedInternetListener(Runnable listener) {
         validatedInternetListener = listener;
+    }
+
+    /** Optional callback invoked when Android reports that validated Internet is unavailable. */
+    public void setOnUnavailableInternetListener(Runnable listener) {
+        unavailableInternetListener = listener;
     }
 
     /**
@@ -183,10 +189,15 @@ public final class NetworkStatusMonitor {
 
     private void updateConnectivity(boolean hasInternet) {
         if (!active || activity.isFinishing() || activity.isDestroyed()) return;
+        boolean becameUnavailable = !hasReportedNetworkState
+                || (lastReportedValidatedInternet && !hasInternet);
         boolean becameValidated = hasReportedNetworkState
                 && !lastReportedValidatedInternet && hasInternet;
         hasReportedNetworkState = true;
         lastReportedValidatedInternet = hasInternet;
+        if (!hasInternet && becameUnavailable && unavailableInternetListener != null) {
+            unavailableInternetListener.run();
+        }
         if (hasInternet) {
             openingSettings = false;
             if (inlineOfflineWarning != null) inlineOfflineWarning.setVisibility(View.GONE);

@@ -35,6 +35,7 @@
     <color name="action_withdraw_start">#9B7BEA</color>
     <color name="action_withdraw_end">#5B3FB5</color>
     <color name="profit_on">#6CE9A6</color>
+    <color name="profit_unknown">#A8B1C2</color>
     <color name="profit_off">#FDA29B</color>
     <color name="pending_warning">#FFC83D</color>
     <color name="pending_alert_background">#3B2D13</color>

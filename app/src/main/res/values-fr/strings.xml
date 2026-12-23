@@ -155,6 +155,8 @@
     <string name="debug_preview_profile">Profil de démonstration (aperçu uniquement)</string>
     <string name="debug_preview_not_available">Indisponible en mode aperçu</string>
     <string name="debug_preview_operation_blocked">Aperçu uniquement : cette opération n’a pas été envoyée à OneX.</string>
+    <string name="debug_preview_notification_badge_desc">Aperçu développeur : badge de notification de test (%1$d) ; aucune notification n’est simulée.</string>
+    <string name="debug_preview_transfer_badge_desc">Aperçu développeur : indicateur visuel de transfert ; aucun dépôt n’est simulé.</string>
     <string name="debug_preview_data_notice">Mode aperçu : seules les données enregistrées localement sont affichées ; aucune session de compte n’est active.</string>
     <string name="app_version_format">Version %1$s</string>
 
@@ -205,7 +207,7 @@
     <string name="play_update_ignore">Ignorer</string>
     <string name="play_update_open_store">Ouvrir Play Store</string>
     <string name="play_store_unavailable">Google Play Store n’a pas pu être ouvert sur cet appareil.</string>
-    <string name="account_qr_code_caption">Scannez ce code pour identifier ce nom d’utilisateur OneX</string>
+    <string name="account_qr_code_caption">Partagez ce code QR pour qu’un autre utilisateur OneX puisse vous envoyer des XTU.</string>
     <string name="account_qr_code_default_description">Code QR du nom d’utilisateur OneX par défaut XUSER-000000</string>
     <string name="account_qr_code_description">Code QR du nom d’utilisateur OneX %1$s</string>
 
@@ -235,7 +237,7 @@
     <string name="account_action_title_delete">Supprimer mon compte</string>
     <string name="account_action_password_rules">Utilisez 8 à 16 caractères et choisissez un mot de passe différent de l’actuel. Un seul changement réussi est autorisé sur une période glissante de 24 heures. Des tentatives répétées incorrectes peuvent temporairement limiter les opérations de sécurité.</string>
     <string name="account_action_seed_rules">Utilisez 10 à 50 caractères. Votre mot de passe actuel est obligatoire. Un seul changement réussi est autorisé sur une période glissante de 24 heures. Toutes les sessions des appareils existants sont révoquées après un changement réussi.</string>
-    <string name="account_action_contact_rules">Les messages sont envoyés au support OneX depuis votre adresse e-mail enregistrée. Les demandes sont limitées à 3 par période glissante de 24 heures. N’incluez jamais de mot de passe, de phrase secrète ni de clé privée.</string>
+    <string name="account_action_contact_rules">Langues recommandées : français ou anglais. Si vous préférez une autre langue, utilisez un outil de traduction pour préparer votre message. Les demandes sont limitées à 3 par période glissante de 24 heures. N’incluez jamais de mot de passe, de phrase secrète ni de clé privée.</string>
     <string name="account_action_delete_rules">La suppression est autorisée uniquement après confirmation par OneX de la résolution des soldes, dépôts, remboursements, retraits, règlements et obligations vendeur. Les demandes sont limitées à 2 par période glissante de 24 heures. Toute opération en attente empêche la suppression. Cette action est définitive lorsqu’elle est acceptée.</string>
     <string name="account_action_current_password">Mot de passe actuel du compte</string>
     <string name="account_action_new_password">Nouveau mot de passe (8 à 16 caractères)</string>
@@ -296,28 +298,28 @@
     <string name="balance_root_badge">Root</string>
 <string name="home_action_recharge">Recharger</string>
     <string name="home_action_transfer">Transférer</string>
-    <string name="home_action_sell">Vendre</string>
+    <string name="home_action_sell">Vendeur</string>
     <string name="home_action_withdraw">Retirer</string>
     <string name="home_action_recharge_desc">Recharger votre solde</string>
     <string name="home_action_transfer_desc">Transférer des fonds</string>
     <string name="home_transfer_new_deposit_content_description">Options de transfert ; un nouveau dépôt XTU-Free attend d’être consulté.</string>
-    <string name="home_action_sell_desc">Activer la campagne vendeur</string>
+    <string name="home_action_sell_desc">Ouvrir la page de campagne vendeur</string>
     <string name="home_action_withdraw_desc">Retirer vers votre portefeuille</string>
     <string name="home_action_coming_soon">Cette fonctionnalité sera bientôt disponible.</string>
 
     <string name="balance_action_title_deposit">Recharger</string>
     <string name="balance_action_title_transfer">Transférer des XTU</string>
-    <string name="balance_action_title_sell">Activer la campagne vendeur</string>
+    <string name="balance_action_title_sell">Lancer une campagne vendeur</string>
     <string name="balance_action_title_withdraw">Retirer des XTU vers le portefeuille BSC</string>
     <string name="balance_action_heading_deposit">Instructions de dépôt</string>
     <string name="balance_action_deposit_privacy_title">Confidentialité entre participants</string>
     <string name="balance_action_deposit_privacy_message">Un achat peut rester anonyme entre participants : l’acheteur peut ne pas connaître l’identité du détenteur des actifs acquis. Cela ne rend toutefois pas l’opération anonyme vis-à-vis de OneX et ne masque pas les données publiques de la blockchain.</string>
     <string name="balance_action_heading_transfer">Envoyer des XTU vers un autre compte OneX</string>
-    <string name="balance_action_heading_sell">Activer votre campagne vendeur prioritaire</string>
+    <string name="balance_action_heading_sell">Lancer votre campagne vendeur prioritaire</string>
     <string name="balance_action_heading_withdraw">Retirer des XTU vers votre portefeuille enregistré</string>
     <string name="balance_action_rules_deposit">Choisissez BSC-USD pour obtenir des actifs XTU, ou retournez des XTU admissibles pour une éventuelle qualification XTU-Free. Vérifiez les limites, l’actif, le réseau et l’adresse de réception affichés avant tout envoi ; une transaction blockchain peut être irréversible. Pour les autres règles, consultez d’abord la FAQ.</string>
     <string name="balance_action_rules_transfer">Minimum : 1 XTU ; maximum : votre solde XTU transférable après déduction des réserves actives et des limites OneX. Le montant est débité de votre solde disponible lorsque l’opération est acceptée ; les éventuels frais P2P suivent les règles OneX en vigueur. Envoyez uniquement vers un autre compte OneX actif et vérifiez soigneusement le nom d’utilisateur, car un transfert terminé peut être irréversible. Consultez la FAQ pour les autres règles.</string>
-    <string name="balance_action_rules_sell" formatted="false">Principal admissible minimum : 20 XTU, avec seuil de prix individuel atteint. Choisissez de 50 % à 100 %, par paliers de 10 %. La part choisie de votre principal en actifs initiaux est réservée pendant 7 jours et reste indisponible pour les transferts durant cette période. Ce choix ne modifie ni votre rémunération individuelle ni votre cycle de prix. Consultez la FAQ pour les autres conditions d’éligibilité et limites de demande.</string>
+    <string name="balance_action_rules_sell" formatted="false">Principal admissible minimum : 20 XTU. Profit doit être OFF (paused après son prix cible ou capped au plafond de 300 XTU) et le taux de rémunération enregistré doit être d’au moins 9 %. Choisissez de 50 % à 100 %, par paliers de 10 %. La part choisie de votre principal est réservée pendant 7 jours au maximum. Vous pouvez annuler la campagne après 30 minutes révolues uniquement si aucune partie de la réserve n’a été consommée ou affectée à un paiement. Dès qu’une partie est utilisée, l’annulation immédiate n’est plus possible. Après une annulation réussie, ce cycle Profit ne peut plus servir à une autre campagne vendeur ; un nouveau cycle Profit atteignant au moins 9 % est nécessaire.</string>
     <string name="balance_action_rules_withdraw">Retrait brut minimum : 1 XTU ; maximum : votre solde XTU actuellement retirable. La destination est votre portefeuille BSC enregistré et ne peut pas être modifiée ici. Les frais estimés du réseau BNB sont déduits du montant demandé ; le montant net peut donc être inférieur. La demande reste en attente jusqu’à confirmation du transfert blockchain. Consultez la FAQ pour les autres règles de disponibilité.</string>
     <string name="balance_action_asset_label">Mode de recharge</string>
     <string name="balance_action_recipient">Nom d’utilisateur OneX du destinataire</string>
@@ -343,7 +345,7 @@
     <string name="balance_action_submit">Continuer</string>
     <string name="balance_action_get_instructions">Obtenir les instructions de dépôt</string>
     <string name="balance_action_submit_transfer">Vérifier le transfert</string>
-    <string name="balance_action_submit_sale">Activer la campagne vendeur</string>
+    <string name="balance_action_submit_sale">Lancer la campagne vendeur</string>
     <string name="balance_action_submit_withdraw">Demander le retrait</string>
     <string name="balance_action_copy_address">Copier l’adresse de dépôt</string>
     <string name="balance_action_check_status">Actualiser le statut</string>
@@ -414,7 +416,7 @@
     <string name="balance_action_payout_wallet_missing">Aucun portefeuille BSC personnel valide n’est disponible pour ce compte. Contactez le support OneX.</string>
     <string name="balance_action_transfer_limit_reached">La limite de transfert autorisée a été atteinte. Réessayez ultérieurement.</string>
     <string name="balance_action_withdrawal_closed">Les retraits XTU sont actuellement fermés ou désactivés par OneX.</string>
-    <string name="balance_action_withdrawal_seller_campaign">Terminez ou annulez votre campagne vendeur active avant de demander un retrait XTU.</string>
+    <string name="balance_action_withdrawal_seller_campaign">OneX doit clôturer votre campagne vendeur active et libérer le reliquat de réserve avant que vous puissiez demander un retrait XTU.</string>
     <string name="balance_action_withdrawal_reserve_unavailable">La réserve système XTU disponible est actuellement réservée ou insuffisante pour traiter ce retrait.</string>
 
     <string name="account_action_current_password_length">Le mot de passe actuel doit contenir de 8 à 16 caractères.</string>
@@ -431,8 +433,8 @@
     <string name="balance_action_rules_transfer_system">Seul votre solde XTU-Free disponible est utilisé ; Root et les XTU ordinaires ne sont pas débités. Minimum : 20 XTU-Free pour une demande individuelle ou 1 XTU-Free pendant une fenêtre de réclamation globale admissible ; maximum : votre solde XTU-Free disponible. Si la demande est acceptée, le montant est réservé et le paiement BSC-USD reste en attente jusqu’à confirmation. XTU-Free ne permet pas d’acheter des actifs XTU. Consultez la FAQ pour les règles de qualification.</string>
     <string name="balance_action_submit_system_sale">Demander un décaissement à OneX</string>
     <string name="balance_action_confirm_system_sale">Vous allez demander le décaissement de %1$s XTU à OneX. Si la demande est acceptée, le montant XTU-Free admissible sera réservé. Le paiement BSC-USD restera en attente jusqu’à confirmation du traitement blockchain.</string>
-    <string name="balance_action_confirm_seller_campaign">Vous avez choisi %1$d%% de votre principal en actifs initiaux. OneX estime actuellement que %2$s XTU seront réservés pendant 7 jours. Le montant définitif est recalculé lors de l’activation. Ce choix ne modifie ni votre rémunération individuelle ni votre cycle de prix.</string>
-    <string name="balance_action_confirm_seller_campaign_no_preview">Vous avez choisi %1$d%% de votre principal en actifs initiaux. L’estimation actuelle est indisponible. OneX calculera et validera le montant exact de la réserve lors de l’activation. Ce choix ne modifie pas votre rémunération individuelle ni votre cycle de prix.</string>
+    <string name="balance_action_confirm_seller_campaign">Vous avez choisi %1$d%% de votre principal. OneX estime actuellement que %2$s XTU seront réservés pendant 7 jours au maximum. Le montant définitif est vérifié lors de l’activation. Vous pouvez annuler après 30 minutes révolues uniquement si aucune partie de la réserve n’a été consommée ou affectée à un paiement. Dès qu’une partie est utilisée, l’annulation immédiate n’est plus possible. Après une annulation réussie, ce cycle Profit ne peut plus servir à une autre campagne vendeur ; vous devez initialiser un nouveau cycle Profit et atteindre au moins 9 %% de rémunération pour redevenir admissible.</string>
+    <string name="balance_action_confirm_seller_campaign_no_preview">Vous avez choisi %1$d%% de votre principal. L’estimation actuelle est indisponible. OneX calculera le montant exact de la réserve lors de l’activation. Vous pouvez annuler après 30 minutes révolues uniquement si aucune partie de la réserve n’a été consommée ou affectée à un paiement. Dès qu’une partie est utilisée, l’annulation immédiate n’est plus possible. Après une annulation réussie, ce cycle Profit ne peut plus servir à une autre campagne vendeur ; vous devez initialiser un nouveau cycle Profit et atteindre au moins 9 %% de rémunération pour redevenir admissible.</string>
     <string name="balance_action_seller_market_intro">Les identités du vendeur et de l’acheteur ne sont pas révélées l’une à l’autre : le vendeur ne sait pas qui achète. OneX peut néanmoins traiter les données de compte et de transaction nécessaires au fonctionnement et à la protection du marché.</string>
     <string name="balance_action_seller_market_temporarily_suspended">Les nouvelles admissions au marché des vendeurs sont temporairement suspendues à l’échelle globale. Consultez le message de disponibilité avant toute demande.</string>
     <string name="balance_action_seller_market_suspended_title">Marché des vendeurs temporairement indisponible</string>
@@ -452,11 +454,11 @@
     <string name="balance_action_campaign_locked_root">Actifs initiaux réservés (Root)</string>
     <string name="balance_action_campaign_locked_price">Prix individuel verrouillé</string>
     <string name="balance_action_campaign_expires">Expiration de la campagne</string>
-    <string name="balance_action_seller_campaign_pending_note">La campagne est active. Les actifs réservés restent bloqués selon les règles de la campagne vendeur jusqu’à leur consommation ou leur libération par OneX.</string>
+    <string name="balance_action_seller_campaign_pending_note">La campagne est active. Vous pouvez demander son annulation immédiate après 30 minutes révolues, uniquement si aucune partie de la réserve engagée n’a été consommée ou affectée à un paiement. Si une partie a été utilisée, la campagne suit ses règles normales de clôture.</string>
     <string name="balance_action_seller_global_campaign_active">L’activation d’une campagne vendeur est indisponible pendant la période effective du décaissement global.</string>
     <string name="balance_action_seller_campaign_already_active">Une campagne vendeur est déjà active sur votre compte.</string>
     <string name="balance_action_seller_price_threshold_not_reached">Votre seuil de prix individuel n’est pas encore atteint. OneX ne peut pas encore activer la campagne vendeur.</string>
-    <string name="balance_action_seller_individual_rate_below_minimum">Votre cycle de rémunération individuelle doit atteindre au moins 9 % pour rejoindre les vendeurs prioritaires.</string>
+    <string name="balance_action_seller_individual_rate_below_minimum">Profit doit être OFF (paused ou capped) et le taux de rémunération individuelle enregistré doit être d’au moins 9 % pour rejoindre les vendeurs prioritaires.</string>
     <string name="admin_announcement_later">Plus tard</string>
     <string name="admin_announcement_published_at">Publié le %1$s</string>
     <string name="admin_announcement_acknowledge">D\'accord</string>
@@ -464,9 +466,29 @@
     <string name="balance_action_seller_balance_too_low">Votre principal admissible est inférieur au minimum de 20 XTU requis pour la campagne vendeur.</string>
     <string name="balance_action_seller_campaign_cycle_used">La campagne vendeur a déjà été utilisée au cours de ce cycle de prix individuel.</string>
     <string name="balance_action_seller_res_invalid" formatted="false">Le pourcentage d’immobilisation choisi est invalide. Sélectionnez 50 %, 60 %, 70 %, 80 %, 90 % ou 100 %, puis réessayez.</string>
-    <string name="balance_action_seller_campaign_selection_locked">Une campagne vendeur est déjà active. Son pourcentage d’immobilisation est verrouillé et ne peut pas être modifié avant la fin de la campagne.</string>
+    <string name="balance_action_seller_campaign_selection_locked">Une campagne vendeur est déjà active. Son pourcentage d’immobilisation est verrouillé et ne peut pas être modifié par l’utilisateur.</string>
 
     <string name="balance_action_recipient_system_hint">Destination OneX</string>
+
+    
+    <string name="home_action_seller_on_desc">Ouvrir la page d’annulation de la campagne vendeur active</string>
+    <string name="home_action_seller_off_desc">Ouvrir la page de création d’une campagne vendeur</string>
+    <string name="home_seller_status_loading">Vérification de votre campagne vendeur…</string>
+    <string name="home_seller_status_unavailable">Impossible de vérifier votre campagne vendeur. Vérifiez votre connexion et réessayez.</string>
+    <string name="balance_action_title_seller_cancel">Annuler la campagne vendeur</string>
+    <string name="balance_action_heading_seller_cancel">Annuler votre campagne vendeur active</string>
+    <string name="balance_action_rules_seller_cancel">Vous pouvez annuler immédiatement cette campagne uniquement après au moins 30 minutes révolues d’activité et si aucune partie de la réserve engagée n’a été consommée ou affectée à un paiement. Votre mot de passe est obligatoire. Après l’annulation, ce cycle Profit ne pourra plus servir à créer une autre campagne vendeur. Vous devrez initialiser un nouveau cycle Profit et atteindre au moins 9 % de rémunération individuelle pour redevenir admissible.</string>
+    <string name="balance_action_submit_seller_cancel">Annuler la campagne vendeur</string>
+    <string name="balance_action_confirm_seller_cancel">OneX vérifiera que la campagne est active depuis au moins 30 minutes et qu’aucune partie de la réserve n’a été consommée ou affectée à un paiement. Si l’annulation est acceptée, le reliquat intact sera immédiatement déverrouillé. Ce cycle Profit ne pourra plus servir à une autre campagne vendeur. Vous devrez initialiser un nouveau cycle Profit et atteindre au moins 9 % de rémunération individuelle. Le mot de passe de votre compte est obligatoire.</string>
+    <string name="balance_action_seller_cancel_wait">L’annulation immédiate sera possible dans environ %1$d min, si la réserve reste entièrement intacte.</string>
+    <string name="balance_action_seller_cancel_status_checking">Vérification de votre campagne vendeur et de sa réserve…</string>
+    <string name="balance_action_seller_cancel_status_unavailable">L’état de l’annulation est temporairement indisponible. Veuillez réessayer.</string>
+    <string name="balance_action_seller_cancel_reserve_used">Une partie de la réserve de cette campagne a déjà été consommée ou affectée à un paiement. L’annulation immédiate n’est plus possible ; la campagne suivra ses règles normales de clôture.</string>
+    <string name="balance_action_seller_cancel_not_active">Aucune campagne vendeur active à annuler.</string>
+    <string name="balance_action_seller_cancel_pending_review">Cette campagne est déjà en cours d’examen par OneX. Elle ne peut pas être annulée une nouvelle fois depuis l’application.</string>
+    <string name="balance_action_seller_cancel_success_title">Campagne vendeur annulée</string>
+    <string name="balance_action_seller_cancel_success_message">La réserve intacte a été déverrouillée et est disponible dans votre solde principal. Ce cycle Profit ne peut plus servir à une autre campagne vendeur. Initialisez un nouveau cycle Profit et atteignez au moins 9 % de rémunération individuelle pour redevenir admissible.</string>
+    <string name="balance_action_seller_campaign_confirm_rules">Une campagne vendeur peut être annulée immédiatement uniquement après 30 minutes révolues et tant que sa réserve reste entièrement intacte. Si une partie de la réserve est consommée, l’annulation immédiate n’est plus possible.</string>
 
     <!-- Transaction history -->
     <string name="home_recent_transactions">Transactions récentes</string>
@@ -485,6 +507,9 @@
     <string name="home_history_empty_my_transactions">Mes transactions</string>
     <string name="profit_on">ON</string>
     <string name="profit_off">OFF</string>
+    <string name="profit_unknown">?</string>
+    <string name="home_action_seller_unknown_desc">L’état de la campagne vendeur n’est pas encore confirmé</string>
+    <string name="profit_seller_hold_notice">Les dépôts et les XTU reçus sont crédités pendant votre campagne Vendeur, mais ne comptent pas pour un nouveau cycle Profit. Ils ne peuvent pas démarrer ni réinitialiser un cycle. Seules les nouvelles opérations admissibles effectuées après la campagne peuvent compter.</string>
     <string name="pending_xtu_warning_desc">Voir les détails de la recharge XTU en attente</string>
     <string name="pending_xtu_alert_ok">OK</string>
     <string name="pending_xtu_alert_message">Une recharge XTU est en attente.\nMontant en attente : %1$s XTU\nMotif : %2$s</string>
@@ -620,7 +645,7 @@
     <!-- Fin FAQ hors ligne -->
 
     <string name="faq_contact_section_title">Besoin d’aide supplémentaire ?</string>
-    <string name="faq_contact_section_message">Contactez le support OneX pour obtenir de l’aide concernant votre compte ou la plateforme.</string>
+    <string name="faq_contact_section_message">Langues recommandées : français ou anglais. Si vous préférez une autre langue, utilisez un outil de traduction pour préparer votre message.</string>
     <string name="faq_contact_button">Contacter OneX</string>
 
     <!-- Central diagnostics and Home connectivity indicator -->
@@ -647,4 +672,9 @@
     <string name="home_transfer_free_balance_visible">Solde XTU-Free disponible : %1$s XTU</string>
     <string name="home_transfer_free_balance_unavailable">Solde XTU-Free disponible : non disponible pour le moment</string>
     <string name="balance_action_title_disbursement">Décaissement XTU-Free</string>
+    <string name="zero_xtu_prompt_title">Votre solde XTU principal est nul</string>
+    <string name="zero_xtu_prompt_message">Votre solde XTU principal est nul. Ajoutez des XTU pour démarrer un cycle Profit. Lorsque Profit est ON, votre prix individuel suit le prix actuel du système jusqu’à ce que la cible du cycle soit atteinte. Le prix du système peut augmenter, mais ni l’ampleur de cette hausse ni la durée du cycle ne sont garanties. Vous pouvez acheter des XTU avec des BSC-USD ou en recevoir d’un autre utilisateur OneX.</string>
+    <string name="zero_xtu_prompt_buy">Acheter des XTU avec vos BSC-USD</string>
+    <string name="zero_xtu_prompt_receive">Recevoir d’un utilisateur OneX</string>
+    <string name="zero_xtu_prompt_ignore">Ignorer</string>
 </resources>

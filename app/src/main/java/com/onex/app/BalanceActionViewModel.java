@@ -219,6 +219,10 @@ public final class BalanceActionViewModel extends AndroidViewModel {
         public final long sellerMarketSuspendedUntilMs;
         public final long sellerMarketRemainingMs;
         public final long sellerMarketSampledAtElapsedMs;
+        public final boolean sellerCancellationKnown;
+        public final boolean sellerCancellationEligible;
+        public final boolean sellerReserveConsumed;
+        public final long sellerCancellationRemainingMs;
 
         SellerCampaignPreferenceState(boolean loading, boolean serverConfirmed,
                                       boolean networkUnavailable, boolean campaignActive,
@@ -246,6 +250,21 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                                       boolean sellerMarketStatusKnown, boolean sellerMarketSuspended,
                                       long sellerMarketSuspendedUntilMs, long sellerMarketRemainingMs,
                                       long sellerMarketSampledAtElapsedMs) {
+            this(loading, serverConfirmed, networkUnavailable, campaignActive, selectedPercentage,
+                    principalInitialAsset, previews, sellerMarketStatusKnown, sellerMarketSuspended,
+                    sellerMarketSuspendedUntilMs, sellerMarketRemainingMs, sellerMarketSampledAtElapsedMs,
+                    false, false, false, 0L);
+        }
+
+        SellerCampaignPreferenceState(boolean loading, boolean serverConfirmed,
+                                      boolean networkUnavailable, boolean campaignActive,
+                                      int selectedPercentage, String principalInitialAsset,
+                                      Map<Integer, SellerReservePreview> previews,
+                                      boolean sellerMarketStatusKnown, boolean sellerMarketSuspended,
+                                      long sellerMarketSuspendedUntilMs, long sellerMarketRemainingMs,
+                                      long sellerMarketSampledAtElapsedMs,
+                                      boolean sellerCancellationKnown, boolean sellerCancellationEligible,
+                                      boolean sellerReserveConsumed, long sellerCancellationRemainingMs) {
             this.loading = loading;
             this.serverConfirmed = serverConfirmed;
             this.networkUnavailable = networkUnavailable;
@@ -261,6 +280,17 @@ public final class BalanceActionViewModel extends AndroidViewModel {
             this.sellerMarketRemainingMs = Math.max(0L, sellerMarketRemainingMs);
             this.sellerMarketSampledAtElapsedMs = sellerMarketSampledAtElapsedMs > 0L
                     ? sellerMarketSampledAtElapsedMs : android.os.SystemClock.elapsedRealtime();
+            this.sellerCancellationKnown = sellerCancellationKnown;
+            this.sellerCancellationEligible = sellerCancellationEligible;
+            this.sellerReserveConsumed = sellerReserveConsumed;
+            this.sellerCancellationRemainingMs = Math.max(0L, sellerCancellationRemainingMs);
+        }
+
+        public long getSellerCancellationRemainingMsNow() {
+            if (!sellerCancellationKnown || sellerCancellationRemainingMs <= 0L) return 0L;
+            long elapsed = Math.max(0L,
+                    android.os.SystemClock.elapsedRealtime() - sellerMarketSampledAtElapsedMs);
+            return Math.max(0L, sellerCancellationRemainingMs - elapsed);
         }
 
         public long getSellerMarketRemainingMsNow() {
@@ -278,14 +308,18 @@ public final class BalanceActionViewModel extends AndroidViewModel {
             return new SellerCampaignPreferenceState(nextLoading, serverConfirmed,
                     networkUnavailable, campaignActive, selectedPercentage, principalInitialAsset, previews,
                     sellerMarketStatusKnown, sellerMarketSuspended, sellerMarketSuspendedUntilMs,
-                    sellerMarketRemainingMs, sellerMarketSampledAtElapsedMs);
+                    sellerMarketRemainingMs, sellerMarketSampledAtElapsedMs,
+                    sellerCancellationKnown, sellerCancellationEligible, sellerReserveConsumed,
+                    sellerCancellationRemainingMs);
         }
 
         SellerCampaignPreferenceState withSelection(int percentage) {
             return new SellerCampaignPreferenceState(loading, serverConfirmed,
                     networkUnavailable, campaignActive, percentage, principalInitialAsset, previews,
                     sellerMarketStatusKnown, sellerMarketSuspended, sellerMarketSuspendedUntilMs,
-                    sellerMarketRemainingMs, sellerMarketSampledAtElapsedMs);
+                    sellerMarketRemainingMs, sellerMarketSampledAtElapsedMs,
+                    sellerCancellationKnown, sellerCancellationEligible, sellerReserveConsumed,
+                    sellerCancellationRemainingMs);
         }
     }
 
@@ -819,10 +853,15 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                 sellerMarketRemainingMs = sellerMarketSuspendedUntilMs - serverTimeMs;
             }
             long sampledAtElapsedMs = android.os.SystemClock.elapsedRealtime();
+            boolean cancellationKnown = snapshot.has("seller_campaign_cancel_eligible");
+            boolean cancellationEligible = snapshot.optBoolean("seller_campaign_cancel_eligible", false);
+            boolean reserveConsumed = snapshot.optBoolean("seller_campaign_reserve_consumed", false);
+            long cancellationRemainingMs = snapshot.optLong("seller_campaign_cancel_remaining_ms", 0L);
             SellerCampaignPreferenceState state = new SellerCampaignPreferenceState(
                     false, true, false, campaignActive, savedPercentage, principal, previews,
                     sellerMarketStatusKnown, sellerMarketSuspended, sellerMarketSuspendedUntilMs,
-                    sellerMarketRemainingMs, sampledAtElapsedMs);
+                    sellerMarketRemainingMs, sampledAtElapsedMs, cancellationKnown,
+                    cancellationEligible, reserveConsumed, cancellationRemainingMs);
             latestSellerCampaignPreference = state;
             sellerCampaignPreferenceUsername = username;
             sellerCampaignPreferenceAtMs = android.os.SystemClock.elapsedRealtime();
@@ -941,6 +980,9 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                 case BalanceActionActivity.ACTION_SELL:
                     response = requestSellerCampaignJoin(
                             username, password, token, deviceAuth, sellerResPercentage);
+                    break;
+                case BalanceActionActivity.ACTION_SELL_CANCEL:
+                    response = requestSellerCampaignCancel(username, password, token, deviceAuth);
                     break;
                 case BalanceActionActivity.ACTION_WITHDRAW:
                     response = requestWithdrawal(username, password, token, deviceAuth, amount);
@@ -1083,6 +1125,13 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                 "/app/join-system-sellers", body, deviceAuth, token, REQUEST_TIMEOUT_MS);
     }
 
+    private JSONObject requestSellerCampaignCancel(String username, String password, String token,
+                                                   OneXDeviceAuth deviceAuth) throws Exception {
+        JSONObject body = authenticatedBody(username, password, token);
+        return ApiClient.postProtectedWithTimeout(
+                "/app/cancel-system-sellers", body, deviceAuth, token, REQUEST_TIMEOUT_MS);
+    }
+
     private void executeStatus(String action, String username, String password, String requestId,
                                String operationMode) {
         try {
@@ -1148,6 +1197,11 @@ public final class BalanceActionViewModel extends AndroidViewModel {
                     && response.optInt("seller_status", 0) == 1
                     && !response.optString("campaign_id", "").trim().isEmpty();
         }
+        if (BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {
+            return "cancelled".equalsIgnoreCase(response.optString("msg", ""))
+                    && response.optInt("seller_status", -1) == 0
+                    && !response.optString("campaign_id", "").trim().isEmpty();
+        }
         if (BalanceActionActivity.ACTION_WITHDRAW.equals(action)) {
             return "processing".equalsIgnoreCase(response.optString("transf", ""))
                     && "queued".equalsIgnoreCase(response.optString("status", ""))
@@ -1179,6 +1233,7 @@ public final class BalanceActionViewModel extends AndroidViewModel {
             return "/app/xtu-transfer";
         }
         if (BalanceActionActivity.ACTION_SELL.equals(action)) return "/app/join-system-sellers";
+        if (BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) return "/app/cancel-system-sellers";
         if (BalanceActionActivity.ACTION_WITHDRAW.equals(action)) return "/app/xtu2wallet";
         return "OneX financial action";
     }

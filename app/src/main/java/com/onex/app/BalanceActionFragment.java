@@ -102,6 +102,12 @@ public final class BalanceActionFragment extends Fragment {
     private boolean sellerResSelectionTouched;
     private BalanceActionViewModel.SellerCampaignPreferenceState sellerPreferenceState;
     private final Handler depositRefreshHandler = new Handler(Looper.getMainLooper());
+    private final Handler sellerCancellationHandler = new Handler(Looper.getMainLooper());
+    private final Runnable sellerCancellationEligibilityRefreshRunnable = () -> {
+        if (!isAdded() || !isResumed() || !BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)
+                || viewModel == null || debugPreview) return;
+        viewModel.refreshSellerCampaignPreference();
+    };
     private final Runnable depositRefreshRunnable = new Runnable() {
         @Override
         public void run() {
@@ -178,6 +184,9 @@ public final class BalanceActionFragment extends Fragment {
                 getViewLifecycleOwner(), this::renderSellerCampaignPreference);
         if (BalanceActionActivity.ACTION_SELL.equals(action)) {
             selectSellerRes(debugPreview ? 50 : viewModel.getCachedSellerResPercentage());
+            if (!debugPreview) viewModel.refreshSellerCampaignPreference();
+        } else if (BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {
+            submitButton.setEnabled(false);
             if (!debugPreview) viewModel.refreshSellerCampaignPreference();
         }
     }
@@ -306,6 +315,15 @@ public final class BalanceActionFragment extends Fragment {
                     sellerMarketInfo.setText(R.string.balance_action_seller_market_intro);
                 }
                 break;
+            case BalanceActionActivity.ACTION_SELL_CANCEL:
+                titleRes = R.string.balance_action_title_seller_cancel;
+                rulesRes = R.string.balance_action_rules_seller_cancel;
+                submitRes = R.string.balance_action_submit_seller_cancel;
+                heading.setText(R.string.balance_action_heading_seller_cancel);
+                sellerResCard.setVisibility(View.GONE);
+                feeDisclosureCard.setVisibility(View.GONE);
+                submitButton.setEnabled(false);
+                break;
             case BalanceActionActivity.ACTION_WITHDRAW:
                 titleRes = R.string.balance_action_title_withdraw;
                 rulesRes = R.string.balance_action_rules_withdraw;
@@ -355,7 +373,9 @@ public final class BalanceActionFragment extends Fragment {
         }
         requireActivity().setTitle(titleRes);
         if (BalanceActionActivity.ACTION_TRANSFER.equals(action)) updateTransferModeUi();
-        renderFeeDisclosure(viewModel.getFeeDisclosureResult().getValue());
+        if (!BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {
+            renderFeeDisclosure(viewModel.getFeeDisclosureResult().getValue());
+        }
     }
 
     private void openFaq() {
@@ -436,9 +456,13 @@ public final class BalanceActionFragment extends Fragment {
 
     private void renderSellerCampaignPreference(
             BalanceActionViewModel.SellerCampaignPreferenceState state) {
-        if (!isAdded() || state == null
-                || !BalanceActionActivity.ACTION_SELL.equals(action)) return;
+        if (!isAdded() || state == null) return;
         sellerPreferenceState = state;
+        if (BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {
+            renderSellerCancellationAvailability(state);
+            return;
+        }
+        if (!BalanceActionActivity.ACTION_SELL.equals(action)) return;
         if (!sellerResSelectionTouched && state.serverConfirmed) {
             selectSellerRes(state.selectedPercentage);
         } else {
@@ -446,6 +470,41 @@ public final class BalanceActionFragment extends Fragment {
         }
         setSellerResButtonsEnabled(!state.loading && !state.campaignActive
                 && !(state.sellerMarketStatusKnown && state.sellerMarketSuspended));
+    }
+
+    private void renderSellerCancellationAvailability(
+            BalanceActionViewModel.SellerCampaignPreferenceState state) {
+        if (submitButton == null || rules == null) return;
+        if (!state.campaignActive || state.sellerReserveConsumed || state.sellerCancellationEligible
+                || !state.sellerCancellationKnown || state.loading || !state.serverConfirmed) {
+            sellerCancellationHandler.removeCallbacks(sellerCancellationEligibilityRefreshRunnable);
+        }
+        boolean enabled = state.serverConfirmed && !state.loading && state.campaignActive
+                && state.sellerCancellationKnown && state.sellerCancellationEligible;
+        submitButton.setEnabled(enabled);
+        if (state.loading || !state.serverConfirmed) {
+            rules.setText(R.string.balance_action_seller_cancel_status_checking);
+        } else if (!state.campaignActive) {
+            rules.setText(R.string.balance_action_seller_cancel_not_active);
+        } else if (!state.sellerCancellationKnown) {
+            rules.setText(R.string.balance_action_seller_cancel_status_unavailable);
+        } else if (state.sellerReserveConsumed) {
+            sellerCancellationHandler.removeCallbacks(sellerCancellationEligibilityRefreshRunnable);
+            rules.setText(R.string.balance_action_seller_cancel_reserve_used);
+        } else if (state.getSellerCancellationRemainingMsNow() > 0L) {
+            long remainingMs = state.getSellerCancellationRemainingMsNow();
+            long remainingMinutes = (remainingMs + 59_999L) / 60_000L;
+            rules.setText(getString(R.string.balance_action_seller_cancel_wait,
+                    Math.max(1L, remainingMinutes)));
+            sellerCancellationHandler.removeCallbacks(sellerCancellationEligibilityRefreshRunnable);
+            sellerCancellationHandler.postDelayed(sellerCancellationEligibilityRefreshRunnable,
+                    remainingMs + 300L);
+        } else if (state.sellerCancellationEligible) {
+            sellerCancellationHandler.removeCallbacks(sellerCancellationEligibilityRefreshRunnable);
+            rules.setText(R.string.balance_action_rules_seller_cancel);
+        } else {
+            rules.setText(R.string.balance_action_seller_cancel_status_unavailable);
+        }
     }
 
     private void updateSellerResPreview() {
@@ -674,7 +733,11 @@ public final class BalanceActionFragment extends Fragment {
             renderFeeDisclosure(feeDisclosureState);
             return;
         }
-        viewModel.refreshFeeDisclosure(false);
+        if (BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {
+            viewModel.refreshSellerCampaignPreference();
+        } else {
+            viewModel.refreshFeeDisclosure(false);
+        }
         if (BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
             viewModel.refreshDepositOverview(true);
             depositRefreshHandler.removeCallbacks(depositRefreshRunnable);
@@ -688,6 +751,7 @@ public final class BalanceActionFragment extends Fragment {
     @Override
     public void onPause() {
         depositRefreshHandler.removeCallbacks(depositRefreshRunnable);
+        sellerCancellationHandler.removeCallbacks(sellerCancellationEligibilityRefreshRunnable);
         super.onPause();
     }
 
@@ -828,7 +892,8 @@ public final class BalanceActionFragment extends Fragment {
     }
 
     private void renderFeeDisclosure(@Nullable BalanceActionViewModel.FeeDisclosureState state) {
-        if (!isAdded() || feeDisclosureText == null || feeDisclosureCard == null) return;
+        if (!isAdded() || feeDisclosureText == null || feeDisclosureCard == null
+                || BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) return;
         feeDisclosureState = state;
         feeDisclosureCard.setVisibility(View.VISIBLE);
         if (debugPreview) {
@@ -918,7 +983,8 @@ public final class BalanceActionFragment extends Fragment {
     private void onSubmitClicked() {
         if (viewModel == null || viewModel.isRunning()) return;
         clearFieldErrors();
-        if (!debugPreview && !isFeeDisclosureReady()) {
+        if (!BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)
+                && !debugPreview && !isFeeDisclosureReady()) {
             viewModel.refreshFeeDisclosure(true);
             Snackbar.make(root, R.string.balance_action_fee_unavailable,
                     Snackbar.LENGTH_LONG).show();
@@ -1010,17 +1076,22 @@ public final class BalanceActionFragment extends Fragment {
         } else if (BalanceActionActivity.ACTION_SELL.equals(action)) {
             confirmationMessage = R.string.balance_action_confirm_seller_campaign;
             confirmationText = getSellerResConfirmationText(selectedSellerRes);
+        } else if (BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {
+            confirmationMessage = R.string.balance_action_confirm_seller_cancel;
+            confirmationText = getString(confirmationMessage);
         } else {
             confirmationMessage = R.string.balance_action_confirm_withdrawal;
             confirmationText = getString(confirmationMessage, amount);
         }
-        if (!debugPreview && !isFeeDisclosureReady()) {
+        if (!BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)
+                && !debugPreview && !isFeeDisclosureReady()) {
             viewModel.refreshFeeDisclosure(true);
             Snackbar.make(root, R.string.balance_action_fee_unavailable,
                     Snackbar.LENGTH_LONG).show();
             return;
         }
-        String feeDisclosure = buildFeeDisclosureMessage(feeDisclosureState);
+        String feeDisclosure = BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)
+                ? "" : buildFeeDisclosureMessage(feeDisclosureState);
         if (feeDisclosure != null && !feeDisclosure.isEmpty()) {
             confirmationText += "\n\n" + getString(R.string.balance_action_fee_confirmation_title)
                     + "\n" + feeDisclosure;
@@ -1141,11 +1212,18 @@ public final class BalanceActionFragment extends Fragment {
 
     private void renderResult(BalanceActionViewModel.ResultState state) {
         if (!isAdded() || state == null || !action.equals(state.action)) return;
-        submitButton.setEnabled(!state.loading && (!isSystemDisbursementMode()
-                || (viewModel != null && viewModel.getDisbursementStatusResult().getValue() != null
-                && viewModel.getDisbursementStatusResult().getValue().available
-                && !viewModel.getDisbursementStatusResult().getValue().loading
-                && !viewModel.getDisbursementStatusResult().getValue().networkUnavailable)));
+        if (BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {
+            submitButton.setEnabled(!state.loading && sellerPreferenceState != null
+                    && sellerPreferenceState.serverConfirmed
+                    && sellerPreferenceState.sellerCancellationEligible
+                    && sellerPreferenceState.campaignActive && !state.success);
+        } else {
+            submitButton.setEnabled(!state.loading && (!isSystemDisbursementMode()
+                    || (viewModel != null && viewModel.getDisbursementStatusResult().getValue() != null
+                    && viewModel.getDisbursementStatusResult().getValue().available
+                    && !viewModel.getDisbursementStatusResult().getValue().loading
+                    && !viewModel.getDisbursementStatusResult().getValue().networkUnavailable)));
+        }
         boolean sellerCampaignLocked = BalanceActionActivity.ACTION_SELL.equals(action)
                 && (state.success || (state.response != null
                 && "seller_status_active".equals(state.response.optString("reason", "")))
@@ -1168,8 +1246,10 @@ public final class BalanceActionFragment extends Fragment {
         if (!state.success && state.networkUnavailable) {
             if (BalanceActionActivity.ACTION_SELL.equals(action)) {
                 restoreSellerSelection(-1);
-                if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
             }
+            if ((BalanceActionActivity.ACTION_SELL.equals(action)
+                    || BalanceActionActivity.ACTION_SELL_CANCEL.equals(action))
+                    && viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
             if (requireActivity() instanceof BalanceActionActivity) {
                 ((BalanceActionActivity) requireActivity()).refreshNetworkWarning();
             }
@@ -1209,13 +1289,19 @@ public final class BalanceActionFragment extends Fragment {
                 }
             } else if (BalanceActionActivity.ACTION_SELL.equals(action)) {
                 renderSellerCampaignActivated(state.response);
+            } else if (BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {
+                resultTitle.setText(R.string.balance_action_seller_cancel_success_title);
+                resultText.setText(R.string.balance_action_seller_cancel_success_message);
+                statusButton.setVisibility(View.GONE);
+                requireActivity().setResult(Activity.RESULT_OK);
             } else if (BalanceActionActivity.ACTION_WITHDRAW.equals(action)) {
                 renderWithdrawalAccepted(state.response);
             }
             // A deposit-instructions response is not a credited transaction. All accepted
             // financial/account operations are checked incrementally; later deposit credits
             // are detected by HomeActivity when its returned balances actually change.
-            if (!BalanceActionActivity.ACTION_DEPOSIT.equals(action)) {
+            if (!BalanceActionActivity.ACTION_DEPOSIT.equals(action)
+                    && !BalanceActionActivity.ACTION_SELL_CANCEL.equals(action)) {
                 requestHistorySyncAfterFinancialAction();
             }
             return;
@@ -1383,6 +1469,7 @@ public final class BalanceActionFragment extends Fragment {
         String endpoint = BalanceActionActivity.ACTION_DEPOSIT.equals(action) ? "/app/deposit"
                 : BalanceActionActivity.ACTION_TRANSFER.equals(action) ? "/app/xtu-transfer"
                 : BalanceActionActivity.ACTION_SELL.equals(action) ? "/app/join-system-sellers"
+                : BalanceActionActivity.ACTION_SELL_CANCEL.equals(action) ? "/app/cancel-system-sellers"
                 : "/app/xtu2wallet";
         if (FailureLogManager.extractServerFailureReason(endpoint, response,
                 response.optInt("_http_status", 200)) == null) {
@@ -1433,6 +1520,25 @@ public final class BalanceActionFragment extends Fragment {
             case "seller_campaign_unresolved":
                 restoreSellerSelection(response.optInt("seller_res", -1));
                 showError(R.string.balance_action_seller_campaign_already_active);
+                if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
+                return;
+            case "seller_cancellation_too_early": {
+                long remainingMs = Math.max(0L, response.optLong("seller_campaign_cancel_remaining_ms", 0L));
+                long minutes = Math.max(1L, (remainingMs + 59_999L) / 60_000L);
+                showError(getString(R.string.balance_action_seller_cancel_wait, minutes));
+                if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
+                return;
+            }
+            case "seller_reserve_already_consumed":
+                showError(R.string.balance_action_seller_cancel_reserve_used);
+                if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
+                return;
+            case "seller_campaign_not_active":
+                showError(R.string.balance_action_seller_cancel_not_active);
+                if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
+                return;
+            case "seller_campaign_pending_review":
+                showError(R.string.balance_action_seller_cancel_pending_review);
                 if (viewModel != null && !debugPreview) viewModel.refreshSellerCampaignPreference();
                 return;
             case "global_disbursement_in_progress":

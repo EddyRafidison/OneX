@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -30,6 +31,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.ArrayAdapter;
 import android.widget.AdapterView;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.Spinner;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -54,7 +56,6 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.color.MaterialColors;
@@ -97,11 +98,26 @@ public final class HomeActivity extends AppCompatActivity {
     private DrawerLayout drawerLayout;
     private ImageButton accountInfoButton;
     private ImageButton notificationButton;
-    private BadgeDrawable notificationBadge;
-    private BadgeDrawable xtuFreeDepositBadge;
+    private TextView notificationBadge;
+    private View xtuFreeDepositBadge;
+    private TextView sellerCampaignBadge;
+    private static final int DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT = 3;
+    private boolean sellerCampaignStateKnown;
+    private boolean sellerCampaignActive;
+    private boolean sellerNavigationPending;
+    private final Runnable sellerNavigationTimeoutRunnable = () -> {
+        if (!sellerNavigationPending || sellerCampaignStateKnown || isFinishing() || isDestroyed()) return;
+        sellerNavigationPending = false;
+        showMessage(getString(R.string.home_seller_status_unavailable));
+    };
     private TextView transferDialogBalanceText;
     private ImageButton transferDialogVisibilityButton;
     private androidx.appcompat.app.AlertDialog transferOptionsDialog;
+    private androidx.appcompat.app.AlertDialog zeroBalancePromptDialog;
+    private boolean zeroBalancePromptPending;
+    private boolean zeroBalancePromptShownThisSession;
+    private boolean hasReceivedValidXtuBalance;
+    private JSONObject deferredLegalDocumentUpdates;
     private boolean transferDialogBalanceVisible;
     private String latestXtuFreeDepositCreditId = "0";
     private String acknowledgedXtuFreeDepositCreditId = "0";
@@ -124,12 +140,14 @@ public final class HomeActivity extends AppCompatActivity {
     private TextView profitStartPriceValue;
     private TextView profitCurrentPriceValue;
     private TextView profitTargetPriceValue;
+    private TextView profitSellerHoldNoticeValue;
     private androidx.appcompat.app.AlertDialog adminAnnouncementDialog;
     private JSONObject pendingAdminAnnouncement;
     private long pendingAdminAnnouncementReceivedElapsedRealtimeMs;
     private String deferredAdminAnnouncementIdThisSession = "";
     private String acknowledgedAdminAnnouncementId = "";
     private static final String STATE_DEFERRED_ADMIN_ANNOUNCEMENT = "deferred_admin_announcement_id";
+    private static final String STATE_ZERO_BALANCE_PROMPT_SHOWN = "zero_balance_prompt_shown";
     private Snackbar pendingXtuSnackbar;
     private String pendingXtuAlertMessage = "";
     private String pendingXtuFingerprint = "";
@@ -183,6 +201,7 @@ public final class HomeActivity extends AppCompatActivity {
         return thread;
     });
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable zeroBalancePromptRunnable = this::maybeShowPendingZeroBalancePrompt;
     private Runnable failureNavigationRunnable;
     private boolean failureReturnPending;
     private int pendingFailureMessageRes;
@@ -210,6 +229,9 @@ public final class HomeActivity extends AppCompatActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         outState.putString(STATE_DEFERRED_ADMIN_ANNOUNCEMENT, deferredAdminAnnouncementIdThisSession);
+        outState.putBoolean(STATE_ZERO_BALANCE_PROMPT_SHOWN,
+                zeroBalancePromptShownThisSession
+                        && (zeroBalancePromptDialog == null || !zeroBalancePromptDialog.isShowing()));
         super.onSaveInstanceState(outState);
     }
 
@@ -219,6 +241,8 @@ public final class HomeActivity extends AppCompatActivity {
         if (savedInstanceState != null) {
             deferredAdminAnnouncementIdThisSession = savedInstanceState.getString(
                     STATE_DEFERRED_ADMIN_ANNOUNCEMENT, "");
+            zeroBalancePromptShownThisSession = savedInstanceState.getBoolean(
+                    STATE_ZERO_BALANCE_PROMPT_SHOWN, false);
         }
         debugPreview = DebugPreview.isEnabled(getIntent());
         legalDocumentLauncher = registerForActivityResult(
@@ -249,6 +273,11 @@ public final class HomeActivity extends AppCompatActivity {
                 syncNotifications(true);
             }
         });
+        networkStatusMonitor.setOnUnavailableInternetListener(() -> {
+            if (authenticated && !isFinishing() && !isDestroyed()) {
+                updateSellerCampaignBadge(null);
+            }
+        });
         drawerLayout = findViewById(R.id.homeDrawerLayout);
         accountInfoButton = findViewById(R.id.btnAccountInfo);
         ImageButton faqButton = findViewById(R.id.btnHomeFaq);
@@ -275,8 +304,9 @@ public final class HomeActivity extends AppCompatActivity {
         profitStartPriceValue = findViewById(R.id.tvProfitStartPrice);
         profitCurrentPriceValue = findViewById(R.id.tvProfitCurrentPrice);
         profitTargetPriceValue = findViewById(R.id.tvProfitTargetPrice);
+        profitSellerHoldNoticeValue = findViewById(R.id.tvProfitSellerHoldNotice);
         pendingXtuWarningButton.setOnClickListener(v -> showPendingXtuSnackbar());
-        renderProfitDetails(false, "0", "0", "0");
+        renderProfitDetails(null, null, null, null);
         balanceVisibilityButton.setOnClickListener(v -> {
             balancesVisible = !balancesVisible;
             renderBalanceValues();
@@ -290,6 +320,7 @@ public final class HomeActivity extends AppCompatActivity {
         balanceInitialAssetScroll.addOnLayoutChangeListener(balanceWidthListener);
         bindBalanceActions();
         initializeXtuFreeDepositBadge();
+        initializeSellerCampaignBadge();
         renderBalanceValues();
         drawerSessionStatus = findViewById(R.id.tvDrawerSessionStatus);
         drawerQrUsername = findViewById(R.id.tvDrawerQrUsername);
@@ -318,6 +349,7 @@ public final class HomeActivity extends AppCompatActivity {
             @Override
             public void onDrawerClosed(View drawerView) {
                 updateDrawerToggle(false);
+                mainHandler.post(HomeActivity.this::resumeDeferredHomeDialogs);
             }
         });
         accountInfoButton.setOnClickListener(v -> toggleAccountDrawer());
@@ -332,6 +364,11 @@ public final class HomeActivity extends AppCompatActivity {
             viewModel = new ViewModelProvider(this).get(SignInViewModel.class);
             viewModel.getState().observe(this, this::renderState);
             viewModel.getAccountSnapshot().observe(this, this::renderAccountSnapshot);
+            viewModel.getAccountSnapshotUnavailable().observe(this, unavailable -> {
+                if (Boolean.TRUE.equals(unavailable)) {
+                    updateSellerCampaignBadge(null);
+                }
+            });
             viewModel.start(OneXApp.consumePendingSignIn());
             String initialUsername = viewModel.getUsername().isEmpty()
                     ? "XUSER-000000" : viewModel.getUsername();
@@ -359,6 +396,8 @@ public final class HomeActivity extends AppCompatActivity {
         latestBalanceXtu = "";
         latestBalanceInitialAsset = "";
         latestFreeXtuBalance = "";
+        hasReceivedValidXtuBalance = false;
+        zeroBalancePromptPending = false;
         if (pendingXtuWarningButton != null) pendingXtuWarningButton.setVisibility(View.GONE);
         if (authProgress != null) authProgress.setVisibility(View.GONE);
 
@@ -367,6 +406,18 @@ public final class HomeActivity extends AppCompatActivity {
         notificationSyncOffline = false;
         notificationButton.setEnabled(true);
         notificationButton.setAlpha(1f);
+        // Visual-only markers make all three Home badges testable in Debug Preview.
+        // They do not create Room notification rows or financial/deposit records.
+        updateSellerCampaignBadge(null);
+        updateNotificationBadge(DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT);
+        if (xtuFreeDepositBadge != null) {
+            xtuFreeDepositBadge.setVisibility(View.VISIBLE);
+            ImageButton transferButton = findViewById(R.id.btnTransfer);
+            if (transferButton != null) {
+                transferButton.setContentDescription(
+                        getString(R.string.debug_preview_transfer_badge_desc));
+            }
+        }
         drawerSessionStatus.setText(R.string.debug_preview_status);
         drawerFullName.setText(R.string.debug_preview_profile);
         drawerBirthdate.setText(R.string.debug_preview_not_available);
@@ -750,6 +801,7 @@ public final class HomeActivity extends AppCompatActivity {
                     && !pendingXtuFingerprint.equals(acknowledgedPendingXtuFingerprint)) {
                 mainHandler.post(this::showPendingXtuSnackbar);
             }
+            mainHandler.post(this::resumeDeferredHomeDialogs);
         }
     }
 
@@ -757,6 +809,7 @@ public final class HomeActivity extends AppCompatActivity {
     protected void onStop() {
         if (notificationPopup != null && notificationPopup.isShowing()) notificationPopup.dismiss();
         mainHandler.removeCallbacks(accountRefreshRunnable);
+        mainHandler.removeCallbacks(zeroBalancePromptRunnable);
         if (authenticated && !isFinishing()) refreshOnNextResume = true;
         if (failureNavigationRunnable != null) {
             mainHandler.removeCallbacks(failureNavigationRunnable);
@@ -808,6 +861,7 @@ public final class HomeActivity extends AppCompatActivity {
                 authenticated = true;
                 initializeHomeHistoryPreview();
                 updateAccountProfile(state.response);
+                updateSellerCampaignBadge(state.response);
                 updatePendingXtuWarning(state.response, true);
                 updateAdminAnnouncement(state.response);
                 long expiresAt = state.response == null
@@ -1040,51 +1094,83 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     /**
-     * Uses Material Components' BadgeDrawable instead of a hand-built TextView badge.
-     * The drawable is hosted in the notification button's ViewOverlay, so no additional
-     * view is inserted into the Toolbar hierarchy.
+     * Creates the notification badge as a real child of its FrameLayout host.
+     * A child view stays inside the measured layout and is not clipped by the
+     * ImageButton's ViewOverlay when the badge extends beyond the icon bounds.
      */
     private void initializeNotificationBadge() {
         if (notificationButton == null || notificationBadge != null) return;
-
-        notificationBadge = BadgeDrawable.create(this);
-        notificationBadge.setBadgeGravity(BadgeDrawable.TOP_END);
-        notificationBadge.setBackgroundColor(ContextCompat.getColor(this, R.color.notification_badge_background));
-        notificationBadge.setBadgeTextColor(Color.WHITE);
-        notificationBadge.setMaxCharacterCount(3);
-        notificationBadge.setHorizontalOffset(dp(3));
-        notificationBadge.setVerticalOffset(dp(3));
-        notificationBadge.setVisible(false);
-
-        // The button may not be measured yet during onCreate. Update the badge coordinates
-        // after layout and whenever the anchor dimensions change (rotation/multi-window).
-        notificationButton.addOnLayoutChangeListener((view, left, top, right, bottom,
-                                                       oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (notificationBadge != null) {
-                notificationBadge.updateBadgeCoordinates(notificationButton);
-            }
-        });
-        notificationButton.post(() -> {
-            if (isFinishing() || isDestroyed() || notificationButton == null
-                    || notificationBadge == null) return;
-            notificationBadge.updateBadgeCoordinates(notificationButton);
-            notificationButton.getOverlay().add(notificationBadge);
-        });
+        FrameLayout badgeHost = findViewById(R.id.notificationButtonContainer);
+        if (badgeHost == null) return;
+        notificationBadge = createBadgeLabel(badgeHost, 18, 18, 9f, 3,
+                ContextCompat.getColor(this, R.color.notification_badge_background));
+        notificationBadge.setVisibility(View.GONE);
     }
 
     private void updateNotificationBadge(int unreadCount) {
         if (notificationBadge == null || notificationButton == null) return;
-        int count = Math.max(0, unreadCount);
+        int count = debugPreview
+                ? DEBUG_PREVIEW_NOTIFICATION_BADGE_COUNT : Math.max(0, unreadCount);
         if (count == 0) {
-            notificationBadge.clearNumber();
-            notificationBadge.setVisible(false);
+            notificationBadge.setText("");
+            notificationBadge.setVisibility(View.GONE);
             notificationButton.setContentDescription(getString(R.string.notifications_open));
             return;
         }
-        notificationBadge.setNumber(count);
-        notificationBadge.setVisible(true);
-        notificationButton.setContentDescription(getString(
-                R.string.notifications_badge_content_description, count));
+        notificationBadge.setText(count > 99 ? "99+" : String.valueOf(count));
+        notificationBadge.setVisibility(View.VISIBLE);
+        notificationButton.setContentDescription(getString(debugPreview
+                ? R.string.debug_preview_notification_badge_desc
+                : R.string.notifications_badge_content_description, count));
+    }
+
+    private TextView createBadgeLabel(FrameLayout host, int minWidthDp, int heightDp,
+                                      float textSizeSp, int horizontalPaddingDp, int color) {
+        TextView badge = new TextView(this);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(heightDp), Gravity.TOP | Gravity.END);
+        params.topMargin = dp(1);
+        params.setMarginEnd(dp(1));
+        badge.setLayoutParams(params);
+        badge.setMinWidth(dp(minWidthDp));
+        badge.setGravity(Gravity.CENTER);
+        badge.setTextColor(Color.WHITE);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp);
+        badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        badge.setIncludeFontPadding(false);
+        badge.setPadding(dp(horizontalPaddingDp), 0, dp(horizontalPaddingDp), 0);
+        badge.setBackground(createBadgeBackground(color, dp(heightDp) / 2f));
+        badge.setElevation(dp(12));
+        badge.setClickable(false);
+        badge.setFocusable(false);
+        badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        host.addView(badge);
+        return badge;
+    }
+
+    private View createBadgeDot(FrameLayout host) {
+        View dot = new View(this);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(10), dp(10), Gravity.TOP | Gravity.END);
+        params.topMargin = dp(2);
+        params.setMarginEnd(dp(2));
+        dot.setLayoutParams(params);
+        GradientDrawable background = createBadgeBackground(Color.rgb(211, 47, 47), dp(5));
+        background.setStroke(dp(1), Color.WHITE);
+        dot.setBackground(background);
+        dot.setElevation(dp(12));
+        dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        host.addView(dot);
+        dot.setVisibility(View.GONE);
+        return dot;
+    }
+
+    private GradientDrawable createBadgeBackground(int color, float cornerRadiusPx) {
+        GradientDrawable background = new GradientDrawable();
+        background.setShape(GradientDrawable.RECTANGLE);
+        background.setColor(color);
+        background.setCornerRadius(cornerRadiusPx);
+        return background;
     }
 
     private void toggleNotificationsPopup() {
@@ -1120,6 +1206,8 @@ public final class HomeActivity extends AppCompatActivity {
             notificationPopup.setAdapter(notificationPopupAdapter);
             notificationPopup.setOnItemClickListener((parent, view, position, id) ->
                     notificationPopupAdapter.dispatchClick(position));
+            notificationPopup.setOnDismissListener(() ->
+                    mainHandler.post(this::resumeDeferredHomeDialogs));
             notificationPopup.setModal(true);
             notificationPopup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
             notificationPopup.setDropDownGravity(Gravity.START);
@@ -1249,17 +1337,18 @@ public final class HomeActivity extends AppCompatActivity {
     private void renderAccountSnapshot(JSONObject response) {
         if (response == null || !authenticated || isFinishing() || isDestroyed()) return;
         renderBalances(response);
+        updateSellerCampaignBadge(response);
         updatePendingXtuWarning(response, true);
-        boolean profitActive = response.optBoolean("profit_active",
-                response.optBoolean("accumulator_active",
-                        "watching".equalsIgnoreCase(response.optString("remuneration_status", ""))));
-        String startPrice = response.optString("profit_start_price",
-                response.optString("base_price", "0"));
-        String currentPrice = response.optString("profit_current_price",
-                response.optString("global_unit_price", response.optString("unit_price", "0")));
-        String targetPrice = response.optString("profit_target_price",
-                response.optString("target_price", startPrice));
+        Boolean profitActive = readProfitActiveState(response);
+        String startPrice = readFirstNonEmptyValue(response, "profit_start_price", "base_price");
+        String currentPrice = readFirstNonEmptyValue(response, "profit_current_price", "global_unit_price", "unit_price");
+        String targetPrice = readFirstNonEmptyValue(response, "profit_target_price", "target_price");
         renderProfitDetails(profitActive, startPrice, currentPrice, targetPrice);
+        Boolean sellerHold = readNullableBoolean(response, "profit_cycle_restart_blocked_by_seller");
+        if (sellerHold == null && sellerCampaignStateKnown) sellerHold = sellerCampaignActive;
+        if (profitSellerHoldNoticeValue != null) {
+            profitSellerHoldNoticeValue.setVisibility(Boolean.TRUE.equals(sellerHold) ? View.VISIBLE : View.GONE);
+        }
         JSONObject profile = response.optJSONObject("account_profile");
         if (profile == null) profile = response;
         updateAccountProfile(profile);
@@ -1279,7 +1368,10 @@ public final class HomeActivity extends AppCompatActivity {
                 xtu = response.optString("msg", "").trim();
             }
             String initial = response.optString("balance_initial_asset", "").trim();
-            if (!xtu.isEmpty() && !"null".equalsIgnoreCase(xtu)) latestBalanceXtu = xtu;
+            if (isValidXtuBalanceAmount(xtu)) {
+                latestBalanceXtu = xtu;
+                hasReceivedValidXtuBalance = true;
+            }
             if (!initial.isEmpty() && !"null".equalsIgnoreCase(initial)) {
                 latestBalanceInitialAsset = initial;
             }
@@ -1305,6 +1397,382 @@ public final class HomeActivity extends AppCompatActivity {
             if (balanceChanged) syncTransactionHistory();
         }
         renderBalanceValues();
+        updateZeroBalancePromptState();
+    }
+
+    private boolean isValidXtuBalanceAmount(String value) {
+        if (value == null || value.trim().isEmpty() || value.length() > 80) return false;
+        try {
+            // The legacy server field `msg` is numeric and may be serialized in exponent form.
+            // BigDecimal parses that representation exactly; no double comparison is used here.
+            BigDecimal amount = new BigDecimal(value.trim());
+            return amount.signum() >= 0;
+        } catch (NumberFormatException invalid) {
+            return false;
+        }
+    }
+
+    private boolean isMainXtuBalanceZero() {
+        if (!hasReceivedValidXtuBalance || !isValidXtuBalanceAmount(latestBalanceXtu)) return false;
+        try {
+            return new BigDecimal(latestBalanceXtu).compareTo(BigDecimal.ZERO) == 0;
+        } catch (NumberFormatException invalid) {
+            return false;
+        }
+    }
+
+    private void updateZeroBalancePromptState() {
+        if (!authenticated || debugPreview || !hasReceivedValidXtuBalance) return;
+        if (!isMainXtuBalanceZero()) {
+            zeroBalancePromptPending = false;
+            mainHandler.removeCallbacks(zeroBalancePromptRunnable);
+            if (zeroBalancePromptDialog != null && zeroBalancePromptDialog.isShowing()) {
+                zeroBalancePromptDialog.dismiss();
+            }
+            return;
+        }
+        if (zeroBalancePromptShownThisSession) return;
+        zeroBalancePromptPending = true;
+        scheduleZeroBalancePrompt();
+    }
+
+    private void scheduleZeroBalancePrompt() {
+        if (!zeroBalancePromptPending || zeroBalancePromptShownThisSession
+                || isFinishing() || isDestroyed()) return;
+        mainHandler.removeCallbacks(zeroBalancePromptRunnable);
+        mainHandler.postDelayed(zeroBalancePromptRunnable, 900L);
+    }
+
+    private boolean isHomeDialogQueueReady() {
+        if (!authenticated || debugPreview || navigationHandled || isFinishing() || isDestroyed()
+                || !getLifecycle().getCurrentState().isAtLeast(
+                        androidx.lifecycle.Lifecycle.State.RESUMED)) return false;
+        if (seedDialogShowing || passwordDialogShowing || legalUpdateDialogShowing) return false;
+        if (hasPendingLegalDocumentUpdate() || hasPendingAdminAnnouncementToShow()) return false;
+        if (transferOptionsDialog != null && transferOptionsDialog.isShowing()) return false;
+        if (adminAnnouncementDialog != null && adminAnnouncementDialog.isShowing()) return false;
+        if (zeroBalancePromptDialog != null && zeroBalancePromptDialog.isShowing()) return false;
+        if (notificationPopup != null && notificationPopup.isShowing()) return false;
+        if (drawerLayout != null && (drawerLayout.isDrawerVisible(GravityCompat.START)
+                || drawerLayout.isDrawerVisible(GravityCompat.END))) return false;
+        return !hasVisibleDialogFragment(getSupportFragmentManager());
+    }
+
+    private boolean hasPendingLegalDocumentUpdate() {
+        if (deferredLegalDocumentUpdates == null) return false;
+        for (String documentType : new String[]{"terms", "privacy"}) {
+            JSONObject status = deferredLegalDocumentUpdates.optJSONObject(documentType);
+            if (status == null || !status.optBoolean("updated", false)) continue;
+            String version = status.optString("current_version", "").trim();
+            if (version.matches("[a-f0-9]{64}")
+                    && !promptedLegalVersions.contains(documentType + ":" + version)) return true;
+        }
+        return false;
+    }
+
+    private boolean hasPendingAdminAnnouncementToShow() {
+        if (pendingAdminAnnouncement == null || !isPendingAdminAnnouncementValidNow()) return false;
+        String id = pendingAdminAnnouncement.optString("announcement_id", "").trim();
+        return !id.isEmpty() && !id.equals(deferredAdminAnnouncementIdThisSession)
+                && !id.equals(acknowledgedAdminAnnouncementId);
+    }
+
+    private boolean hasVisibleDialogFragment(androidx.fragment.app.FragmentManager manager) {
+        for (androidx.fragment.app.Fragment fragment : manager.getFragments()) {
+            if (fragment instanceof androidx.fragment.app.DialogFragment) {
+                android.app.Dialog dialog = ((androidx.fragment.app.DialogFragment) fragment).getDialog();
+                if (dialog != null && dialog.isShowing()) return true;
+            }
+            if (fragment.isAdded() && hasVisibleDialogFragment(fragment.getChildFragmentManager())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Serializes HomeActivity dialogs: legal updates, admin announcements, then balance guidance. */
+    private void resumeDeferredHomeDialogs() {
+        if (!authenticated || debugPreview || isFinishing() || isDestroyed()
+                || !getLifecycle().getCurrentState().isAtLeast(
+                        androidx.lifecycle.Lifecycle.State.RESUMED)) return;
+        if (notificationPopup != null && notificationPopup.isShowing()) return;
+        if (drawerLayout != null && (drawerLayout.isDrawerVisible(GravityCompat.START)
+                || drawerLayout.isDrawerVisible(GravityCompat.END))) return;
+        if (seedDialogShowing || passwordDialogShowing || legalUpdateDialogShowing) return;
+        if (transferOptionsDialog != null && transferOptionsDialog.isShowing()) return;
+        if (adminAnnouncementDialog != null && adminAnnouncementDialog.isShowing()) return;
+        if (zeroBalancePromptDialog != null && zeroBalancePromptDialog.isShowing()) return;
+        if (hasVisibleDialogFragment(getSupportFragmentManager())) return;
+
+        if (showNextDeferredLegalDocumentUpdate()) return;
+        maybeShowPendingAdminAnnouncement();
+        if (adminAnnouncementDialog != null && adminAnnouncementDialog.isShowing()) return;
+        scheduleZeroBalancePrompt();
+        if (zeroBalancePromptPending && !zeroBalancePromptShownThisSession) return;
+        if (sellerNavigationPending && sellerCampaignStateKnown) {
+            mainHandler.removeCallbacks(sellerNavigationTimeoutRunnable);
+            sellerNavigationPending = false;
+            openSellerCampaignPageForCurrentState();
+        }
+    }
+
+    private boolean showNextDeferredLegalDocumentUpdate() {
+        if (deferredLegalDocumentUpdates == null || legalUpdateDialogShowing
+                || isFinishing() || isDestroyed()) return false;
+        for (String documentType : new String[]{"terms", "privacy"}) {
+            JSONObject status = deferredLegalDocumentUpdates.optJSONObject(documentType);
+            if (status == null || !status.optBoolean("updated", false)) continue;
+            String version = status.optString("current_version", "").trim();
+            if (!version.matches("[a-f0-9]{64}")) continue;
+            String promptKey = documentType + ":" + version;
+            if (promptedLegalVersions.contains(promptKey)) continue;
+            promptedLegalVersions.add(promptKey);
+            legalUpdateDialogShowing = true;
+            int documentTitle = "terms".equals(documentType)
+                    ? R.string.terms_title : R.string.privacy_title;
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.legal_update_available_title)
+                    .setMessage(getString(R.string.legal_update_available_message,
+                            getString(documentTitle)))
+                    .setPositiveButton(R.string.legal_review_now, (dialog, which) ->
+                            openLegalDocument(documentType, true))
+                    .setNegativeButton(R.string.later, (dialog, which) -> dialog.dismiss())
+                    .setOnDismissListener(dialog -> {
+                        legalUpdateDialogShowing = false;
+                        mainHandler.post(this::resumeDeferredHomeDialogs);
+                    })
+                    .show();
+            return true;
+        }
+        deferredLegalDocumentUpdates = null;
+        return false;
+    }
+
+    private void maybeShowPendingZeroBalancePrompt() {
+        if (!zeroBalancePromptPending || zeroBalancePromptShownThisSession
+                || !isMainXtuBalanceZero()) return;
+        if (hasPendingLegalDocumentUpdate() || hasPendingAdminAnnouncementToShow()) {
+            mainHandler.post(this::resumeDeferredHomeDialogs);
+            return;
+        }
+        if (!isHomeDialogQueueReady()) {
+            scheduleZeroBalancePrompt();
+            return;
+        }
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_zero_xtu_balance, null, false);
+        TextView title = dialogView.findViewById(R.id.tvZeroXtuPromptTitle);
+        TextView message = dialogView.findViewById(R.id.tvZeroXtuPromptMessage);
+        MaterialButton buyButton = dialogView.findViewById(R.id.btnZeroXtuPromptBuy);
+        MaterialButton receiveButton = dialogView.findViewById(R.id.btnZeroXtuPromptReceive);
+        MaterialButton ignoreButton = dialogView.findViewById(R.id.btnZeroXtuPromptIgnore);
+        title.setText(R.string.zero_xtu_prompt_title);
+        message.setText(R.string.zero_xtu_prompt_message);
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setView(dialogView)
+                .create();
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
+        zeroBalancePromptDialog = dialog;
+        zeroBalancePromptShownThisSession = true;
+        zeroBalancePromptPending = false;
+        buyButton.setOnClickListener(view -> {
+            dialog.dismiss();
+            openBalanceActionPage(BalanceActionActivity.ACTION_DEPOSIT);
+        });
+        receiveButton.setOnClickListener(view -> {
+            dialog.dismiss();
+            // Open the account drawer so the sender can scan this user's OneX QR code
+            // and read the matching username. Do not open the outgoing P2P form here.
+            openAccountDrawerForReceiving();
+        });
+        ignoreButton.setOnClickListener(view -> dialog.dismiss());
+        dialog.setOnDismissListener(ignored -> {
+            if (zeroBalancePromptDialog == dialog) zeroBalancePromptDialog = null;
+            mainHandler.post(this::resumeDeferredHomeDialogs);
+        });
+        dialog.setOnShowListener(ignored -> {
+            android.view.Window window = dialog.getWindow();
+            if (window != null) {
+                window.setBackgroundDrawableResource(android.R.color.transparent);
+                int screenWidth = getResources().getDisplayMetrics().widthPixels;
+                int width = Math.max(dp(220), Math.min(screenWidth - dp(32), dp(460)));
+                window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+            }
+        });
+        dialog.show();
+    }
+
+    private void openAccountDrawerForReceiving() {
+        if (!canBrowseFeatures() || navigationHandled || drawerLayout == null) {
+            showMessage(getString(R.string.home_auth_in_progress_back_blocked));
+            return;
+        }
+        if (viewModel != null) {
+            String username = viewModel.getUsername();
+            if (username != null && !username.trim().isEmpty()) {
+                updateDrawerQrCode(username.trim());
+            }
+        }
+        if (!drawerLayout.isDrawerVisible(GravityCompat.END)) {
+            drawerLayout.openDrawer(GravityCompat.END);
+        }
+    }
+
+    private void openBalanceActionPage(String action) {
+        if (!canBrowseFeatures() || navigationHandled) {
+            showMessage(getString(R.string.home_auth_in_progress_back_blocked));
+            return;
+        }
+        Intent intent = new Intent(this, BalanceActionActivity.class);
+        intent.putExtra(BalanceActionActivity.EXTRA_ACTION, action);
+        DebugPreview.propagate(getIntent(), intent);
+        startActivity(intent);
+    }
+
+    private void initializeSellerCampaignBadge() {
+        ImageButton sellerButton = findViewById(R.id.btnSellDirect);
+        FrameLayout badgeHost = findViewById(R.id.sellerButtonBadgeContainer);
+        if (sellerButton == null || badgeHost == null) return;
+        sellerCampaignBadge = createBadgeLabel(badgeHost, 27, 18, 8f, 4,
+                ContextCompat.getColor(this, R.color.profit_unknown));
+        sellerCampaignBadge.setText("?");
+        sellerCampaignBadge.setVisibility(View.VISIBLE);
+        sellerButton.setContentDescription(getString(R.string.home_action_seller_unknown_desc));
+    }
+
+    private void updateSellerCampaignBadge(JSONObject response) {
+        Boolean stateKnownFlag = response == null
+                ? Boolean.FALSE : readNullableBoolean(response, "seller_campaign_state_known");
+        Boolean serverState = null;
+        if (Boolean.TRUE.equals(stateKnownFlag)) {
+            serverState = readNullableBoolean(response, "seller_campaign_active");
+            if (serverState == null && !response.isNull("seller_campaign_unresolved")) {
+                serverState = readNullableBoolean(response, "seller_campaign_unresolved");
+            }
+            if (serverState == null && response.has("seller_status") && !response.isNull("seller_status")) {
+                Object rawStatus = response.opt("seller_status");
+                Integer status = null;
+                if (rawStatus instanceof Number) {
+                    status = ((Number) rawStatus).intValue();
+                } else if (rawStatus instanceof String) {
+                    try { status = Integer.parseInt(((String) rawStatus).trim()); }
+                    catch (NumberFormatException ignored) { status = null; }
+                }
+                if (status != null && (status == 0 || status == 1 || status == 2)) {
+                    serverState = status != 0;
+                }
+            }
+            if (serverState == null) {
+                String statusText = response.optString("seller_campaign_status", "").trim();
+                if ("active".equalsIgnoreCase(statusText) || "cancel_requested".equalsIgnoreCase(statusText)) {
+                    serverState = Boolean.TRUE;
+                } else if ("expired".equalsIgnoreCase(statusText)
+                        || "cancelled".equalsIgnoreCase(statusText)
+                        || "completed".equalsIgnoreCase(statusText)) {
+                    serverState = Boolean.FALSE;
+                }
+            }
+        }
+
+        sellerCampaignStateKnown = Boolean.TRUE.equals(stateKnownFlag) && serverState != null;
+        sellerCampaignActive = Boolean.TRUE.equals(serverState);
+        if (sellerCampaignBadge != null) {
+            String badgeText = !sellerCampaignStateKnown ? "?" : (sellerCampaignActive ? "ON" : "OFF");
+            int badgeColor = !sellerCampaignStateKnown
+                    ? ContextCompat.getColor(this, R.color.profit_unknown)
+                    : (sellerCampaignActive ? Color.rgb(6, 118, 71) : Color.rgb(71, 84, 103));
+            sellerCampaignBadge.setText(badgeText);
+            sellerCampaignBadge.setBackground(createBadgeBackground(badgeColor, dp(9)));
+            sellerCampaignBadge.setVisibility(View.VISIBLE);
+            ImageButton sellerButton = findViewById(R.id.btnSellDirect);
+            if (sellerButton != null) {
+                int description = !sellerCampaignStateKnown
+                        ? R.string.home_action_seller_unknown_desc
+                        : (sellerCampaignActive ? R.string.home_action_seller_on_desc
+                                : R.string.home_action_seller_off_desc);
+                sellerButton.setContentDescription(getString(description));
+            }
+        }
+        if (sellerNavigationPending && sellerCampaignStateKnown) {
+            mainHandler.post(this::resumeDeferredHomeDialogs);
+        }
+    }
+
+    private Boolean readNullableBoolean(JSONObject source, String key) {
+        if (source == null || !source.has(key) || source.isNull(key)) return null;
+        Object value = source.opt(key);
+        if (value instanceof Boolean) return (Boolean) value;
+        if (value instanceof Number) {
+            double number = ((Number) value).doubleValue();
+            if (number == 1d) return Boolean.TRUE;
+            if (number == 0d) return Boolean.FALSE;
+            return null;
+        }
+        if (value instanceof String) {
+            String text = ((String) value).trim();
+            if ("true".equalsIgnoreCase(text) || "1".equals(text)) return Boolean.TRUE;
+            if ("false".equalsIgnoreCase(text) || "0".equals(text)) return Boolean.FALSE;
+        }
+        return null;
+    }
+
+    private Boolean readProfitActiveState(JSONObject response) {
+        if (response == null) return null;
+        // A confirmed active Seller campaign is an authoritative safety guard:
+        // the UI must display Profit OFF even if the Profit state itself is
+        // unavailable or an older server response contains stale `watching`.
+        if (Boolean.TRUE.equals(readNullableBoolean(response, "seller_campaign_active"))) {
+            return Boolean.FALSE;
+        }
+        Boolean stateKnown = readNullableBoolean(response, "profit_state_known");
+        if (!Boolean.TRUE.equals(stateKnown)) return null;
+        String status = response.optString("profit_status",
+                response.optString("remuneration_status",
+                        response.optString("accumulator_status", ""))).trim().toLowerCase(Locale.ROOT);
+        if ("paused".equals(status) || "capped".equals(status) || "off".equals(status)) {
+            return Boolean.FALSE;
+        }
+        if ("watching".equals(status) || "active".equals(status)) return Boolean.TRUE;
+        Boolean active = readNullableBoolean(response, "profit_active");
+        if (active == null) active = readNullableBoolean(response, "accumulator_active");
+        if (active != null) return active;
+        return null;
+    }
+
+    private String readFirstNonEmptyValue(JSONObject response, String... keys) {
+        if (response == null || keys == null) return null;
+        for (String key : keys) {
+            if (key == null || !response.has(key) || response.isNull(key)) continue;
+            String value = response.optString(key, "").trim();
+            if (!value.isEmpty() && !"null".equalsIgnoreCase(value)) return value;
+        }
+        return null;
+    }
+
+    /** The Seller button opens the page matching the last server-confirmed campaign state. */
+    private void openSellerCampaignPage() {
+        if (!canBrowseFeatures() || navigationHandled) {
+            showMessage(getString(R.string.home_auth_in_progress_back_blocked));
+            return;
+        }
+        if (sellerCampaignStateKnown) {
+            openSellerCampaignPageForCurrentState();
+            return;
+        }
+        sellerNavigationPending = true;
+        showMessage(getString(R.string.home_seller_status_loading));
+        mainHandler.removeCallbacks(sellerNavigationTimeoutRunnable);
+        mainHandler.postDelayed(sellerNavigationTimeoutRunnable, 36_000L);
+        requestAccountSnapshot(true);
+    }
+
+    private void openSellerCampaignPageForCurrentState() {
+        if (!sellerCampaignStateKnown || !canBrowseFeatures() || navigationHandled) return;
+        String action = sellerCampaignActive
+                ? BalanceActionActivity.ACTION_SELL_CANCEL
+                : BalanceActionActivity.ACTION_SELL;
+        openBalanceActionPage(action);
     }
 
     private void renderBalanceValues() {
@@ -1362,7 +1830,7 @@ public final class HomeActivity extends AppCompatActivity {
         int[] actionIds = {
                 R.id.btnRecharge,        // Top up
                 R.id.btnTransfer,        // Transfer
-                R.id.btnSellDirect,      // Activate the seller campaign
+                R.id.btnSellDirect,      // Open the page matching the Seller campaign state
                 R.id.btnWithdrawToWallet // Withdraw to the wallet
         };
         for (int id : actionIds) {
@@ -1383,38 +1851,21 @@ public final class HomeActivity extends AppCompatActivity {
             showTransferOptionsDialog();
             return;
         } else if (actionId == R.id.btnSellDirect) {
-            action = BalanceActionActivity.ACTION_SELL;
+            openSellerCampaignPage();
+            return;
         } else if (actionId == R.id.btnWithdrawToWallet) {
             action = BalanceActionActivity.ACTION_WITHDRAW;
         } else {
             return;
         }
-        Intent intent = new Intent(this, BalanceActionActivity.class);
-        intent.putExtra(BalanceActionActivity.EXTRA_ACTION, action);
-        DebugPreview.propagate(getIntent(), intent);
-        startActivity(intent);
+        openBalanceActionPage(action);
     }
 
     private void initializeXtuFreeDepositBadge() {
         ImageButton transferButton = findViewById(R.id.btnTransfer);
-        if (transferButton == null) return;
-        xtuFreeDepositBadge = BadgeDrawable.create(this);
-        xtuFreeDepositBadge.setBackgroundColor(Color.rgb(211, 47, 47));
-        xtuFreeDepositBadge.setBadgeGravity(BadgeDrawable.TOP_END);
-        xtuFreeDepositBadge.setHorizontalOffset(dp(5));
-        xtuFreeDepositBadge.setVerticalOffset(dp(3));
-        xtuFreeDepositBadge.setVisible(false);
-        transferButton.addOnLayoutChangeListener((view, left, top, right, bottom,
-                                                   oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (xtuFreeDepositBadge != null) {
-                xtuFreeDepositBadge.updateBadgeCoordinates(transferButton);
-            }
-        });
-        transferButton.post(() -> {
-            if (isFinishing() || isDestroyed() || xtuFreeDepositBadge == null) return;
-            xtuFreeDepositBadge.updateBadgeCoordinates(transferButton);
-            transferButton.getOverlay().add(xtuFreeDepositBadge);
-        });
+        FrameLayout badgeHost = findViewById(R.id.transferButtonBadgeContainer);
+        if (transferButton == null || badgeHost == null) return;
+        xtuFreeDepositBadge = createBadgeDot(badgeHost);
     }
 
     private void updateXtuFreeDepositBadge(JSONObject freeBalance) {
@@ -1429,7 +1880,7 @@ public final class HomeActivity extends AppCompatActivity {
         }
         boolean unseen = freeBalance.optBoolean("has_unseen_deposit", false)
                 && compareNumericIds(latestId, acknowledgedXtuFreeDepositCreditId) > 0;
-        xtuFreeDepositBadge.setVisible(unseen);
+        xtuFreeDepositBadge.setVisibility(unseen ? View.VISIBLE : View.GONE);
         ImageButton transferButton = findViewById(R.id.btnTransfer);
         if (transferButton != null) {
             transferButton.setContentDescription(getString(unseen
@@ -1503,7 +1954,9 @@ public final class HomeActivity extends AppCompatActivity {
                 boolean stillUnseen = finalResponse.optBoolean("has_unseen_deposit", false)
                         && compareNumericIds(latestXtuFreeDepositCreditId,
                         acknowledgedXtuFreeDepositCreditId) > 0;
-                if (xtuFreeDepositBadge != null) xtuFreeDepositBadge.setVisible(stillUnseen);
+                if (xtuFreeDepositBadge != null) {
+                    xtuFreeDepositBadge.setVisibility(stillUnseen ? View.VISIBLE : View.GONE);
+                }
                 ImageButton transferButton = findViewById(R.id.btnTransfer);
                 if (transferButton != null) {
                     transferButton.setContentDescription(getString(stillUnseen
@@ -1564,6 +2017,7 @@ public final class HomeActivity extends AppCompatActivity {
             transferDialogBalanceText = null;
             transferDialogVisibilityButton = null;
             transferDialogBalanceVisible = false;
+            mainHandler.post(this::resumeDeferredHomeDialogs);
         });
         transferOptionsDialog.setOnShowListener(dialog -> {
             android.view.Window window = transferOptionsDialog.getWindow();
@@ -1632,23 +2086,38 @@ public final class HomeActivity extends AppCompatActivity {
         }
     }
 
-    private void renderProfitDetails(boolean active, String startPrice, String currentPrice,
+    private void renderProfitDetails(@Nullable Boolean active, String startPrice, String currentPrice,
                                      String targetPrice) {
         if (profitStateValue != null) {
-            profitStateValue.setText(active ? R.string.profit_on : R.string.profit_off);
-            profitStateValue.setTextColor(ContextCompat.getColor(this,
-                    active ? R.color.profit_on : R.color.profit_off));
+            int stateText = active == null ? R.string.profit_unknown
+                    : (active ? R.string.profit_on : R.string.profit_off);
+            int stateColor = active == null ? R.color.profit_unknown
+                    : (active ? R.color.profit_on : R.color.profit_off);
+            profitStateValue.setText(stateText);
+            profitStateValue.setTextColor(ContextCompat.getColor(this, stateColor));
         }
         if (profitStartPriceValue != null) {
-            profitStartPriceValue.setText(formatBalance(startPrice));
+            profitStartPriceValue.setText(formatProfitPrice(startPrice));
         }
         if (profitCurrentPriceValue != null) {
-            profitCurrentPriceValue.setText(formatBalance(currentPrice));
+            profitCurrentPriceValue.setText(formatProfitPrice(currentPrice));
         }
         if (profitTargetPriceValue != null) {
-            // Keep the server's actual cycle target visible even after the target is reached.
-            // Current price is global and may continue increasing after individual remuneration stops.
-            profitTargetPriceValue.setText(formatBalance(targetPrice));
+            // Keep the actual server target visible after Profit stops; missing data stays unknown.
+            profitTargetPriceValue.setText(formatProfitPrice(targetPrice));
+        }
+    }
+
+    private String formatProfitPrice(String value) {
+        if (value == null) return "—";
+        String normalized = value.trim();
+        if (normalized.isEmpty() || "null".equalsIgnoreCase(normalized) || "—".equals(normalized)) return "—";
+        try {
+            BigDecimal amount = new BigDecimal(normalized);
+            if (amount.signum() < 0) return "—";
+            return formatBalance(normalized);
+        } catch (NumberFormatException ignored) {
+            return "—";
         }
     }
 
@@ -1705,9 +2174,15 @@ public final class HomeActivity extends AppCompatActivity {
     private void maybeShowPendingAdminAnnouncement() {
         if (pendingAdminAnnouncement == null || !authenticated || viewModel == null
                 || isFinishing() || isDestroyed() || adminAnnouncementDialog != null
-                || legalUpdateDialogShowing
+                || legalUpdateDialogShowing || seedDialogShowing || passwordDialogShowing
+                || (transferOptionsDialog != null && transferOptionsDialog.isShowing())
+                || (zeroBalancePromptDialog != null && zeroBalancePromptDialog.isShowing())
+                || (notificationPopup != null && notificationPopup.isShowing())
+                || (drawerLayout != null && (drawerLayout.isDrawerVisible(GravityCompat.START)
+                    || drawerLayout.isDrawerVisible(GravityCompat.END)))
+                || hasVisibleDialogFragment(getSupportFragmentManager())
                 || !getLifecycle().getCurrentState().isAtLeast(
-                        androidx.lifecycle.Lifecycle.State.STARTED)) return;
+                        androidx.lifecycle.Lifecycle.State.RESUMED)) return;
 
         if (!isPendingAdminAnnouncementValidNow()) {
             pendingAdminAnnouncement = null;
@@ -1789,7 +2264,7 @@ public final class HomeActivity extends AppCompatActivity {
         });
         dialog.setOnDismissListener(ignored -> {
             if (adminAnnouncementDialog == dialog) adminAnnouncementDialog = null;
-            mainHandler.post(this::maybeShowPendingAdminAnnouncement);
+            mainHandler.post(this::resumeDeferredHomeDialogs);
         });
         dialog.show();
         if (dialog.getWindow() != null) {
@@ -1975,32 +2450,15 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void handleLegalDocumentUpdates(JSONObject updates) {
-        if (updates == null || legalUpdateDialogShowing || isFinishing() || isDestroyed()) return;
-        for (String documentType : new String[]{"terms", "privacy"}) {
-            JSONObject status = updates.optJSONObject(documentType);
-            if (status == null || !status.optBoolean("updated", false)) continue;
-            String version = status.optString("current_version", "").trim();
-            if (!version.matches("[a-f0-9]{64}")) continue;
-            String promptKey = documentType + ":" + version;
-            if (promptedLegalVersions.contains(promptKey)) continue;
-            promptedLegalVersions.add(promptKey);
-            legalUpdateDialogShowing = true;
-            int documentTitle = "terms".equals(documentType)
-                    ? R.string.terms_title : R.string.privacy_title;
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.legal_update_available_title)
-                    .setMessage(getString(R.string.legal_update_available_message,
-                            getString(documentTitle)))
-                    .setPositiveButton(R.string.legal_review_now, (dialog, which) ->
-                            openLegalDocument(documentType, true))
-                    .setNegativeButton(R.string.later, (dialog, which) -> dialog.dismiss())
-                    .setOnDismissListener(dialog -> {
-                        legalUpdateDialogShowing = false;
-                        mainHandler.post(this::maybeShowPendingAdminAnnouncement);
-                    })
-                    .show();
-            return;
+        if (updates != null && !isFinishing() && !isDestroyed()) {
+            try {
+                deferredLegalDocumentUpdates = new JSONObject(updates.toString());
+            } catch (org.json.JSONException error) {
+                FailureLogManager.recordJavaException(getApplicationContext(),
+                        "Copying pending legal document update status", error);
+            }
         }
+        mainHandler.post(this::resumeDeferredHomeDialogs);
     }
 
     private void launchTemporaryPasswordChangeActivity() {
@@ -2192,6 +2650,10 @@ public final class HomeActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.continue_label, null)
                 .setCancelable(false)
                 .create();
+        seedDialog.setOnDismissListener(ignored -> {
+            seedDialogShowing = false;
+            mainHandler.post(this::resumeDeferredHomeDialogs);
+        });
         seedDialog.setOnShowListener(ignored -> seedDialog.getButton(
                 androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String seed = input.getText() == null ? "" : input.getText().toString();
@@ -2262,6 +2724,10 @@ public final class HomeActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.save_password, null)
                 .setCancelable(false)
                 .create();
+        passwordDialog.setOnDismissListener(ignored -> {
+            passwordDialogShowing = false;
+            mainHandler.post(this::resumeDeferredHomeDialogs);
+        });
         passwordDialog.setOnShowListener(ignored -> passwordDialog.getButton(
                 androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String next = newPassword.getText() == null ? "" : newPassword.getText().toString();
@@ -2424,6 +2890,13 @@ public final class HomeActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacks(zeroBalancePromptRunnable);
+        mainHandler.removeCallbacks(sellerNavigationTimeoutRunnable);
+        sellerNavigationPending = false;
+        if (zeroBalancePromptDialog != null) {
+            zeroBalancePromptDialog.dismiss();
+            zeroBalancePromptDialog = null;
+        }
         if (adminAnnouncementDialog != null) {
             adminAnnouncementDialog.dismiss();
             adminAnnouncementDialog = null;
@@ -2432,8 +2905,9 @@ public final class HomeActivity extends AppCompatActivity {
             notificationPopup.dismiss();
             notificationPopup = null;
         }
-        if (notificationButton != null && notificationBadge != null) {
-            notificationButton.getOverlay().remove(notificationBadge);
+        if (notificationBadge != null) {
+            FrameLayout badgeHost = findViewById(R.id.notificationButtonContainer);
+            if (badgeHost != null) badgeHost.removeView(notificationBadge);
             notificationBadge = null;
         }
         if (failureNavigationRunnable != null) {

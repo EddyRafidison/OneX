@@ -63,6 +63,8 @@ public final class SignInViewModel extends AndroidViewModel {
     private final MutableLiveData<UiState> state = new MutableLiveData<>(
             new UiState(Status.IDLE, 10, null, 0));
     private final MutableLiveData<JSONObject> accountSnapshot = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> accountSnapshotUnavailable =
+            new MutableLiveData<>(false);
     private final Set<String> acknowledgedAdminAnnouncementIds = ConcurrentHashMap.newKeySet();
 
     private volatile boolean cancelled;
@@ -91,6 +93,10 @@ public final class SignInViewModel extends AndroidViewModel {
 
     public LiveData<JSONObject> getAccountSnapshot() {
         return accountSnapshot;
+    }
+
+    public LiveData<Boolean> getAccountSnapshotUnavailable() {
+        return accountSnapshotUnavailable;
     }
 
     public String getUsername() {
@@ -286,9 +292,13 @@ public final class SignInViewModel extends AndroidViewModel {
                 JSONObject response = ApiClient.postProtectedWithTimeout(
                         "/app/user-last-stock", payload, deviceAuth, sessionToken, 35_000);
                 if (response.has("legal_document_updates") && response.has("account_profile")) {
+                    accountSnapshotUnavailable.postValue(Boolean.FALSE);
                     accountSnapshot.postValue(response);
+                } else {
+                    accountSnapshotUnavailable.postValue(Boolean.TRUE);
                 }
             } catch (Exception error) {
+                accountSnapshotUnavailable.postValue(Boolean.TRUE);
                 FailureLogManager.recordRequestException(getApplication(),
                         "/app/user-last-stock (account refresh)", error);
                 // A transient refresh error is logged without navigating away from Home.

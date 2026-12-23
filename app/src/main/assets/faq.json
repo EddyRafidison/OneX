@@ -19,6 +19,18 @@
           {
             "question": "Does the FAQ need an Internet connection?",
             "answer": "No. The FAQ is included in the Android application as a local English/French asset. It opens without contacting OneX and uses the language currently configured for the app. Account balances, transaction statuses and service availability still require a successful connection to OneX."
+          },
+          {
+            "question": "Why can OneX automatically deactivate my account?",
+            "answer": "OneX may automatically deactivate an account after 360 exact consecutive days without qualifying financial activity recorded by the server. Confirmed BSC-USD deposits, P2P transfers and eligible XTU or XTU-Free operations can count when OneX records them as qualifying activity. Signing in, viewing balances, reading notifications, internal processing and automatic refunds do not reset this period. Contact OneX Support through an official channel if your account is deactivated."
+          },
+          {
+            "question": "Why can an administrator deactivate my account?",
+            "answer": "An administrator may deactivate an account for a documented reason, such as altered or unreadable identity documents, identity details that do not match registration, an expired or incorrect document, duplicate accounts, false registration details, confirmed fraud, a serious Terms of Service violation, account-security concerns or a legal requirement. Contact OneX Support through an official channel and provide the requested information. Do not create another account to bypass the restriction."
+          },
+          {
+            "question": "What happens to my balance and pending operations if my account is deactivated?",
+            "answer": "Deactivation restricts account access and new operations. Under the automatic inactivity rule, balances already credited, accepted disbursement obligations and pending reconciliations are preserved. Eligible deposits received but not credited follow the applicable refund process. For an administrator-led deactivation, the handling of each balance or pending operation depends on its status and the documented reason. Contact OneX Support for an account-specific review."
           }
         ]
       },
@@ -72,15 +84,72 @@
         ]
       },
       {
+        "title": "Profit and individual remuneration",
+        "items": [
+          {
+            "question": "What do Profit ON and OFF mean?",
+            "answer": "ON means your individual remuneration cycle is active. While Profit is ON, your individual price follows the system's current XTU price until the cycle target is reached. OFF means the cycle has stopped because the target was reached or the 300 XTU account valuation limit was reached first. The system price may continue to increase while Profit is OFF. A ? means OneX has not yet confirmed the state; it is not OFF. The app waits for a reliable server response before treating the state as ON or OFF."
+          },
+          {
+            "question": "Can Profit start when my main XTU balance is zero?",
+            "answer": "No. XTU-Free is separate and does not count as main XTU principal. A confirmed BSC-USD deposit credited to your main XTU balance or an incoming P2P transfer can add the XTU needed to start a Profit cycle. A deposit that is still pending does not start Profit."
+          },
+          {
+            "question": "How does my first Profit cycle start?",
+            "answer": "Your first cycle starts when OneX records the first qualifying XTU acquisition in an account whose principal was zero. For example, this can happen after a BSC-USD deposit is confirmed and credited, or after you receive XTU through P2P. A deposit that is still pending does not start the cycle. OneX confirms the credit and updates the cycle."
+          },
+          {
+            "question": "How can a new Profit cycle start after the target is reached?",
+            "answer": "After a cycle reaches its target, Profit turns OFF for that cycle. A new cycle can start when a qualifying purchase or sale operation group reaches at least 5% of the principal used for that group, subject to the account rules and the 300 XTU limit. OneX calculates and confirms the new cycle; the app does not estimate eligibility."
+          },
+          {
+            "question": "How is the individual remuneration rate calculated?",
+            "answer": "OneX calculates the rate from the eligible operation volume, the principal used for the cycle and the applicable fees. The current formula is capped at three times the applicable tfees rate. With the reference tfees rate of 3%, the individual maximum is 9%; your actual rate may be lower. The separate XTU-Free global campaign bonus, which can reach 10%, is not part of individual Profit."
+          },
+          {
+            "question": "What happens when my Target price is reached?",
+            "answer": "OneX changes the cycle to OFF (paused) and records the individual price for that cycle. The system's Current price may continue to increase, but your individual price no longer follows it for that completed cycle. OneX sends a notification explaining what qualifying activity is needed to start a new cycle."
+          },
+          {
+            "question": "Why can Profit turn OFF before the Target price is reached?",
+            "answer": "The account has a maximum individual valuation of 300 XTU. If this limit is reached before the target, OneX marks the cycle as capped and freezes the recognized individual price. This is different from reaching the Target price. Eligible sales may reduce the projected valuation below the limit, but OneX must confirm whether a new cycle can start."
+          },
+          {
+            "question": "Can XTU-Free activate Profit or increase my individual remuneration?",
+            "answer": "No. XTU-Free is a separate balance used only for eligible OneX disbursement requests. It does not count as ordinary XTU principal, does not start or restart a Profit cycle and does not increase individual remuneration."
+          },
+          {
+            "question": "What must I meet to join the Seller Market as a priority seller?",
+            "answer": "Profit must be OFF before admission: the individual cycle must be paused when target price B is reached, or capped when the 300 XTU individual ceiling is reached first. Its recorded remuneration rate must be at least 9% (9.00% qualifies), and the current eligible principal valuation must be at least 20 XTU. A watching cycle never qualifies, even if its recorded target rate is already 9% or higher. Other checks also apply, including account status, pending operations, campaign availability and a registered BNB Smart Chain wallet. OneX makes the final eligibility check when you submit your request."
+          },
+          {
+            "question": "Does Profit guarantee that the XTU price or my balance will increase?",
+            "answer": "No. While Profit is ON, your individual price follows the system's current XTU price until the cycle target or the 300 XTU limit is reached. The system price may increase, but neither the amount of any increase nor the cycle duration is guaranteed. Profit does not guarantee a specific remuneration amount or that a future cycle will start."
+          },
+          {
+            "question": "Can deposits or incoming XTU transfers restart Profit during an active Seller campaign?",
+            "answer": "No. You can continue to make eligible BSC-USD deposits and receive XTU through P2P or supported XTU deposit routes while Seller is active. The credits increase your main XTU balance under normal limits, but they do not enter Profit operation groups, start a new cycle, reset a cycle or reactivate Profit. An operation is excluded if it occurred during a Seller campaign or is processed while a campaign is active; these credits are never carried forward after closure. Profit must already be OFF (`paused` or `capped`) before a Seller campaign is activated and remains OFF throughout the campaign. If OneX detects a legacy or inconsistent `watching` state alongside an active Seller campaign, it stops Profit and freezes the current recognized individual price. After Seller closes, only a new qualifying operation processed after closure can count toward the normal 5% threshold and start a new cycle. XTU-Free remains separate and never counts as Profit activity."
+          }
+        ]
+      },
+      {
         "title": "Seller Market",
         "items": [
           {
             "question": "When can I join the Seller Market?",
-            "answer": "Admission requires your individual price threshold to have been reached and a current eligible principal valuation of at least 20 XTU. A seller campaign can be activated only once per individual price cycle, and OneX accepts at most three activation requests per account per day. A pending disbursement or XTU withdrawal, an active seller campaign, an effective global campaign, or a missing registered BNB Smart Chain wallet can block activation. OneX checks eligibility and global availability when you submit the request."
+            "answer": "Profit must be OFF before admission: the individual cycle must be paused when target price B is reached, or capped when the 300 XTU individual ceiling is reached first. Its recorded remuneration rate must be at least 9% (9.00% qualifies), and the current eligible principal valuation must be at least 20 XTU. A watching cycle never qualifies, even if its recorded target rate is already 9% or higher. Other checks also apply, including account status, pending operations, campaign availability and a registered BNB Smart Chain wallet. OneX makes the final eligibility check when you submit your request."
           },
           {
             "question": "What does the reservation percentage mean?",
-            "answer": "Before activation, you select one of the available percentages: 50%, 60%, 70%, 80%, 90% or 100%. The selected portion of your initial-asset principal is reserved for the campaign and is temporarily unavailable for ordinary transfers. The selection does not change your individual remuneration or price progression."
+            "answer": "Before activation, you select one of the available percentages: 50%, 60%, 70%, 80%, 90% or 100%. The selected portion of your initial-asset principal is reserved for the campaign and is temporarily unavailable for ordinary transfers. You may request immediate cancellation after 30 full minutes only if none of the committed reserve has been consumed, placed in a payout or paid. The app checks the conditions and requires your account password. If any part has been used, immediate cancellation is not available and the campaign follows its normal closure rules. The selection does not change your individual remuneration or price progression."
+          },
+          {
+            "question": "Can I cancel a seller campaign after it starts?",
+            "answer": "Yes, but only under two conditions. The campaign must have been active for at least 30 full minutes, and none of the committed reserve may have been consumed, placed in a payout or paid. Enter your account password in the cancellation screen; OneX checks the conditions again before unlocking the untouched reserve. If any reserve has been consumed or allocated for payment, immediate cancellation is not available and the campaign follows its normal closure rules. After a successful cancellation, the same Profit cycle cannot be used for another Seller campaign. You must start a new Profit cycle and reach at least 9% individual remuneration, as well as meet the other admission conditions."
+          },
+          {
+            "question": "Why can I not cancel my Seller campaign yet?",
+            "answer": "Immediate cancellation is available only after 30 full minutes from activation and only while the entire committed reserve remains untouched. Before 30 minutes, the app shows the remaining waiting time. If any part of the reserve has been consumed, reserved for payment or paid, the campaign cannot be cancelled immediately and will follow its normal closure rules."
           },
           {
             "question": "What happens when a seller campaign reaches seven days?",
@@ -143,6 +212,18 @@
           {
             "question": "La FAQ nécessite-t-elle une connexion Internet ?",
             "answer": "Non. La FAQ est intégrée à l’application Android sous forme de ressource locale en français et en anglais. Elle s’ouvre sans contacter OneX et utilise la langue actuellement configurée dans l’application. En revanche, l’actualisation des soldes, des statuts de transaction et de la disponibilité des services nécessite une connexion réussie à OneX."
+          },
+          {
+            "question": "Pourquoi OneX peut-il désactiver automatiquement mon compte ?",
+            "answer": "OneX peut désactiver automatiquement un compte après 360 jours consécutifs exacts sans activité financière admissible enregistrée par le serveur. Les dépôts BSC-USD confirmés, les transferts P2P et certaines opérations XTU ou XTU-Free peuvent compter lorsque OneX les enregistre comme activités admissibles. La connexion, la consultation du solde, la lecture des notifications, les traitements internes et les remboursements automatiques ne remettent pas ce délai à zéro. Contactez le support OneX par un canal officiel si votre compte est désactivé."
+          },
+          {
+            "question": "Pourquoi un administrateur peut-il désactiver mon compte ?",
+            "answer": "Un administrateur peut désactiver un compte pour un motif documenté : document d’identité modifié ou illisible, informations d’identité différentes de celles de l’inscription, document expiré ou incorrect, comptes en double, informations d’inscription fausses, fraude confirmée, violation importante des Conditions d’utilisation, problème de sécurité du compte ou obligation légale. Contactez le support OneX par un canal officiel et fournissez les informations demandées. Ne créez pas un autre compte pour contourner la restriction."
+          },
+          {
+            "question": "Que deviennent mon solde et mes opérations en attente si mon compte est désactivé ?",
+            "answer": "La désactivation limite l’accès au compte et les nouvelles opérations. Dans le cas d’une désactivation automatique pour inactivité, les soldes déjà crédités, les obligations de décaissement acceptées et les rapprochements en attente sont préservés. Les dépôts admissibles reçus mais non crédités suivent le processus de remboursement applicable. En cas de désactivation administrative, le traitement de chaque solde ou opération dépend de son état et du motif documenté. Contactez le support OneX pour un examen de votre compte."
           }
         ]
       },
@@ -196,15 +277,72 @@
         ]
       },
       {
+        "title": "Profit et rémunération individuelle",
+        "items": [
+          {
+            "question": "Que signifient Profit ON et OFF ?",
+            "answer": "ON signifie que votre cycle de rémunération individuelle est actif. Lorsque Profit est ON, votre prix individuel suit le prix actuel du système en XTU jusqu’à ce que la cible du cycle soit atteinte. OFF signifie que le cycle est arrêté parce que la cible a été atteinte ou que la limite de valorisation du compte de 300 XTU a été atteinte avant. Le prix du système peut continuer à augmenter lorsque Profit est OFF. Le signe ? signifie que OneX n’a pas encore confirmé l’état ; il ne signifie pas OFF. L’application attend une réponse fiable du serveur avant d’afficher ON ou OFF."
+          },
+          {
+            "question": "Profit peut-il démarrer lorsque mon solde XTU principal est nul ?",
+            "answer": "Non. XTU-Free est un solde distinct et ne compte pas comme principal XTU. Un dépôt BSC-USD confirmé et crédité sur votre solde XTU principal, ou un transfert P2P reçu, peut apporter les XTU nécessaires au démarrage d’un cycle Profit. Un dépôt encore en attente ne démarre pas Profit."
+          },
+          {
+            "question": "Comment démarre mon premier cycle Profit ?",
+            "answer": "Votre premier cycle démarre lorsque OneX enregistre une première acquisition XTU admissible alors que votre principal était nul. Cela peut arriver après la confirmation et le crédit d’un dépôt BSC-USD ou après la réception de XTU par P2P. Un dépôt encore en attente ne démarre pas le cycle. OneX confirme le crédit et met à jour le cycle."
+          },
+          {
+            "question": "Comment un nouveau cycle Profit peut-il démarrer après l’atteinte de la cible ?",
+            "answer": "Après l’atteinte de la cible, Profit passe à OFF pour ce cycle. Un nouveau cycle peut démarrer lorsqu’un groupe admissible d’opérations d’achat ou de vente atteint au moins 5 % du principal utilisé pour ce groupe, sous réserve des règles du compte et de la limite de 300 XTU. OneX calcule et confirme le nouveau cycle ; l’application ne décide pas elle-même de l’éligibilité."
+          },
+          {
+            "question": "Comment le taux de rémunération individuelle est-il calculé ?",
+            "answer": "OneX calcule le taux à partir du volume d’opérations admissible, du principal utilisé pour le cycle et des frais applicables. La formule actuelle est plafonnée à trois fois le taux de tfees applicable. Avec le taux de référence de 3 %, le maximum individuel est de 9 % ; votre taux réel peut être inférieur. Le bonus distinct de la campagne globale XTU-Free, qui peut atteindre 10 %, ne fait pas partie du Profit individuel."
+          },
+          {
+            "question": "Que se passe-t-il lorsque mon Target price est atteint ?",
+            "answer": "OneX passe le cycle à OFF (paused) et enregistre le prix individuel de ce cycle. Le prix actuel du système peut continuer à augmenter, mais votre prix individuel ne le suit plus pour ce cycle terminé. OneX envoie une notification indiquant l’activité admissible nécessaire pour démarrer un nouveau cycle."
+          },
+          {
+            "question": "Pourquoi Profit peut-il passer à OFF avant que le Target price soit atteint ?",
+            "answer": "La valorisation individuelle du compte est limitée à 300 XTU. Si cette limite est atteinte avant la cible, OneX marque le cycle comme capped et fige le prix individuel reconnu. Cette situation est différente de l’atteinte du Target price. Des ventes admissibles peuvent réduire la valorisation projetée sous la limite, mais OneX doit confirmer si un nouveau cycle peut démarrer."
+          },
+          {
+            "question": "XTU-Free peut-il activer Profit ou augmenter ma rémunération individuelle ?",
+            "answer": "Non. XTU-Free est un solde distinct qui sert uniquement aux demandes de décaissement OneX admissibles. Il ne compte pas comme principal XTU ordinaire, ne démarre ni ne relance un cycle Profit et n’augmente pas la rémunération individuelle."
+          },
+          {
+            "question": "Quelles conditions dois-je remplir pour rejoindre le Marché des vendeurs comme vendeur prioritaire ?",
+            "answer": "Profit doit être OFF avant l’admission : le cycle individuel doit être paused lorsque le prix cible B est atteint, ou capped lorsque le plafond individuel de 300 XTU est atteint en premier. Le taux de rémunération enregistré doit être d’au moins 9 % (9,00 % suffit) et la valorisation actuelle du principal admissible doit atteindre au moins 20 XTU. Un cycle watching ne peut jamais être admis, même si son taux cible enregistré est déjà de 9 % ou davantage. D’autres contrôles s’appliquent également : état du compte, opérations en attente, disponibilité de la campagne et portefeuille BNB Smart Chain enregistré. OneX confirme l’éligibilité lorsque vous envoyez votre demande."
+          },
+          {
+            "question": "Profit garantit-il une hausse du prix XTU ou de mon solde ?",
+            "answer": "Non. Lorsque Profit est ON, votre prix individuel suit le prix actuel du système jusqu’à ce que la cible du cycle ou la limite de 300 XTU soit atteinte. Le prix du système peut augmenter, mais ni l’ampleur de cette hausse ni la durée du cycle ne sont garanties. Profit ne garantit ni un montant de rémunération précis ni le démarrage d’un futur cycle."
+          },
+          {
+            "question": "Les dépôts ou les XTU reçus peuvent-ils relancer Profit pendant une campagne Vendeur active ?",
+            "answer": "Non. Vous pouvez continuer à effectuer des dépôts BSC-USD admissibles et à recevoir des XTU par P2P ou par les dépôts XTU pris en charge pendant une campagne Vendeur. Les crédits augmentent votre solde XTU principal selon les limites habituelles, mais ils n’entrent pas dans les groupes d’opérations Profit, ne démarrent pas un nouveau cycle, ne réinitialisent pas un cycle et ne réactivent pas Profit. Une opération est exclue si elle est survenue pendant une campagne Vendeur ou si elle est traitée pendant une campagne active ; ces crédits ne sont jamais reportés après la clôture. Profit doit déjà être OFF (`paused` ou `capped`) avant l’activation d’une campagne Vendeur et reste OFF pendant toute la campagne. Si OneX détecte un ancien état ou une incohérence dans laquelle Profit est encore `watching` alors qu’une campagne Vendeur est active, le serveur arrête Profit et fige le prix individuel reconnu actuel. Après la clôture de Seller, seule une nouvelle opération admissible traitée après la clôture peut compter pour le seuil habituel de 5 % et démarrer un nouveau cycle. XTU-Free reste distinct et ne compte jamais comme activité Profit."
+          }
+        ]
+      },
+      {
         "title": "Marché des vendeurs",
         "items": [
           {
             "question": "Quand puis-je rejoindre le Marché des vendeurs ?",
-            "answer": "L’admission exige que votre seuil de prix individuel soit atteint et que la valorisation actuelle de votre principal admissible soit d’au moins 20 XTU. Une campagne vendeur ne peut être activée qu’une fois par cycle de prix individuel, et OneX accepte au maximum trois demandes d’activation par compte et par jour. Un décaissement ou un retrait XTU en attente, une campagne vendeur active, une campagne globale effective ou l’absence d’un portefeuille BNB Smart Chain enregistré peuvent bloquer l’activation. OneX vérifie l’éligibilité et la disponibilité globale lorsque vous envoyez la demande."
+            "answer": "Profit doit être OFF avant l’admission : le cycle individuel doit être paused lorsque le prix cible B est atteint, ou capped lorsque le plafond individuel de 300 XTU est atteint en premier. Le taux de rémunération enregistré doit être d’au moins 9 % (9,00 % suffit) et la valorisation actuelle du principal admissible doit atteindre au moins 20 XTU. Un cycle watching ne peut jamais être admis, même si son taux cible enregistré est déjà de 9 % ou davantage. D’autres contrôles s’appliquent également : état du compte, opérations en attente, disponibilité de la campagne et portefeuille BNB Smart Chain enregistré. OneX confirme l’éligibilité lorsque vous envoyez votre demande."
           },
           {
             "question": "Que signifie le pourcentage de réserve ?",
-            "answer": "Avant l’activation, vous choisissez l’un des pourcentages autorisés : 50 %, 60 %, 70 %, 80 %, 90 % ou 100 %. La part choisie de votre principal en actifs initiaux est réservée à la campagne et devient temporairement indisponible pour les transferts ordinaires. Ce choix ne modifie pas votre rémunération individuelle ni votre progression de prix."
+            "answer": "Avant l’activation, vous choisissez l’un des pourcentages autorisés : 50 %, 60 %, 70 %, 80 %, 90 % ou 100 %. La part choisie de votre principal en actifs initiaux est réservée à la campagne et devient temporairement indisponible pour les transferts ordinaires. Vous pouvez demander une annulation immédiate après 30 minutes révolues, uniquement si aucune partie de la réserve engagée n’a été consommée, affectée à un paiement ou payée. L’application vérifie les conditions et exige le mot de passe de votre compte. Si une partie a été utilisée, l’annulation immédiate n’est plus possible et la campagne suit ses règles normales de clôture. Ce choix ne modifie pas votre rémunération individuelle ni votre progression de prix."
+          },
+          {
+            "question": "Puis-je annuler une campagne vendeur après son activation ?",
+            "answer": "Oui, mais uniquement sous deux conditions. La campagne doit être active depuis au moins 30 minutes révolues et aucune partie de la réserve engagée ne doit avoir été consommée, affectée à un paiement ou payée. Saisissez le mot de passe de votre compte dans la page d’annulation ; OneX vérifie à nouveau les conditions avant de déverrouiller la réserve intacte. Si une partie de la réserve a été utilisée ou affectée au règlement, l’annulation immédiate n’est pas possible et la campagne suit ses règles normales de clôture. Après une annulation réussie, le même cycle Profit ne peut plus servir à une autre campagne vendeur. Vous devez initialiser un nouveau cycle Profit et atteindre au moins 9 % de rémunération individuelle, ainsi que remplir les autres conditions d’admission."
+          },
+          {
+            "question": "Pourquoi ne puis-je pas encore annuler ma campagne vendeur ?",
+            "answer": "L’annulation immédiate est possible uniquement après 30 minutes révolues depuis l’activation et tant que toute la réserve engagée reste intacte. Avant 30 minutes, l’application indique le temps d’attente restant. Si une partie de la réserve a été consommée, réservée pour un paiement ou payée, la campagne ne peut pas être annulée immédiatement et suit ses règles normales de clôture."
           },
           {
             "question": "Que se passe-t-il lorsqu’une campagne vendeur atteint sept jours ?",

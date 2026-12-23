@@ -15,6 +15,7 @@ public final class BalanceActionActivity extends AppCompatActivity {
     public static final String ACTION_TRANSFER = "transfer";
     /** Home action "Vendre" activates the priority seller campaign; it is not a disbursement. */
     public static final String ACTION_SELL = "seller_campaign";
+    public static final String ACTION_SELL_CANCEL = "seller_campaign_cancel";
     public static final String TRANSFER_MODE_P2P = "p2p";
     public static final String TRANSFER_MODE_SYSTEM_DISBURSEMENT = "system_disbursement";
     public static final String ACTION_WITHDRAW = "withdraw";
@@ -102,7 +103,8 @@ public final class BalanceActionActivity extends AppCompatActivity {
 
     public static boolean isSupportedAction(String action) {
         return ACTION_DEPOSIT.equals(action) || ACTION_TRANSFER.equals(action)
-                || ACTION_SELL.equals(action) || ACTION_WITHDRAW.equals(action);
+                || ACTION_SELL.equals(action) || ACTION_SELL_CANCEL.equals(action)
+                || ACTION_WITHDRAW.equals(action);
     }
 
     private int getActionTitle(String action, String transferMode) {
@@ -113,6 +115,7 @@ public final class BalanceActionActivity extends AppCompatActivity {
                         ? R.string.balance_action_title_disbursement
                         : R.string.balance_action_title_transfer;
             case ACTION_SELL: return R.string.balance_action_title_sell;
+            case ACTION_SELL_CANCEL: return R.string.balance_action_title_seller_cancel;
             case ACTION_WITHDRAW: return R.string.balance_action_title_withdraw;
             default: return R.string.balance_action_title_deposit;
         }
