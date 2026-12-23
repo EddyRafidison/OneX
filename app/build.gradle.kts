@@ -28,7 +28,7 @@ val generatedVersionCode = generatedVersionCodeLong.toInt()
 
 android {
     namespace = "com.onex.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.onex.app"
