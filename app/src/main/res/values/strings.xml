@@ -518,7 +518,7 @@
     <string name="history_to_account">To: %1$s</string>
     <string name="history_from_account">From: %1$s</string>
     <string name="history_fees_xtu">Fees: %1$s XTU</string>
-    <string name="history_recipient_fee_xtu">Recipient fee: %1$s XTU</string>
+    <string name="history_recipient_fee_factor">Recipient fees: %1$s</string>
     <string name="home_history_empty_my_transactions">No transactions available</string>
     <string name="profit_on">ON</string>
     <string name="profit_off">OFF</string>

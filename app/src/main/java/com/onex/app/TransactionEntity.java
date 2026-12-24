@@ -25,6 +25,7 @@ public class TransactionEntity {
     @NonNull @ColumnInfo(name = "fees_xtu") public String feesXtu = "0";
     @NonNull @ColumnInfo(name = "amount_initial_asset") public String amountInitialAsset = "0";
     @NonNull @ColumnInfo(name = "fees_initial_asset") public String feesInitialAsset = "0";
+    @NonNull @ColumnInfo(name = "recipient_fee_rate_percent") public String recipientFeeRatePercent = "";
     @NonNull @ColumnInfo(name = "unit_price") public String unitPrice = "0";
     @NonNull @ColumnInfo(name = "recorded_at_utc") public String recordedAtUtc = "";
     @NonNull @ColumnInfo(name = "record_date") public String recordDate = "";

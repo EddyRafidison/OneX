@@ -356,6 +356,8 @@ public final class TransactionHistoryRepository {
             entity.feesXtu = firstNonEmpty(row, "fees_xtu", "fees");
             entity.amountInitialAsset = row.optString("amount_initial_asset", "0");
             entity.feesInitialAsset = row.optString("fees_initial_asset", "0");
+            entity.recipientFeeRatePercent = row.isNull("recipient_fee_rate_percent")
+                    ? "" : row.optString("recipient_fee_rate_percent", "").trim();
             entity.unitPrice = row.optString("unit_price", "0");
             entity.recordedAtUtc = recordedAtUtc;
             entity.recordDate = row.optString("record_date", "");

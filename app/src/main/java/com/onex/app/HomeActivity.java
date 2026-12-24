@@ -686,6 +686,7 @@ public final class HomeActivity extends AppCompatActivity {
         item.feesXtu = p2pAmounts.recipientFeeXtu;
         item.amountInitialAsset = p2pAmounts.netRecipientInitialAsset;
         item.feesInitialAsset = p2pAmounts.recipientFeeInitialAsset;
+        item.recipientFeeRatePercent = P2pTransferAmounts.DEBUG_PREVIEW_FEE_RATE_PERCENT;
         item.unitPrice = P2pTransferAmounts.DEBUG_PREVIEW_INDIVIDUAL_PRICE;
         item.recordedAtUtc = recordedAtUtc;
         item.recordDate = recordedAtUtc.substring(0, 10);

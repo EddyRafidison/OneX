@@ -87,9 +87,13 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
         } else {
             holder.counterparty.setText(context.getString(R.string.history_counterparty_unknown));
         }
-        int feeLabel = item.type == 1
-                ? R.string.history_recipient_fee_xtu : R.string.history_fees_xtu;
-        holder.fees.setText(context.getString(feeLabel, safe(item.feesXtu)));
+        if (item.type == 1) {
+            String feeFactor = RecipientFeeFactorFormatter.forP2pTransaction(
+                    item.recipientFeeRatePercent, item.amountInitialAsset, item.feesInitialAsset);
+            holder.fees.setText(context.getString(R.string.history_recipient_fee_factor, feeFactor));
+        } else {
+            holder.fees.setText(context.getString(R.string.history_fees_xtu, safe(item.feesXtu)));
+        }
         holder.date.setText(formatDate(context, item.recordedAtUtc));
         holder.itemView.setOnClickListener(view -> {
             if (clickListener != null) clickListener.onTransactionClick(item);

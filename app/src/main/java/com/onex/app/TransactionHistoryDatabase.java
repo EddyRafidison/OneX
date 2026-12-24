@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 @Database(
         entities = {TransactionEntity.class, TransactionHistoryStateEntity.class,
             NotificationEntity.class, NotificationSyncStateEntity.class},
-        version = 3,
+        version = 4,
         exportSchema = false
 )
 public abstract class TransactionHistoryDatabase extends RoomDatabase {
@@ -80,6 +80,14 @@ public abstract class TransactionHistoryDatabase extends RoomDatabase {
         }
     };
 
+    /** Stores the transaction-time P2P recipient fee rate returned by the server. */
+    private static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE `onex_transactions` ADD COLUMN `recipient_fee_rate_percent` TEXT NOT NULL DEFAULT ''");
+        }
+    };
+
     public abstract TransactionHistoryDao transactionHistoryDao();
 
     public abstract NotificationDao notificationDao();
@@ -95,7 +103,7 @@ public abstract class TransactionHistoryDatabase extends RoomDatabase {
                                     context.getApplicationContext(),
                                     TransactionHistoryDatabase.class,
                                     "onex_transaction_history.db")
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                             .build();
                     INSTANCE = instance;
                 }
