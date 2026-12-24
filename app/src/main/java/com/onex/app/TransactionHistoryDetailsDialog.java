@@ -69,7 +69,7 @@ final class TransactionHistoryDetailsDialog {
                 ? P2pTransferAmounts.grossSenderDebitXtu(item.amountXtu, item.feesXtu)
                 : TransactionHistoryAdapter.safe(item.amountXtu);
         amount.setText(TransactionHistoryAdapter.signedAmount(
-                detailAmount, outgoing, incoming) + " XTU");
+                DecimalAmountFormatter.normalizeOrOriginal(detailAmount), outgoing, incoming) + " XTU");
         amount.setTextColor(directionColor);
         amount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25);
         amount.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));

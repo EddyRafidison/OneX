@@ -2086,17 +2086,18 @@ public final class HomeActivity extends AppCompatActivity {
             return "0";
         }
         try {
-            BigDecimal amount = new BigDecimal(rawValue.trim());
+            String normalizedValue = DecimalAmountFormatter.normalize(rawValue.trim());
+            BigDecimal amount = new BigDecimal(normalizedValue);
             if (amount.signum() < 0) return "0";
             Locale locale = AppLocale.primaryLocale(this);
             NumberFormat formatter = NumberFormat.getNumberInstance(locale);
             formatter.setGroupingUsed(true);
             formatter.setMinimumFractionDigits(0);
             int fractionDigits = Math.max(0, amount.stripTrailingZeros().scale());
-            formatter.setMaximumFractionDigits(Math.min(340, fractionDigits));
-            formatter.setRoundingMode(RoundingMode.DOWN);
+            formatter.setMaximumFractionDigits(Math.min(DecimalAmountFormatter.MAX_DECIMAL_PLACES, fractionDigits));
+            formatter.setRoundingMode(RoundingMode.HALF_UP);
             return formatter.format(amount);
-        } catch (NumberFormatException error) {
+        } catch (IllegalArgumentException error) {
             FailureLogManager.recordJavaException(getApplicationContext(),
                     "Formatting a OneX balance returned by the system", error);
             return "0";

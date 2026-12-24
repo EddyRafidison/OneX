@@ -3,11 +3,10 @@ package com.onex.app;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** Exact P2P amount calculation shared by the developer preview and history presentation. */
+/** Exact P2P calculation with display strings normalized to at most 18 decimals. */
 final class P2pTransferAmounts {
     static final String DEBUG_PREVIEW_FEE_RATE_PERCENT = "3";
-    static final String DEBUG_PREVIEW_INDIVIDUAL_PRICE =
-            "1.145000000000000000000000000000";
+    static final String DEBUG_PREVIEW_INDIVIDUAL_PRICE = "1.145";
 
     private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
     private static final int DIVISION_SCALE = 36;
@@ -35,8 +34,9 @@ final class P2pTransferAmounts {
                 .divide(ONE_HUNDRED, DIVISION_SCALE, RoundingMode.HALF_UP);
         BigDecimal netInitial = grossInitial.subtract(feeInitial);
 
-        // activities stores initial-asset amounts at 30 decimals. The history API converts
-        // those stored values back to XTU using the saved sender individual price at 18 decimals.
+        // Keep the accounting intermediate at the server's 30-decimal storage precision.
+        // The Breakdown below is a display model and is normalized to the public 18-decimal limit.
+        // The history API converts stored values back to XTU with the saved sender price.
         BigDecimal storedNetInitial = netInitial.setScale(INITIAL_ASSET_SCALE, RoundingMode.HALF_UP);
         BigDecimal storedFeeInitial = feeInitial.setScale(INITIAL_ASSET_SCALE, RoundingMode.HALF_UP);
         BigDecimal netXtu = storedNetInitial.multiply(price)
@@ -47,8 +47,12 @@ final class P2pTransferAmounts {
         if (netInitial.signum() <= 0 || feeInitial.signum() < 0 || netXtu.signum() <= 0) {
             throw new IllegalArgumentException("P2P transfer produces an invalid recipient credit");
         }
-        return new Breakdown(gross.toPlainString(), storedNetInitial.toPlainString(),
-                storedFeeInitial.toPlainString(), netXtu.toPlainString(), feeXtu.toPlainString());
+        return new Breakdown(
+                DecimalAmountFormatter.normalize(gross.toPlainString()),
+                DecimalAmountFormatter.normalize(storedNetInitial.toPlainString()),
+                DecimalAmountFormatter.normalize(storedFeeInitial.toPlainString()),
+                DecimalAmountFormatter.normalize(netXtu.toPlainString()),
+                DecimalAmountFormatter.normalize(feeXtu.toPlainString()));
     }
 
     /** Reconstructs the gross sender debit from the net recipient credit and recipient fee. */
@@ -56,7 +60,8 @@ final class P2pTransferAmounts {
         try {
             BigDecimal net = parseNonNegative(netRecipientAmountXtu, "net recipient amount");
             BigDecimal fee = parseNonNegative(recipientFeeXtu, "recipient fee");
-            return net.add(fee).setScale(XTU_SCALE, RoundingMode.HALF_UP).toPlainString();
+            return DecimalAmountFormatter.normalize(
+                    net.add(fee).setScale(XTU_SCALE, RoundingMode.HALF_UP).toPlainString());
         } catch (IllegalArgumentException invalidData) {
             return safeAmount(netRecipientAmountXtu);
         }
@@ -75,6 +80,9 @@ final class P2pTransferAmounts {
         try {
             BigDecimal amount = new BigDecimal(value.trim());
             if (amount.signum() < 0) throw new IllegalArgumentException(field + " cannot be negative");
+            if (amount.stripTrailingZeros().scale() > DecimalAmountFormatter.MAX_DECIMAL_PLACES) {
+                throw new IllegalArgumentException(field + " exceeds 18 decimal places");
+            }
             return amount;
         } catch (NumberFormatException invalid) {
             throw new IllegalArgumentException(field + " is not a valid decimal", invalid);
@@ -82,7 +90,8 @@ final class P2pTransferAmounts {
     }
 
     private static String safeAmount(String value) {
-        return value == null || value.trim().isEmpty() ? "0" : value.trim();
+        return value == null || value.trim().isEmpty()
+                ? "0" : DecimalAmountFormatter.normalizeOrOriginal(value);
     }
 
     static final class Breakdown {

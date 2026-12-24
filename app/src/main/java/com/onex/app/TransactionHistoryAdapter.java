@@ -76,7 +76,8 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
         String displayAmount = item.type == 1 && outgoing
                 ? P2pTransferAmounts.grossSenderDebitXtu(item.amountXtu, item.feesXtu)
                 : safe(item.amountXtu);
-        holder.amount.setText(signedAmount(displayAmount, outgoing, incoming) + " XTU");
+        holder.amount.setText(signedAmount(
+                DecimalAmountFormatter.normalizeOrOriginal(displayAmount), outgoing, incoming) + " XTU");
         holder.amount.setTextColor(directionColor);
 
         if (outgoing) {
@@ -157,7 +158,7 @@ final class TransactionHistoryAdapter extends RecyclerView.Adapter<TransactionHi
 
     static String safe(String value) {
         return value == null || value.trim().isEmpty() || "null".equalsIgnoreCase(value.trim())
-                ? "—" : value.trim();
+                ? "—" : DecimalAmountFormatter.normalizeOrOriginal(value.trim());
     }
 
     static String formatDate(Context context, long epochMillis) {

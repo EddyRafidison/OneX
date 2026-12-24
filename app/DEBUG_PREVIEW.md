@@ -74,3 +74,8 @@ Les identifiants de transaction du jeu de prévisualisation sont normalisés en 
 - Preview history data follows the server activity shape: `amount` is the recipient's net initial-asset credit and `fees` is the recipient-paid fee. The displayed sender debit is reconstructed as net amount plus recipient fee; the recipient sees the net amount credited. P2P fee labels explicitly identify the recipient as the payer.
 - The five sample gross XTU transfers are 35.5, 80, 120, 12.75 and 5. Their respective recipient fees are 1.065, 2.4, 3.6, 0.3825 and 0.15 XTU (3% of gross).
 - Home balances (XTU and Root) remain masked when Home opens in Debug Preview, exactly like a normal session. The user must tap the eye control to reveal them. The preview re-applies this default whenever the Home preview is initialized.
+
+
+## Decimal display precision
+
+PREVIEW calculations keep full intermediate precision, but all displayed P2P amount, fee and price strings are rounded to at most 18 fractional digits and stripped of insignificant trailing zeroes. The preview individual price is represented as `1.145`, not a 30-place zero-padded literal. No financial database value is changed by this display rule.

@@ -414,3 +414,15 @@ Seller lifecycle notifications are committed transactionally by the server: camp
 Le DEBUG PREVIEW utilise le taux de référence serveur `FEES=3`, soit 3 %. Les frais sont calculés sur le montant brut P2P et sont déduits uniquement du crédit net du destinataire. Le débit brut XTU demandé à l'expéditeur reste inchangé. Les opérations fictives suivent la structure de l'historique serveur : montant net crédité et frais payés par le destinataire. Dans l'historique, l'expéditeur voit son débit brut (montant net + frais), tandis que le destinataire voit son crédit net. Les libellés précisent explicitement que les frais sont à la charge du destinataire.
 
 Les soldes XTU et Root sont masqués par défaut à l'ouverture de Home, y compris en DEBUG PREVIEW. L'utilisateur doit utiliser le bouton de visibilité pour les afficher.
+
+## Politique de précision décimale (maximum 18 décimales)
+
+Les montants affichés dans l'application et les montants du DEBUG PREVIEW utilisent une précision maximale de 18 décimales. Les zéros finaux sans valeur significative sont supprimés : `12.340000000000000000` devient `12.34`, et `12.000000000000000000` devient `12`. Les saisies financières restent limitées à 18 décimales par le filtre de saisie. `DecimalAmountFormatter` centralise cette règle ; `HomeActivity` limite aussi le formatage localisé à 18 décimales. `P2pTransferAmounts` conserve les précisions intermédiaires nécessaires au calcul puis normalise les valeurs renvoyées au rendu.
+
+Les valeurs de calcul et les données historiques persistées ne sont pas pré-arrondies pour l'affichage. Les anciennes données locales à davantage de décimales sont normalisées au moment de leur présentation. La compilation complète Android doit être vérifiée dans le projet Gradle racine AndroidIDE.
+
+## Decimal precision policy
+
+Displayed amounts and DEBUG PREVIEW values use a maximum of 18 fractional digits. Insignificant trailing zeroes are removed (`12.340000000000000000` becomes `12.34`, and `12.000000000000000000` becomes `12`). Financial amount inputs are limited to 18 meaningful fractional digits. `DecimalAmountFormatter` centralizes the rule; localized Home balances are capped at 18 digits. P2P calculations preserve their intermediate precision, then normalize the presentation values returned for display.
+
+Existing database/API values with more than 18 fractional digits are normalized when displayed; the app does not add zero padding to 18 places. Full Android compilation must still be verified from the complete AndroidIDE Gradle root.

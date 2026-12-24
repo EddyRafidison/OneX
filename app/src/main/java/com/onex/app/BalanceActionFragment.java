@@ -983,16 +983,16 @@ public final class BalanceActionFragment extends Fragment {
 
     private String formatXtuAmount(String rawAmount) {
         try {
-            BigDecimal amount = new BigDecimal(rawAmount);
+            BigDecimal amount = new BigDecimal(DecimalAmountFormatter.normalize(rawAmount));
             NumberFormat formatter = NumberFormat.getNumberInstance(
                     AppLocale.primaryLocale(requireContext()));
             formatter.setGroupingUsed(true);
             formatter.setMinimumFractionDigits(0);
             formatter.setMaximumFractionDigits(Math.min(18,
                     Math.max(0, amount.stripTrailingZeros().scale())));
-            formatter.setRoundingMode(RoundingMode.DOWN);
+            formatter.setRoundingMode(RoundingMode.HALF_UP);
             return formatter.format(amount);
-        } catch (NumberFormatException invalid) {
+        } catch (IllegalArgumentException invalid) {
             return "0";
         }
     }
