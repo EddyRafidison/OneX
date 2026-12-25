@@ -7,6 +7,7 @@ The application is built with **Java and Android XML layouts**. Its interface is
 ## Contents
 
 - [Overview](#overview)
+- [Screenshots](#screenshots)
 - [Main capabilities](#main-capabilities)
 - [Technology stack](#technology-stack)
 - [Requirements](#requirements)
@@ -38,6 +39,29 @@ The application is built with **Java and Android XML layouts**. Its interface is
 | Java compatibility | Java 17 |
 | Android Gradle Plugin | 9.1.1 |
 | Gradle wrapper | 9.3.1 |
+
+
+## Screenshots
+
+The following original PNG captures illustrate the OneX Android interface in **Debug Preview**. They are kept at their original resolution and are embedded directly from `docs/screenshots/`.
+
+All account details, balances, QR identity, notification counts and transaction information shown in these screenshots are fictitious preview data. They do not represent a real account and do not create financial records. In the Home capture, the balances are visible because the eye control has been tapped; both balances remain masked by default when Home is first opened.
+
+<p align="center">
+  <strong>Home screen / Accueil</strong><br />
+  <a href="docs/screenshots/home_open.png">
+    <img src="docs/screenshots/home_open.png" alt="OneX Home screen showing the Profit table, financial actions, notification badge and recent transactions" width="360" />
+  </a>
+</p>
+
+<p align="center">
+  <strong>Account drawer / Menu latéral du compte</strong><br />
+  <a href="docs/screenshots/drawer_open.png">
+    <img src="docs/screenshots/drawer_open.png" alt="OneX account drawer showing the sample QR code and fictitious personal and account information" width="360" />
+  </a>
+</p>
+
+The images can be opened at full resolution by selecting either screenshot. Their source PNG files are preserved unchanged in the repository.
 
 ## Main capabilities
 
@@ -147,7 +171,10 @@ The build configuration treats Java deprecation warnings as errors (`-Werror`) a
 │       ├── java/com/onex/app/      # Activities, fragments, ViewModels and data layer
 │       ├── java/com/onex/security/ # Device authorization support
 │       └── res/                    # Layouts, drawables, themes and localized strings
-├── docs/                           # Android implementation notes
+├── docs/                           # Android implementation notes and screenshots
+│   └── screenshots/                # Original Debug Preview PNG captures
+│       ├── home_open.png
+│       └── drawer_open.png
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -239,6 +266,11 @@ No `LICENSE` file is included in this Android project archive. Add the license s
 OneX est l’application Android cliente de la plateforme OneX. Elle fournit une interface mobile pour l’accès sécurisé au compte, l’inscription, la récupération du compte, la gestion des informations et des appareils, les fonctionnalités financières proposées par le système OneX, l’historique des transactions et la boîte de réception des notifications intégrées.
 
 L’application est développée en **Java**, avec des interfaces Android XML et les composants Material. Elle propose des ressources en français et en anglais. Toutes les activités sont verrouillées en orientation portrait dans le manifeste. La recharge BSC-USD crédite des actifs XTU ; le retour de XTU précédemment retirés peut qualifier un solde interne XTU-Free, réservé aux demandes de décaissement OneX et non à l’achat d’actifs XTU.
+
+
+### Captures d’écran
+
+Les captures **Home / Accueil** (`docs/screenshots/home_open.png`) et **Drawer / Menu latéral** (`docs/screenshots/drawer_open.png`) présentent l’interface en DEBUG PREVIEW. Les PNG originaux sont conservés sans modification. Toutes les informations personnelles, le QR code, les soldes, les notifications et les transactions représentés sont fictifs. Sur la capture Home, les soldes ont été révélés manuellement ; ils restent masqués par défaut à la première ouverture de Home.
 
 ### Fonctionnalités principales
 
